@@ -1,0 +1,132 @@
+CREATE TABLE IF NOT EXISTS users (
+  id            SERIAL PRIMARY KEY,
+  name          TEXT NOT NULL,
+  email         TEXT NOT NULL,
+  phone         TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  role          TEXT NOT NULL CHECK (role IN ('customer', 'agent', 'admin')),
+  -- New delivery agents stay 'pending' until an admin approves them.
+  status        TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'blocked')),
+  is_online     BOOLEAN NOT NULL DEFAULT FALSE,
+  vehicle       TEXT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_key ON users (lower(email));
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS addresses (
+  id      SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  label   TEXT NOT NULL,
+  line    TEXT NOT NULL,
+  area    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS restaurants (
+  id           SERIAL PRIMARY KEY,
+  name         TEXT NOT NULL UNIQUE,
+  cuisines     TEXT NOT NULL,
+  area         TEXT NOT NULL,
+  image        TEXT NOT NULL,
+  eta_minutes  INTEGER NOT NULL CHECK (eta_minutes > 0),
+  cost_for_two INTEGER NOT NULL CHECK (cost_for_two >= 0),
+  pure_veg     BOOLEAN NOT NULL DEFAULT FALSE,
+  is_open      BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS menu_items (
+  id            SERIAL PRIMARY KEY,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  category      TEXT NOT NULL,
+  name          TEXT NOT NULL,
+  description   TEXT NOT NULL DEFAULT '',
+  price         INTEGER NOT NULL CHECK (price > 0),
+  image         TEXT,
+  is_veg        BOOLEAN NOT NULL,
+  is_bestseller BOOLEAN NOT NULL DEFAULT FALSE,
+  is_available  BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE INDEX IF NOT EXISTS menu_items_restaurant_idx ON menu_items (restaurant_id);
+
+CREATE TABLE IF NOT EXISTS coupons (
+  code         TEXT PRIMARY KEY,
+  description  TEXT NOT NULL,
+  percent_off  INTEGER NOT NULL CHECK (percent_off BETWEEN 1 AND 100),
+  max_discount INTEGER NOT NULL CHECK (max_discount > 0),
+  min_order    INTEGER NOT NULL DEFAULT 0,
+  is_active    BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id             SERIAL PRIMARY KEY,
+  customer_id    INTEGER NOT NULL REFERENCES users,
+  restaurant_id  INTEGER NOT NULL REFERENCES restaurants,
+  status         TEXT NOT NULL DEFAULT 'placed' CHECK (status IN
+                 ('placed', 'confirmed', 'preparing', 'ready', 'picked_up', 'delivered', 'cancelled')),
+  agent_id       INTEGER REFERENCES users,
+  -- When set, only this agent sees the delivery offer.
+  offered_to     INTEGER REFERENCES users,
+  address        TEXT NOT NULL,
+  area           TEXT NOT NULL,
+  note           TEXT NOT NULL DEFAULT '',
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('cod', 'online')),
+  payment_status TEXT NOT NULL DEFAULT 'pending' CHECK (payment_status IN ('pending', 'paid', 'refunded')),
+  subtotal       INTEGER NOT NULL,
+  discount       INTEGER NOT NULL DEFAULT 0,
+  delivery_fee   INTEGER NOT NULL,
+  tax            INTEGER NOT NULL,
+  total          INTEGER NOT NULL,
+  coupon_code    TEXT,
+  agent_earning  INTEGER NOT NULL DEFAULT 0,
+  delivery_code  TEXT NOT NULL,
+  code_attempts  INTEGER NOT NULL DEFAULT 0,
+  cancel_reason  TEXT,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  delivered_at   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS orders_customer_idx ON orders (customer_id);
+CREATE INDEX IF NOT EXISTS orders_agent_idx ON orders (agent_id);
+CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status);
+
+-- Name and price are copied so later menu edits do not change past orders.
+CREATE TABLE IF NOT EXISTS order_items (
+  id           SERIAL PRIMARY KEY,
+  order_id     INTEGER NOT NULL REFERENCES orders ON DELETE CASCADE,
+  menu_item_id INTEGER REFERENCES menu_items ON DELETE SET NULL,
+  name         TEXT NOT NULL,
+  price        INTEGER NOT NULL,
+  quantity     INTEGER NOT NULL CHECK (quantity > 0),
+  is_veg       BOOLEAN NOT NULL
+);
+CREATE INDEX IF NOT EXISTS order_items_order_idx ON order_items (order_id);
+
+CREATE TABLE IF NOT EXISTS order_events (
+  id         SERIAL PRIMARY KEY,
+  order_id   INTEGER NOT NULL REFERENCES orders ON DELETE CASCADE,
+  status     TEXT NOT NULL,
+  message    TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS order_events_order_idx ON order_events (order_id);
+
+CREATE TABLE IF NOT EXISTS order_rejections (
+  order_id   INTEGER NOT NULL REFERENCES orders ON DELETE CASCADE,
+  agent_id   INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (order_id, agent_id)
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  order_id      INTEGER PRIMARY KEY REFERENCES orders ON DELETE CASCADE,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  rating        INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  agent_rating  INTEGER CHECK (agent_rating BETWEEN 1 AND 5),
+  comment       TEXT NOT NULL DEFAULT '',
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
