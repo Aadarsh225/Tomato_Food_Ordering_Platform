@@ -1,45 +1,59 @@
-import { Clock, Leaf, MapPin } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router-dom';
+import { AuthProvider, CustomerArea, GuestOnly, RequireRole, homeFor, useAuth } from './auth.jsx';
+import Account from './pages/Account.jsx';
+import AdminAgents from './pages/AdminAgents.jsx';
+import AgentHome from './pages/AgentHome.jsx';
+import Home from './pages/Home.jsx';
+import Login from './pages/Login.jsx';
+import Signup from './pages/Signup.jsx';
 
-export default function App() {
-  const [restaurants, setRestaurants] = useState(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    fetch('/api/restaurants')
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.statusText))))
-      .then(setRestaurants)
-      .catch(() => setFailed(true));
-  }, []);
-
+function Layout() {
+  const { user, logout } = useAuth();
+  const [error, setError] = useState('');
+  const onLogout = () => { setError(''); logout().catch((err) => setError(err.message)); };
   return (
     <>
       <header className="topbar wrap">
-        <a className="brand" href="/"><img src="/tomato.svg" alt="" />tomato</a>
-        <span className="place"><MapPin size={17} aria-hidden /> Bhubaneswar</span>
+        <Link className="brand" to={homeFor(user)}><img src="/tomato.svg" alt="" />tomato</Link>
+        <nav aria-label="Account">
+          {user?.role === 'customer' && <Link to="/account">{user.name.split(' ')[0]}</Link>}
+          {user?.role === 'agent' && <span className="role">Delivery agent</span>}
+          {user?.role === 'admin' && <span className="role">Admin</span>}
+          {user
+            ? <button className="link" onClick={onLogout}>Log out</button>
+            : <><Link to="/login">Log in</Link><Link className="button" to="/signup">Sign up</Link></>}
+        </nav>
       </header>
-      <main className="wrap">
-        <h1>What are you hungry for?</h1>
-        <h2>Restaurants near you</h2>
-        {failed && <p role="alert">We could not load restaurants. Refresh the page to try again.</p>}
-        {!failed && !restaurants && <p role="status">Loading restaurants…</p>}
-        {restaurants?.length === 0 && <p>No restaurants are available yet.</p>}
-        <ul className="grid">
-          {restaurants?.map((r) => (
-            <li key={r.id} className={r.is_open ? 'card' : 'card closed'}>
-              <img src={r.image} alt="" width="640" height="480" />
-              <h3>{r.name}</h3>
-              <p>{r.cuisines}</p>
-              <p className="meta">
-                <span><Clock size={15} aria-hidden /> {r.eta_minutes} min</span>
-                <span>₹{r.cost_for_two} for two</span>
-                {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> Pure veg</span>}
-                {!r.is_open && <strong>Closed</strong>}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </main>
+      {error && <p className="wrap error" role="alert">{error}</p>}
+      <main className="wrap"><Outlet /></main>
     </>
+  );
+}
+
+function NotFound() {
+  return <div className="notice"><h1>Page not found</h1><Link to="/">Go to the home page</Link></div>;
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route element={<CustomerArea />}><Route index element={<Home />} /></Route>
+            <Route element={<GuestOnly />}>
+              <Route path="login" element={<Login />} />
+              <Route path="signup" element={<Signup key="customer" role="customer" />} />
+              <Route path="signup/agent" element={<Signup key="agent" role="agent" />} />
+            </Route>
+            <Route element={<RequireRole role="customer" />}><Route path="account" element={<Account />} /></Route>
+            <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /></Route>
+            <Route element={<RequireRole role="admin" />}><Route path="admin" element={<AdminAgents />} /></Route>
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

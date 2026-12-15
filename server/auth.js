@@ -1,0 +1,160 @@
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import { Router } from 'express';
+import { query } from './db.js';
+import { HttpError } from './errors.js';
+
+const scryptAsync = promisify(scrypt);
+const COOKIE = 'tomato_session';
+const SESSION_DAYS = 14;
+const MAX_FAILURES = 10;
+const FAILURE_WINDOW_MS = 15 * 60 * 1000;
+
+async function hashPassword(password) {
+  const salt = randomBytes(16);
+  const key = await scryptAsync(password, salt, 64);
+  return `${salt.toString('hex')}:${key.toString('hex')}`;
+}
+
+async function passwordMatches(password, stored) {
+  const [salt, key] = stored.split(':').map((part) => Buffer.from(part, 'hex'));
+  return timingSafeEqual(key, await scryptAsync(password, salt, 64));
+}
+
+// Checked when the email is unknown, so response time does not reveal which emails exist.
+const unknownUserHash = await hashPassword(randomBytes(16).toString('hex'));
+
+const hashToken = (token) => createHash('sha256').update(token).digest('hex');
+
+function readToken(req) {
+  const pair = (req.headers.cookie ?? '').split('; ').find((c) => c.startsWith(`${COOKIE}=`));
+  return pair?.slice(COOKIE.length + 1);
+}
+
+const cookieOptions = (req) => ({ httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' });
+
+async function startSession(req, res, userId) {
+  const token = randomBytes(32).toString('base64url');
+  const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  await query('DELETE FROM sessions WHERE expires_at < now()');
+  await query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)', [hashToken(token), userId, expires]);
+  res.cookie(COOKIE, token, { ...cookieOptions(req), expires });
+}
+
+const publicUser = ({ id, name, email, phone, role, status, vehicle }) => ({ id, name, email, phone, role, status, vehicle });
+
+/** Sets req.user for a valid session, or null. Only the token's hash is stored. */
+export async function loadUser(req, res, next) {
+  const token = readToken(req);
+  req.user = null;
+  if (token) {
+    const { rows } = await query(
+      `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = $1 AND s.expires_at > now() AND u.status <> 'blocked'`,
+      [hashToken(token)],
+    );
+    if (rows[0]) req.user = publicUser(rows[0]);
+  }
+  next();
+}
+
+export const requireRole = (role) => (req, res, next) => {
+  if (!req.user) throw new HttpError(401, 'Please log in to continue.');
+  if (req.user.role !== role) throw new HttpError(403, 'Your account does not have access to this.');
+  next();
+};
+
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+
+function readSignup(body) {
+  const user = {
+    name: text(body.name),
+    email: text(body.email).toLowerCase(),
+    phone: text(body.phone),
+    password: typeof body.password === 'string' ? body.password : '',
+    role: body.role,
+    vehicle: text(body.vehicle) || null,
+  };
+  // Admin accounts cannot be created through sign-up.
+  if (!['customer', 'agent'].includes(user.role)) throw new HttpError(400, 'Choose a customer or delivery agent account.');
+  if (user.name.length < 2 || user.name.length > 80) throw new HttpError(400, 'Enter your full name.');
+  if (user.email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) throw new HttpError(400, 'Enter a valid email address.');
+  if (!/^[6-9]\d{9}$/.test(user.phone)) throw new HttpError(400, 'Enter a 10-digit Indian mobile number.');
+  if (user.password.length < 8 || user.password.length > 128) throw new HttpError(400, 'Use a password of 8 to 128 characters.');
+  if (user.role === 'customer') user.vehicle = null;
+  else if (!['Bicycle', 'Scooter', 'Motorcycle'].includes(user.vehicle)) throw new HttpError(400, 'Choose your vehicle.');
+  return user;
+}
+
+const failures = new Map();
+
+function recentFailures(key) {
+  const entry = failures.get(key);
+  if (entry && entry.until < Date.now()) failures.delete(key);
+  return failures.get(key)?.count ?? 0;
+}
+
+function recordFailure(key) {
+  if (failures.size > 10_000) failures.clear();
+  failures.set(key, { count: recentFailures(key) + 1, until: Date.now() + FAILURE_WINDOW_MS });
+}
+
+export const authRoutes = Router();
+
+authRoutes.post('/signup', async (req, res) => {
+  const user = readSignup(req.body ?? {});
+  const status = user.role === 'agent' ? 'pending' : 'active';
+  const { rows } = await query(
+    `INSERT INTO users (name, email, phone, password_hash, role, status, vehicle)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING *`,
+    [user.name, user.email, user.phone, await hashPassword(user.password), user.role, status, user.vehicle],
+  );
+  if (!rows[0]) throw new HttpError(409, 'An account with this email already exists. Log in instead.');
+  await startSession(req, res, rows[0].id);
+  res.status(201).json(publicUser(rows[0]));
+});
+
+authRoutes.post('/login', async (req, res) => {
+  const email = text(req.body?.email).toLowerCase();
+  const password = typeof req.body?.password === 'string' ? req.body.password.slice(0, 129) : '';
+  const key = `${req.ip} ${email}`;
+  if (recentFailures(key) >= MAX_FAILURES) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes.');
+
+  // Counted before the slow check so parallel requests cannot slip past the limit.
+  recordFailure(key);
+  const { rows } = await query('SELECT * FROM users WHERE lower(email) = $1', [email]);
+  const matches = await passwordMatches(password, rows[0]?.password_hash ?? unknownUserHash);
+  if (!rows[0] || !matches) throw new HttpError(401, 'Email or password is incorrect.');
+  failures.delete(key);
+  if (rows[0].status === 'blocked') throw new HttpError(403, 'This account is blocked. Contact support.');
+
+  await startSession(req, res, rows[0].id);
+  res.json(publicUser(rows[0]));
+});
+
+authRoutes.post('/logout', async (req, res) => {
+  const token = readToken(req);
+  if (token) await query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
+  res.clearCookie(COOKIE, cookieOptions(req));
+  res.status(204).end();
+});
+
+authRoutes.get('/me', (req, res) => res.json(req.user));
+
+/** Creates the first admin from ADMIN_EMAIL and ADMIN_PASSWORD. An existing admin is never changed. */
+export async function ensureAdmin() {
+  const { rowCount } = await query("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1");
+  if (rowCount) return;
+  const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD || ADMIN_PASSWORD.length < 8) {
+    console.warn('No admin account yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters) in .env and restart.');
+    return;
+  }
+  const result = await query(
+    `INSERT INTO users (name, email, phone, password_hash, role)
+     VALUES ('Tomato Admin', $1, '', $2, 'admin') ON CONFLICT DO NOTHING`,
+    [ADMIN_EMAIL.trim().toLowerCase(), await hashPassword(ADMIN_PASSWORD)],
+  );
+  if (result.rowCount) console.log(`Created admin account ${ADMIN_EMAIL}`);
+  else console.warn('ADMIN_EMAIL already belongs to another account. Use a different email in .env.');
+}

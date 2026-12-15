@@ -1,0 +1,66 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api.js';
+
+const statusLabels = { pending: 'Waiting for approval', active: 'Approved', blocked: 'Blocked' };
+
+export default function AdminAgents() {
+  const [agents, setAgents] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => { api('/admin/agents').then(setAgents).catch((err) => setError(err.message)); }, []);
+
+  async function setStatus(agent, status) {
+    const action = agent.status === 'pending' ? 'Reject' : 'Block';
+    if (status === 'blocked' && !confirm(`${action} ${agent.name}? They will be logged out and cannot log in unless you unblock them.`)) return;
+    setBusyId(agent.id);
+    setError('');
+    try {
+      const updated = await api(`/admin/agents/${agent.id}`, { method: 'PATCH', body: { status } });
+      setAgents((list) => list.map((a) => (a.id === updated.id ? updated : a)));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <>
+      <h1>Delivery agents</h1>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!agents && !error && <p role="status">Loading delivery agents…</p>}
+      {agents?.length === 0 && <p>No one has applied yet. New applications appear here for approval.</p>}
+      {agents?.length > 0 && (
+        <div className="table-scroll">
+          <table>
+            <thead><tr><th>Name</th><th>Contact</th><th>Vehicle</th><th>Applied</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              {agents.map((a) => (
+                <tr key={a.id}>
+                  <td>{a.name}</td>
+                  <td>{a.phone}<br /><small>{a.email}</small></td>
+                  <td>{a.vehicle}</td>
+                  <td>{new Date(a.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
+                  <td><span className={`status ${a.status}`}>{statusLabels[a.status]}</span></td>
+                  <td className="actions">
+                    {a.status !== 'active' && (
+                      <button className="button" disabled={busyId === a.id} onClick={() => setStatus(a, 'active')}>
+                        {a.status === 'pending' ? 'Approve' : 'Unblock'}
+                      </button>
+                    )}
+                    {a.status !== 'blocked' && (
+                      <button className="link danger" disabled={busyId === a.id} onClick={() => setStatus(a, 'blocked')}>
+                        {a.status === 'pending' ? 'Reject' : 'Block'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

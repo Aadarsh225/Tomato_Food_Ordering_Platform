@@ -2,17 +2,33 @@
 
 An online food ordering system with separate logins for customers, delivery agents and admins.
 
-Built with React, Express and PostgreSQL. See [PLAN.md](PLAN.md) for the roadmap. Day 1 (setup, database and sample data) is done.
+Built with React, Express and PostgreSQL. See [PLAN.md](PLAN.md) for the roadmap. Days 1 and 2 are done: setup, sample data, and login for all three roles.
 
 ## Run it
 
 You need Node.js 22.13 or newer and a running PostgreSQL server.
 
 1. Install packages: `npm install`
-2. Copy `.env.example` to `.env` and enter your PostgreSQL password. Keep the quotes if it contains `#` or spaces.
+2. Copy `.env.example` to `.env`. Enter your PostgreSQL password and choose an admin password. Keep the quotes if a password contains `#` or spaces.
 3. Start the app: `npm run dev`
 4. Open http://localhost:5000
 
 The first start creates the `tomato` database, its tables and sample restaurants. Existing data is kept on later starts.
+
+## Logging in
+
+Everyone logs in at `/login` and is taken to their own home page.
+
+| Role | How to get an account |
+|---|---|
+| Customer | Sign up at `/signup` |
+| Delivery agent | Apply at `/signup/agent`, then wait for an admin to approve it |
+| Admin | Created on first start from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`. Changing them later does not change the account. |
+
+One browser holds one login at a time. To use several roles at once, open separate browser profiles.
+
+## Tests
+
+Run `npm test`. It creates a temporary database and removes it afterwards.
 
 Photos are from [Unsplash](https://unsplash.com/license). The restaurants are fictional.

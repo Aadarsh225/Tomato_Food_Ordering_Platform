@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "node --env-file=.env server/index.js --dev",
     "build": "vite build",
-    "start": "node --env-file=.env server/index.js"
+    "start": "node --env-file=.env server/index.js",
+    "test": "node --env-file=.env --test server/auth.test.js"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^6.3.1",

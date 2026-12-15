@@ -1,0 +1,47 @@
+import { createContext, use, useEffect, useState } from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { api } from './api.js';
+
+const AuthContext = createContext(null);
+export const useAuth = () => use(AuthContext);
+
+export const homeFor = (user) => ({ admin: '/admin', agent: '/agent' })[user?.role] ?? '/';
+
+export function AuthProvider({ children }) {
+  // undefined while the session is being checked, null when logged out
+  const [user, setUser] = useState(undefined);
+  const [error, setError] = useState('');
+
+  const refresh = () => api('/auth/me').then(setUser);
+  useEffect(() => { refresh().catch((err) => setError(err.message)); }, []);
+
+  async function logout() {
+    await api('/auth/logout', { method: 'POST' });
+    setUser(null);
+  }
+
+  if (error) return <p className="wrap notice" role="alert">{error}</p>;
+  if (user === undefined) return <p className="wrap notice" role="status">Loading…</p>;
+  return <AuthContext value={{ user, setUser, refresh, logout }}>{children}</AuthContext>;
+}
+
+/** Shows child pages only to one role. The server enforces the same rule on its data. */
+export function RequireRole({ role }) {
+  const { user } = useAuth();
+  const location = useLocation();
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (user.role !== role) return <Navigate to={homeFor(user)} replace />;
+  return <Outlet />;
+}
+
+/** Pages for visitors and customers; agents and admins go to their own home. */
+export function CustomerArea() {
+  const { user } = useAuth();
+  return homeFor(user) === '/' ? <Outlet /> : <Navigate to={homeFor(user)} replace />;
+}
+
+export function GuestOnly() {
+  const { user } = useAuth();
+  const { state } = useLocation();
+  return user ? <Navigate to={state?.from ?? homeFor(user)} replace /> : <Outlet />;
+}
