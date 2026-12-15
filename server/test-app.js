@@ -1,0 +1,41 @@
+import { after, before } from 'node:test';
+import pg from 'pg';
+
+// Importing this file starts the app on a throwaway database, dropped afterwards.
+// Set before importing the app, which reads it on load.
+const database = `tomato_autotest_${process.pid}`;
+process.env.PGDATABASE = database;
+process.env.ADMIN_EMAIL = 'admin@example.com';
+process.env.ADMIN_PASSWORD = 'admin-test-password';
+const { createApp, prepareDatabase } = await import('./app.js');
+export const { pool } = await import('./db.js');
+
+export let server;
+before(async () => {
+  await prepareDatabase();
+  server = createApp().listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+});
+after(async () => {
+  server?.close();
+  await pool.end();
+  const client = new pg.Client({ database: 'postgres' });
+  await client.connect();
+  await client.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+  await client.end();
+});
+
+/** A browser-like client that remembers its session cookie. */
+export function browser() {
+  let cookie = '';
+  return async (method, path, body) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: body && JSON.stringify(body),
+    });
+    const setCookie = res.headers.get('set-cookie');
+    if (setCookie) cookie = setCookie.split(';')[0];
+    return { status: res.status, setCookie, data: res.status === 204 ? null : await res.json() };
+  };
+}

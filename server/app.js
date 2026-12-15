@@ -3,6 +3,7 @@ import express from 'express';
 import { adminRoutes } from './admin.js';
 import { authRoutes, ensureAdmin, loadUser } from './auth.js';
 import { ensureDatabase, query } from './db.js';
+import { restaurantRoutes } from './restaurants.js';
 import { seedIfEmpty } from './seed.js';
 
 export async function prepareDatabase() {
@@ -20,13 +21,7 @@ export function createApp(mountFrontend = () => {}) {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/admin', adminRoutes);
-  app.get('/api/restaurants', async (req, res) => {
-    const { rows } = await query(
-      `SELECT id, name, cuisines, area, image, eta_minutes, cost_for_two, pure_veg, is_open
-       FROM restaurants ORDER BY is_open DESC, id`,
-    );
-    res.json(rows);
-  });
+  app.use('/api/restaurants', restaurantRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   mountFrontend(app);

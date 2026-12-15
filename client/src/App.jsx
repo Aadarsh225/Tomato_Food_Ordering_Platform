@@ -6,6 +6,7 @@ import AdminAgents from './pages/AdminAgents.jsx';
 import AgentHome from './pages/AgentHome.jsx';
 import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
+import Restaurant from './pages/Restaurant.jsx';
 import Signup from './pages/Signup.jsx';
 
 function Layout() {
@@ -41,7 +42,10 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route element={<Layout />}>
-            <Route element={<CustomerArea />}><Route index element={<Home />} /></Route>
+            <Route element={<CustomerArea />}>
+              <Route index element={<Home />} />
+              <Route path="restaurants/:id" element={<Restaurant />} />
+            </Route>
             <Route element={<GuestOnly />}>
               <Route path="login" element={<Login />} />
               <Route path="signup" element={<Signup key="customer" role="customer" />} />

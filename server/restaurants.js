@@ -1,0 +1,47 @@
+import { Router } from 'express';
+import { query } from './db.js';
+import { HttpError } from './errors.js';
+
+export const restaurantRoutes = Router();
+
+const columns = 'r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cost_for_two, r.pure_veg, r.is_open';
+
+/** SQL that is true when every word in $1 appears in the given text. */
+const hasAllWords = (text) => `NOT EXISTS (SELECT 1 FROM unnest($1::text[]) word WHERE position(word IN lower(${text})) = 0)`;
+
+// ?q= matches restaurants directly or through a dish they serve. Dish names are
+// returned only when the dish is the reason the restaurant matched.
+restaurantRoutes.get('/', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80).toLowerCase() : '';
+  const words = q.split(/\s+/).filter(Boolean);
+  const { rows } = await query(
+    `SELECT * FROM (
+       SELECT ${columns},
+         CASE WHEN ${hasAllWords("concat_ws(' ', r.name, r.cuisines, r.area)")} THEN '{}'
+         ELSE ARRAY(
+           SELECT m.name FROM menu_items m
+           WHERE m.restaurant_id = r.id AND m.is_available
+             AND ${hasAllWords("concat_ws(' ', r.name, m.name, m.category)")}
+           ORDER BY m.is_bestseller DESC, m.id
+         ) END AS matched_dishes,
+         ${hasAllWords("concat_ws(' ', r.name, r.cuisines, r.area)")} AS name_matches
+       FROM restaurants r
+     ) found
+     WHERE name_matches OR cardinality(matched_dishes) > 0
+     ORDER BY is_open DESC, name_matches DESC, id`,
+    [words],
+  );
+  res.json(rows.map(({ name_matches, ...restaurant }) => restaurant));
+});
+
+restaurantRoutes.get('/:id', async (req, res) => {
+  if (!/^\d{1,9}$/.test(req.params.id)) throw new HttpError(404, 'Restaurant not found.');
+  const { rows } = await query(`SELECT ${columns} FROM restaurants r WHERE r.id = $1`, [req.params.id]);
+  if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
+  const menu = await query(
+    `SELECT id, category, name, description, price, image, is_veg, is_bestseller, is_available
+     FROM menu_items WHERE restaurant_id = $1 ORDER BY id`,
+    [req.params.id],
+  );
+  res.json({ ...rows[0], menu: menu.rows });
+});
