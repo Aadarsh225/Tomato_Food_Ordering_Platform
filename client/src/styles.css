@@ -180,3 +180,26 @@ button.wide:disabled { cursor: not-allowed; }
 @media (max-width: 760px) {
   .order-card { grid-template-columns: 1fr; gap: .9rem; }
 }
+.agent { max-width: 680px; padding-bottom: 4rem; }
+.agent section { margin-top: 2rem; }
+.agent-head, .job-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.agent-head { margin-block: 2rem 1rem; }
+.agent-head h1 { margin: 0; }
+.earnings { display: flex; flex-wrap: wrap; gap: .3rem 2rem; color: var(--muted); }
+.earnings strong { color: var(--ink); font-size: 1.25rem; }
+.jobs { display: grid; gap: 1rem; padding: 0; list-style: none; }
+.job { padding: 1.2rem 1.4rem; border: 1px solid #cdbfbb; border-radius: 16px; }
+.job.current { border: 2px solid var(--tomato); }
+.job-head { margin-bottom: .4rem; }
+.job-head h2, .job-head h3 { margin: 0; font-size: 1.2rem; }
+.job > p { color: var(--muted); }
+.job .direct { color: #8a5200; font-weight: 600; }
+.job .actions { justify-content: start; margin-top: .9rem; }
+.job .details { margin-block: 1rem 1.3rem; }
+.code-form { display: grid; justify-items: start; gap: 1rem; }
+.code-form input { max-width: 180px; font-size: 1.5rem; letter-spacing: .3em; }
+.lines small { color: var(--muted); }
+@media (max-width: 460px) {
+  .job .details { grid-template-columns: 1fr; gap: 0; }
+  .job .details dd { margin-bottom: .6rem; }
+}

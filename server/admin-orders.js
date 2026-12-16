@@ -2,13 +2,12 @@ import { Router } from 'express';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
+import { ACTIVE, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 
 // Mounted inside the admin routes, which already require the admin role.
 export const adminOrderRoutes = Router();
 
-const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
 const FINISHED = ['delivered', 'cancelled'];
-const OFFERABLE = ['confirmed', 'preparing', 'ready'];
 // The admin runs the kitchen stages; pickup and delivery belong to the agent.
 const STEPS = {
   confirmed: { from: 'placed', message: 'Order confirmed' },
@@ -28,6 +27,7 @@ adminOrderRoutes.get('/', async (req, res) => {
   const [orders, counts] = await Promise.all([
     query(
       `SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.total, o.cancel_reason, o.created_at,
+         o.code_attempts >= $2 AS code_locked,
          r.name AS restaurant_name, r.area AS restaurant_area, c.name AS customer_name, c.phone AS customer_phone,
          a.name AS agent_name, a.phone AS agent_phone, f.name AS offered_name,
          (SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'quantity', i.quantity) ORDER BY i.id)
@@ -40,22 +40,12 @@ adminOrderRoutes.get('/', async (req, res) => {
        LEFT JOIN users a ON a.id = o.agent_id
        LEFT JOIN users f ON f.id = o.offered_to
        WHERE o.status = ANY($1) ORDER BY o.id ${direction} LIMIT 100`,
-      [statuses],
+      [statuses, MAX_CODE_ATTEMPTS],
     ),
     query('SELECT status, count(*)::int AS count FROM orders GROUP BY status'),
   ]);
   res.json({ orders: orders.rows, counts: Object.fromEntries(counts.rows.map((row) => [row.status, row.count])) });
 });
-
-/** Locks an order so two admins, or an admin and an agent, cannot change it at the same moment. */
-async function lockOrder(db, id) {
-  const { rows } = await db.query('SELECT id, status, agent_id FROM orders WHERE id = $1 FOR UPDATE', [id]);
-  if (!rows[0]) throw new HttpError(404, 'Order not found.');
-  return rows[0];
-}
-
-const addEvent = (db, orderId, status, message) =>
-  db.query('INSERT INTO order_events (order_id, status, message) VALUES ($1, $2, $3)', [orderId, status, message]);
 
 adminOrderRoutes.post('/:id/status', async (req, res) => {
   const { status } = req.body ?? {};
@@ -65,6 +55,16 @@ adminOrderRoutes.post('/:id/status', async (req, res) => {
     if (order.status !== STEPS[status].from) throw new HttpError(409, 'This order has already moved on. The list is now up to date.');
     await db.query('UPDATE orders SET status = $1 WHERE id = $2', [status, order.id]);
     await addEvent(db, order.id, status, STEPS[status].message);
+  });
+  res.status(204).end();
+});
+
+/** For when the customer cannot give the agent their code. */
+adminOrderRoutes.post('/:id/complete', async (req, res) => {
+  await transaction(async (db) => {
+    const order = await lockOrder(db, req.params.id);
+    if (order.status !== 'picked_up') throw new HttpError(409, 'Only an order that is on the way can be marked as delivered.');
+    await completeDelivery(db, order.id);
   });
   res.status(204).end();
 });
@@ -94,10 +94,8 @@ adminOrderRoutes.post('/:id/offer', async (req, res) => {
     const order = await lockOrder(db, req.params.id);
     if (!OFFERABLE.includes(order.status)) throw new HttpError(409, 'An agent can be chosen after confirming and before pickup.');
     if (agentId !== null) {
-      const { rows: [agent] } = await db.query("SELECT id, name, status FROM users WHERE id = $1 AND role = 'agent' FOR UPDATE", [agentId]);
-      if (agent?.status !== 'active') throw new HttpError(409, 'This delivery agent is not approved.');
-      const { rowCount } = await db.query('SELECT 1 FROM orders WHERE agent_id = $1 AND status = ANY($2)', [agent.id, ACTIVE]);
-      if (rowCount) throw new HttpError(409, `${agent.name} already has a delivery.`);
+      const agent = await lockAgent(db, agentId);
+      if (agent.isBusy) throw new HttpError(409, `${agent.name} already has a delivery.`);
       // A new direct offer replaces this agent's earlier rejection.
       await db.query('DELETE FROM order_rejections WHERE order_id = $1 AND agent_id = $2', [order.id, agent.id]);
     }

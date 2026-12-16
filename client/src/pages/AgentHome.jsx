@@ -1,32 +1,155 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { formatTime, statusLabels } from '../Bits.jsx';
 
-export default function AgentHome() {
+const REFRESH_MS = 5_000;
+
+function Pending() {
   const { user, refresh } = useAuth();
   const [message, setMessage] = useState('');
-  const firstName = user.name.split(' ')[0];
-
-  if (user.status === 'pending') {
-    const check = () => refresh()
-      .then(() => setMessage('Your application is still being reviewed.'))
-      .catch((err) => setMessage(err.message));
-    return (
-      <>
-        <h1>Thanks, {firstName}. Your application is in review.</h1>
-        <p>You can take orders once an admin approves your account.</p>
-        <button className="button" onClick={check}>Check status</button>
-        <p role="status">{message}</p>
-      </>
-    );
-  }
+  const check = () => refresh()
+    .then(() => setMessage('Your application is still being reviewed.'))
+    .catch((err) => setMessage(err.message));
   return (
     <>
-      <h1>Hi {firstName}, you’re approved</h1>
-      <p>There are no delivery orders yet.</p>
-      <dl className="details">
-        <dt>Vehicle</dt><dd>{user.vehicle}</dd>
-        <dt>Mobile</dt><dd>{user.phone}</dd>
-      </dl>
+      <h1>Thanks, {user.name.split(' ')[0]}. Your application is in review.</h1>
+      <p>You can take orders once an admin approves your account.</p>
+      <button className="button" onClick={check}>Check status</button>
+      <p role="status">{message}</p>
     </>
   );
+}
+
+const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');
+
+function Offer({ offer: o, busy, act }) {
+  return (
+    <li className="job">
+      <div className="job-head"><h3>{o.restaurant_name}</h3><strong>Earn ₹{o.earning}</strong></div>
+      {o.is_direct && <p className="direct">Offered to you by the admin</p>}
+      <p>{o.restaurant_area} to {o.area}</p>
+      <p>{o.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</p>
+      <p>{paymentText(o)} · {statusLabels[o.status]}</p>
+      <div className="row actions">
+        <button className="button" disabled={busy} aria-label={`Accept order from ${o.restaurant_name}`} onClick={() => act(`/agent/orders/${o.id}/accept`)}>Accept</button>
+        <button className="button secondary" disabled={busy} aria-label={`Reject order from ${o.restaurant_name}`} onClick={() => act(`/agent/orders/${o.id}/reject`)}>Reject</button>
+      </div>
+    </li>
+  );
+}
+
+function Delivery({ delivery: d, busy, act }) {
+  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.address}, ${d.area}, Bhubaneswar`)}`;
+  const deliver = (event) => {
+    event.preventDefault();
+    act(`/agent/orders/${d.id}/deliver`, { code: new FormData(event.currentTarget).get('code') });
+  };
+  return (
+    <section className="job current">
+      <div className="job-head"><h2>Order #{d.id}</h2><strong>Earn ₹{d.agent_earning}</strong></div>
+      <dl className="details">
+        <dt>Pick up from</dt><dd>{d.restaurant_name}, {d.restaurant_area}</dd>
+        <dt>Items</dt><dd>{d.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</dd>
+        <dt>Deliver to</dt><dd>{d.address}, {d.area}<br /><a href={map} target="_blank" rel="noreferrer">Open in Google Maps</a></dd>
+        <dt>Customer</dt><dd>{d.customer_name}, <a href={`tel:+91${d.customer_phone}`}>{d.customer_phone}</a></dd>
+        {d.note && <><dt>Note</dt><dd>{d.note}</dd></>}
+        <dt>Payment</dt><dd><strong>{paymentText(d)}</strong></dd>
+      </dl>
+      {['confirmed', 'preparing'].includes(d.status) && <p role="status">The kitchen is still working on this order. You can pick it up once it is ready.</p>}
+      {d.status === 'ready' && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/pickup`)}>I have picked it up</button>}
+      {d.status === 'picked_up' && (d.code_locked
+        ? <p>An admin needs to complete this delivery because the code was entered wrongly too many times.</p>
+        : (
+          <form className="code-form" onSubmit={deliver}>
+            <label className="field">
+              <span>Delivery code</span>
+              <input name="code" required inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} title="4-digit code" />
+              <small>Ask the customer for the 4-digit code after you hand over the food.</small>
+            </label>
+            <button className="button" disabled={busy}>Complete delivery</button>
+          </form>
+        ))}
+    </section>
+  );
+}
+
+function Dashboard() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  // Kept apart from action errors, so it clears by itself once the connection is back.
+  const [loadError, setLoadError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const request = ++latest.current;
+    try {
+      const next = await api('/agent');
+      if (request !== latest.current) return;
+      setData(next);
+      setLoadError('');
+    } catch (err) {
+      if (request === latest.current) setLoadError(err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, REFRESH_MS);
+    return () => { clearInterval(timer); latest.current++; };
+  }, [load]);
+
+  async function act(path, body, method = 'POST') {
+    setBusy(true);
+    setError('');
+    let problem = '';
+    try { await api(path, { method, body }); } catch (err) { problem = err.message; }
+    // Reload even after a failure: it usually means the order has changed.
+    await load();
+    setError(problem);
+    setBusy(false);
+  }
+
+  if (!data) return loadError ? <p className="notice error" role="alert">{loadError}</p> : <p className="notice" role="status">Loading…</p>;
+  const { is_online: online, delivery, offers, history, earnings } = data;
+  return (
+    <div className="agent">
+      <div className="agent-head">
+        <h1>{online ? 'You’re online' : 'You’re offline'}</h1>
+        <button className={online ? 'button secondary' : 'button'} disabled={busy} onClick={() => act('/agent/online', { online: !online }, 'PUT')}>
+          {online ? 'Go offline' : 'Go online'}
+        </button>
+      </div>
+      <p className="earnings">
+        <span>Today <strong>₹{earnings.today}</strong> from {earnings.today_deliveries} {earnings.today_deliveries === 1 ? 'delivery' : 'deliveries'}</span>
+        <span>All time <strong>₹{earnings.total}</strong> from {earnings.deliveries}</span>
+      </p>
+      {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
+
+      {delivery ? <Delivery delivery={delivery} busy={busy} act={act} /> : (
+        <section>
+          <h2>New orders</h2>
+          {!online && <p>Go online to receive orders.</p>}
+          {online && offers.length === 0 && <p role="status">No orders right now. New ones appear here on their own.</p>}
+          <ul className="jobs">{offers.map((o) => <Offer key={o.id} offer={o} busy={busy} act={act} />)}</ul>
+        </section>
+      )}
+
+      <section>
+        <h2>Recent deliveries</h2>
+        {history.length === 0 && <p>Your completed deliveries will be listed here.</p>}
+        <ul className="lines">
+          {history.map((h) => (
+            <li key={h.id}><span className="grow">{h.restaurant_name} to {h.area}<br /><small>#{h.id}, {formatTime(h.delivered_at)}</small></span><span className="amount">₹{h.agent_earning}</span></li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+export default function AgentHome() {
+  const { user } = useAuth();
+  return user.status === 'active' ? <Dashboard /> : <Pending />;
 }

@@ -101,12 +101,16 @@ function OrderCard({ order: o, agents, onAction }) {
         {['confirmed', 'preparing', 'ready'].includes(o.status) && (
           <AgentPicker order={o} agents={agents} busy={busy} onOffer={(agentId) => run('offer', { agentId })} />
         )}
+        {o.status === 'picked_up' && o.code_locked && <p className="error">The agent entered too many wrong codes. Check with the customer, then mark it as delivered.</p>}
         {error && <p className="error" role="alert">{error}</p>}
         {cancelling
           ? <CancelForm order={o} busy={busy} onCancel={(reason) => run('cancel', { reason })} onClose={() => setCancelling(false)} />
           : activeStatuses.includes(o.status) && (
             <div className="row actions">
               {step && <button className="button" disabled={busy} onClick={() => run('status', { status: step[0] })}>{step[1]}</button>}
+              {o.status === 'picked_up' && (
+                <button className="button secondary" disabled={busy} onClick={() => confirm(`Mark order #${o.id} as delivered without the customer’s code?`) && run('complete')}>Mark as delivered</button>
+              )}
               <button className="link danger" disabled={busy} onClick={() => setCancelling(true)}>Cancel</button>
             </div>
           )}

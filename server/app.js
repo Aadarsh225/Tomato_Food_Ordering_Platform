@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import express from 'express';
 import { addressRoutes } from './addresses.js';
 import { adminRoutes } from './admin.js';
+import { agentRoutes } from './agent.js';
 import { authRoutes, ensureAdmin, loadUser } from './auth.js';
 import { ensureDatabase, query } from './db.js';
 import { orderRoutes } from './orders.js';
@@ -23,6 +24,7 @@ export function createApp(mountFrontend = () => {}) {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/agent', agentRoutes);
   app.use('/api/restaurants', restaurantRoutes);
   app.use('/api/addresses', addressRoutes);
   app.use('/api/orders', orderRoutes);

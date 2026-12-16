@@ -73,9 +73,10 @@ const orderSelect = `
   SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.subtotal, o.discount,
     o.delivery_fee, o.tax, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes,
+    a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone,
     (SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'price', i.price, 'quantity', i.quantity, 'is_veg', i.is_veg) ORDER BY i.id)
      FROM order_items i WHERE i.order_id = o.id) AS items
-  FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+  FROM orders o JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users a ON a.id = o.agent_id
   WHERE o.customer_id = $1`;
 
 orderRoutes.get('/', async (req, res) => {

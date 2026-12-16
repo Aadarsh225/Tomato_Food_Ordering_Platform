@@ -1,0 +1,32 @@
+import { HttpError } from './errors.js';
+
+export const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
+/** Stages at which a delivery agent can be found or changed. */
+export const OFFERABLE = ['confirmed', 'preparing', 'ready'];
+export const AGENT_EARNING = 40;
+export const MAX_CODE_ATTEMPTS = 5;
+
+// Always lock the order before the agent, so two transactions cannot wait on each other.
+
+/** Locks an order so nobody else can change it until the transaction ends. */
+export async function lockOrder(db, id) {
+  const { rows } = await db.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
+  if (!rows[0]) throw new HttpError(404, 'Order not found.');
+  return rows[0];
+}
+
+/** Locks an agent and reports whether they already have a delivery. */
+export async function lockAgent(db, id) {
+  const { rows: [agent] } = await db.query("SELECT id, name, status, is_online FROM users WHERE id = $1 AND role = 'agent' FOR UPDATE", [id]);
+  if (agent?.status !== 'active') throw new HttpError(409, 'This delivery agent is not approved.');
+  const { rowCount } = await db.query('SELECT 1 FROM orders WHERE agent_id = $1 AND status = ANY($2)', [id, ACTIVE]);
+  return { ...agent, isBusy: rowCount > 0 };
+}
+
+export const addEvent = (db, orderId, status, message) =>
+  db.query('INSERT INTO order_events (order_id, status, message) VALUES ($1, $2, $3)', [orderId, status, message]);
+
+export async function completeDelivery(db, orderId) {
+  await db.query("UPDATE orders SET status = 'delivered', payment_status = 'paid', delivered_at = now() WHERE id = $1", [orderId]);
+  await addEvent(db, orderId, 'delivered', 'Order delivered');
+}

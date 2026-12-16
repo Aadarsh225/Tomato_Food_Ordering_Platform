@@ -69,6 +69,7 @@ export function OrderDetails() {
             <dt>Order</dt><dd>#{o.id}, {formatTime(o.created_at)}</dd>
             <dt>Deliver to</dt><dd>{o.address}, {o.area}</dd>
             <dt>Payment</dt><dd>{payment}{o.payment_status !== 'pending' && `, ${o.payment_status}`}</dd>
+            {o.agent_name && <><dt>Delivery agent</dt><dd>{o.agent_name}{o.agent_phone && <>, <a href={`tel:+91${o.agent_phone}`}>{o.agent_phone}</a></>}</dd></>}
             {o.note && <><dt>Note</dt><dd>{o.note}</dd></>}
           </dl>
         </section>

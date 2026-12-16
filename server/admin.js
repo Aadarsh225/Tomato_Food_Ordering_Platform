@@ -25,6 +25,8 @@ adminRoutes.patch('/agents/:id', async (req, res) => {
   if (!isId(req.params.id)) throw new HttpError(404, 'Delivery agent not found.');
 
   const agent = await transaction(async (db) => {
+    // Orders are locked before agents everywhere, so transactions cannot wait on each other.
+    await db.query('SELECT 1 FROM orders WHERE offered_to = $1 ORDER BY id FOR UPDATE', [req.params.id]);
     // Locked so an order cannot be offered to this agent while they are being blocked.
     await db.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [req.params.id]);
     const { rows } = await db.query(
