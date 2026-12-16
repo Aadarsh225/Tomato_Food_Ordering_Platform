@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
+import { isId } from './input.js';
 
 export const restaurantRoutes = Router();
 
@@ -35,7 +36,7 @@ restaurantRoutes.get('/', async (req, res) => {
 });
 
 restaurantRoutes.get('/:id', async (req, res) => {
-  if (!/^\d{1,9}$/.test(req.params.id)) throw new HttpError(404, 'Restaurant not found.');
+  if (!isId(req.params.id)) throw new HttpError(404, 'Restaurant not found.');
   const { rows } = await query(`SELECT ${columns} FROM restaurants r WHERE r.id = $1`, [req.params.id]);
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
   const menu = await query(

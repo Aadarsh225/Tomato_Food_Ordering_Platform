@@ -2,13 +2,12 @@ import { ArrowLeft, Clock, Leaf, MapPin } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { QuantityControl, VegMark } from '../Bits.jsx';
+import { useCart } from '../cart.jsx';
 
-function VegMark({ isVeg }) {
-  const label = isVeg ? 'Vegetarian' : 'Non-vegetarian';
-  return <span className={isVeg ? 'diet' : 'diet nonveg'} role="img" aria-label={label} title={label} />;
-}
-
-function MenuItem({ item }) {
+function MenuItem({ item, restaurant }) {
+  const { add, quantityOf } = useCart();
+  const canOrder = restaurant.is_open && item.is_available;
   return (
     <li className={item.is_available ? 'dish' : 'dish soldout'}>
       <div>
@@ -20,6 +19,9 @@ function MenuItem({ item }) {
         <p className="price">₹{item.price}</p>
         <p>{item.description}</p>
         {!item.is_available && <strong>Sold out</strong>}
+        {canOrder && (quantityOf(item.id) > 0
+          ? <QuantityControl id={item.id} name={item.name} />
+          : <button className="button secondary" aria-label={`Add ${item.name}`} onClick={() => add(restaurant, item)}>Add</button>)}
       </div>
       {item.image && <img src={item.image} alt="" width="640" height="480" loading="lazy" />}
     </li>
@@ -31,6 +33,7 @@ export default function Restaurant() {
   const [restaurant, setRestaurant] = useState(null);
   const [error, setError] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
+  const { cart, count } = useCart();
 
   useEffect(() => {
     let stale = false;
@@ -78,9 +81,12 @@ export default function Restaurant() {
       {categories.map((category) => (
         <section className="menu" key={category}>
           <h2>{category}</h2>
-          <ul>{dishes.filter((item) => item.category === category).map((item) => <MenuItem key={item.id} item={item} />)}</ul>
+          <ul>{dishes.filter((item) => item.category === category).map((item) => <MenuItem key={item.id} item={item} restaurant={r} />)}</ul>
         </section>
       ))}
+      {count > 0 && cart.restaurantId === r.id && (
+        <Link className="button cart-bar" to="/cart">View cart ({count} {count === 1 ? 'item' : 'items'})</Link>
+      )}
     </>
   );
 }

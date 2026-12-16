@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../api.js';
+import { Bill, QuantityControl, VegMark } from '../Bits.jsx';
+import { useBill, useCart } from '../cart.jsx';
+
+function Coupons({ bill }) {
+  const { cart, setCoupon } = useCart();
+  const [offers, setOffers] = useState([]);
+  const [code, setCode] = useState('');
+
+  // Offers are a convenience; a code can still be typed if they fail to load.
+  useEffect(() => { api('/orders/coupons').then(setOffers).catch(() => {}); }, []);
+
+  if (cart.couponCode && !bill?.coupon_error) {
+    return (
+      <p className="row">
+        <span>{bill ? <><strong>{cart.couponCode}</strong> applied</> : 'Checking coupon…'}</span>
+        <button className="link danger" onClick={() => setCoupon('')}>Remove</button>
+      </p>
+    );
+  }
+  const apply = (event) => { event.preventDefault(); if (code.trim()) setCoupon(code.trim().toUpperCase()); };
+  return (
+    <>
+      <form className="row coupon" onSubmit={apply}>
+        <input aria-label="Coupon code" placeholder="Coupon code" maxLength={30} value={code} onChange={(e) => setCode(e.target.value)} />
+        <button className="button secondary">Apply</button>
+      </form>
+      {bill?.coupon_error && (
+        <p className="row"><span className="error" role="alert">{bill.coupon_error}</span><button className="link" onClick={() => setCoupon('')}>Dismiss</button></p>
+      )}
+      <ul className="offers">
+        {offers.map((o) => (
+          <li key={o.code}><span><strong>{o.code}</strong><br />{o.description}</span><button className="link" aria-label={`Use ${o.code}`} onClick={() => setCoupon(o.code)}>Use</button></li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export default function Cart() {
+  const { cart, setQuantity } = useCart();
+  const { bill, lastBill, error, reload } = useBill(cart);
+
+  if (!cart.items.length) {
+    return <div className="notice"><h1>Your cart is empty</h1><p>Add dishes from a restaurant to start an order.</p><Link className="button" to="/">Browse restaurants</Link></div>;
+  }
+
+  const soldOut = new Set(bill?.unavailable);
+  const currentPrice = new Map(lastBill?.lines.map((line) => [line.id, line.price]));
+  const closed = bill && !bill.restaurant.is_open;
+  const ready = bill && !closed && !soldOut.size && !bill.coupon_error;
+  return (
+    <>
+      <h1>Your cart</h1>
+      <div className="split">
+        <section>
+          <h2>From <Link to={`/restaurants/${cart.restaurantId}`}>{cart.restaurantName}</Link></h2>
+          {closed && <p className="error" role="alert">This restaurant is closed right now.</p>}
+          <ul className="lines">
+            {cart.items.map((item) => (
+              <li key={item.id}>
+                <VegMark isVeg={item.is_veg} />
+                <span className="grow">{item.name}{soldOut.has(item.id) && <><br /><strong className="error">Sold out</strong></>}</span>
+                {soldOut.has(item.id)
+                  ? <button className="link danger" onClick={() => setQuantity(item.id, 0)}>Remove</button>
+                  : <><QuantityControl id={item.id} name={item.name} /><span className="amount">₹{(currentPrice.get(item.id) ?? item.price) * item.quantity}</span></>}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <aside className="panel">
+          <h2>Coupon</h2>
+          <Coupons bill={bill} />
+          <h2>Bill</h2>
+          {error && <p className="error" role="alert">{error} <button className="link" onClick={reload}>Try again</button></p>}
+          {!error && (lastBill ? <Bill bill={lastBill} /> : <p role="status">Working out your bill…</p>)}
+          {ready
+            ? <Link className="button wide" to="/checkout">Continue to checkout</Link>
+            : <button className="button wide" disabled>Continue to checkout</button>}
+        </aside>
+      </div>
+    </>
+  );
+}

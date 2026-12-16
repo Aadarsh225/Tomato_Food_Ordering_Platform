@@ -1,0 +1,96 @@
+import { createContext, use, useEffect, useState } from 'react';
+import { api } from './api.js';
+
+const STORAGE_KEY = 'tomato-cart';
+export const MAX_QUANTITY = 20;
+const emptyCart = { restaurantId: null, restaurantName: '', items: [], couponCode: '' };
+
+const CartContext = createContext(null);
+export const useCart = () => use(CartContext);
+
+function loadCart() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return Array.isArray(saved?.items) ? { ...emptyCart, ...saved } : emptyCart;
+  } catch {
+    return emptyCart;
+  }
+}
+
+/** The cart holds dishes from one restaurant and is kept in this browser. */
+export function CartProvider({ children }) {
+  const [cart, setCart] = useState(loadCart);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+    } catch { /* Storage can be full or turned off; the cart still works until the page closes. */ }
+  }, [cart]);
+
+  // Follow changes made in another tab.
+  useEffect(() => {
+    const onStorage = (event) => { if (event.key === STORAGE_KEY) setCart(loadCart()); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const quantityOf = (id) => cart.items.find((item) => item.id === id)?.quantity ?? 0;
+
+  function setQuantity(id, quantity) {
+    setCart((current) => {
+      const items = current.items
+        .map((item) => (item.id === id ? { ...item, quantity: Math.min(quantity, MAX_QUANTITY) } : item))
+        .filter((item) => item.quantity > 0);
+      return items.length ? { ...current, items } : emptyCart;
+    });
+  }
+
+  function add(restaurant, { id, name, price, is_veg }) {
+    const item = { id, name, price, is_veg, quantity: 1 };
+    const fresh = { ...emptyCart, restaurantId: restaurant.id, restaurantName: restaurant.name, items: [item] };
+    if (!cart.items.length) setCart(fresh);
+    else if (cart.restaurantId === restaurant.id) setCart({ ...cart, items: [...cart.items, item] });
+    else if (confirm(`Your cart has dishes from ${cart.restaurantName}. Replace them with this dish from ${restaurant.name}?`)) setCart(fresh);
+  }
+
+  const value = {
+    cart,
+    count: cart.items.reduce((sum, item) => sum + item.quantity, 0),
+    quantityOf,
+    setQuantity,
+    add,
+    setCoupon: (couponCode) => setCart((current) => ({ ...current, couponCode })),
+    clear: () => setCart(emptyCart),
+  };
+  return <CartContext value={value}>{children}</CartContext>;
+}
+
+export const toOrder = (cart) => ({
+  restaurantId: cart.restaurantId,
+  items: cart.items.map(({ id, quantity }) => ({ id, quantity })),
+  couponCode: cart.couponCode,
+});
+
+/** The server's bill for the cart. `bill` is null whenever it does not match the current cart. */
+export function useBill(cart) {
+  const [result, setResult] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  const key = JSON.stringify(toOrder(cart));
+
+  useEffect(() => {
+    if (!cart.items.length) return;
+    let stale = false;
+    api('/orders/quote', { method: 'POST', body: JSON.parse(key) })
+      .then((bill) => { if (!stale) setResult({ key, bill }); })
+      .catch((err) => { if (!stale) setResult({ key, error: err.message }); });
+    return () => { stale = true; };
+  }, [key, attempt]);
+
+  return {
+    bill: result.key === key ? result.bill : null,
+    // Shown while the next bill loads, so the page does not jump.
+    lastBill: result.bill ?? null,
+    error: result.key === key ? result.error : '',
+    reload: () => setAttempt((n) => n + 1),
+  };
+}

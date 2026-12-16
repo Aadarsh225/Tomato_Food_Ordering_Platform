@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
+import { text } from './input.js';
 
 const scryptAsync = promisify(scrypt);
 const COOKIE = 'tomato_session';
@@ -63,8 +64,6 @@ export const requireRole = (role) => (req, res, next) => {
   if (req.user.role !== role) throw new HttpError(403, 'Your account does not have access to this.');
   next();
 };
-
-const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
 function readSignup(body) {
   const user = {

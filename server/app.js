@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import express from 'express';
+import { addressRoutes } from './addresses.js';
 import { adminRoutes } from './admin.js';
 import { authRoutes, ensureAdmin, loadUser } from './auth.js';
 import { ensureDatabase, query } from './db.js';
+import { orderRoutes } from './orders.js';
 import { restaurantRoutes } from './restaurants.js';
 import { seedIfEmpty } from './seed.js';
 
@@ -22,6 +24,8 @@ export function createApp(mountFrontend = () => {}) {
   app.use('/api/auth', authRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/restaurants', restaurantRoutes);
+  app.use('/api/addresses', addressRoutes);
+  app.use('/api/orders', orderRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   mountFrontend(app);

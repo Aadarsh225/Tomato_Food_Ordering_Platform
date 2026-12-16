@@ -130,3 +130,8 @@ CREATE TABLE IF NOT EXISTS reviews (
   comment       TEXT NOT NULL DEFAULT '',
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Identifies one checkout attempt, so a retried request cannot create a second order.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS orders_request_key ON orders (customer_id, request_id);
+CREATE INDEX IF NOT EXISTS addresses_user_idx ON addresses (user_id);

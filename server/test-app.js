@@ -1,4 +1,4 @@
-import { after, before } from 'node:test';
+import { after } from 'node:test';
 import pg from 'pg';
 
 // Importing this file starts the app on a throwaway database, dropped afterwards.
@@ -10,14 +10,13 @@ process.env.ADMIN_PASSWORD = 'admin-test-password';
 const { createApp, prepareDatabase } = await import('./app.js');
 export const { pool } = await import('./db.js');
 
-export let server;
-before(async () => {
-  await prepareDatabase();
-  server = createApp().listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
-});
+// Ready before any importing file runs, including its own before() hooks.
+await prepareDatabase();
+export const server = createApp().listen(0, '127.0.0.1');
+await new Promise((resolve) => server.once('listening', resolve));
+
 after(async () => {
-  server?.close();
+  server.close();
   await pool.end();
   const client = new pg.Client({ database: 'postgres' });
   await client.connect();

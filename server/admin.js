@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
+import { isId } from './input.js';
 
 export const adminRoutes = Router();
 adminRoutes.use(requireRole('admin'));
@@ -18,7 +19,7 @@ adminRoutes.get('/agents', async (req, res) => {
 adminRoutes.patch('/agents/:id', async (req, res) => {
   const { status } = req.body ?? {};
   if (!['active', 'blocked'].includes(status)) throw new HttpError(400, 'Choose active or blocked.');
-  if (!/^\d{1,9}$/.test(req.params.id)) throw new HttpError(404, 'Delivery agent not found.');
+  if (!isId(req.params.id)) throw new HttpError(404, 'Delivery agent not found.');
 
   const agent = await transaction(async (db) => {
     const { rows } = await db.query(
