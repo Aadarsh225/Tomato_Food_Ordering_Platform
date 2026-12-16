@@ -4,7 +4,9 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { QuantityControl, VegMark } from '../Bits.jsx';
 import { useCart } from '../cart.jsx';
+import { distanceKm, formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
+import { usePlace } from '../place.jsx';
 import { Rating, Stars } from '../Ratings.jsx';
 
 function MenuItem({ item, restaurant }) {
@@ -36,6 +38,7 @@ export default function Restaurant() {
   const [error, setError] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
   const { cart, count } = useCart();
+  const { place } = usePlace();
 
   useEffect(() => {
     let stale = false;
@@ -52,6 +55,7 @@ export default function Restaurant() {
   if (!restaurant) return <>{back}<p role="status">Loading menu…</p></>;
 
   const r = restaurant;
+  const km = distanceKm(place, r);
   const dishes = r.menu.filter((item) => !vegOnly || item.is_veg);
   const categories = [...new Set(dishes.map((item) => item.category))];
 
@@ -65,7 +69,7 @@ export default function Restaurant() {
           <p className="meta">
             <Rating value={r.rating} count={r.rating_count} />
             <span><Clock size={15} aria-hidden /> {r.eta_minutes} min</span>
-            <span><MapPin size={15} aria-hidden /> {r.area}</span>
+            <span><MapPin size={15} aria-hidden /> {r.area}{km !== null && `, ${formatKm(km)} away`}</span>
             <span>₹{r.cost_for_two} for two</span>
             {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> Pure veg</span>}
           </p>

@@ -1,10 +1,10 @@
-import { transaction } from './db.js';
+import { query, transaction } from './db.js';
 
 // Sample data: these restaurants are fictional.
 // Item format: [category, name, description, price, image, isVeg, isBestseller]
 const restaurants = [
   {
-    name: 'Dum & Degchi', cuisines: 'Biryani, Mughlai', area: 'Patia', image: 'biryani2', eta: 35, cost: 500,
+    name: 'Dum & Degchi', cuisines: 'Biryani, Mughlai', area: 'Patia', image: 'biryani2', eta: 35, cost: 500, pin: [20.3579, 85.8209],
     items: [
       ['Biryani', 'Chicken Dum Biryani', 'Long-grain rice and chicken sealed and slow cooked, with raita', 289, 'biryani2', false, true],
       ['Biryani', 'Veg Dum Biryani', 'Seasonal vegetables, saffron and fried onion', 229, 'biryani', true, false],
@@ -13,7 +13,7 @@ const restaurants = [
     ],
   },
   {
-    name: 'Forno Rosso', cuisines: 'Pizza, Italian', area: 'Saheed Nagar', image: 'margherita', eta: 30, cost: 700,
+    name: 'Forno Rosso', cuisines: 'Pizza, Italian', area: 'Saheed Nagar', image: 'margherita', eta: 30, cost: 700, pin: [20.2903, 85.8462],
     items: [
       ['Pizza', 'Margherita', 'San Marzano tomato, mozzarella and basil', 299, 'margherita', true, true],
       ['Pizza', 'Double Pepperoni', 'Pork pepperoni right up to the crust', 429, 'pepperoni', false, true],
@@ -23,7 +23,7 @@ const restaurants = [
     ],
   },
   {
-    name: 'Smash Street', cuisines: 'Burgers, American', area: 'Jaydev Vihar', image: 'burger', eta: 25, cost: 450,
+    name: 'Smash Street', cuisines: 'Burgers, American', area: 'Jaydev Vihar', image: 'burger', eta: 25, cost: 450, pin: [20.2971, 85.8242],
     items: [
       ['Burgers', 'Double Smash Burger', 'Two chicken patties, cheese and house sauce', 249, 'burger', false, true],
       ['Wraps', 'Grilled Chicken Wrap', 'Crunchy slaw and garlic mayo', 189, 'wrap', false, false],
@@ -33,7 +33,7 @@ const restaurants = [
     ],
   },
   {
-    name: 'Banana Leaf Tiffins', cuisines: 'South Indian, Breakfast', area: 'Nayapalli', image: 'dosa', eta: 20, cost: 250, veg: true,
+    name: 'Banana Leaf Tiffins', cuisines: 'South Indian, Breakfast', area: 'Nayapalli', image: 'dosa', eta: 20, cost: 250, pin: [20.2851, 85.8163], veg: true,
     items: [
       ['Dosa', 'Masala Dosa', 'Crisp dosa, potato filling, sambar and chutneys', 119, 'dosa', true, true],
       ['Breakfast', 'Steamed Idli', 'Three soft idlis with coconut chutney', 69, 'idli', true, true],
@@ -41,7 +41,7 @@ const restaurants = [
     ],
   },
   {
-    name: 'Tandoor Tales', cuisines: 'North Indian, Punjabi', area: 'Chandrasekharpur', image: 'butterchicken', eta: 40, cost: 600,
+    name: 'Tandoor Tales', cuisines: 'North Indian, Punjabi', area: 'Chandrasekharpur', image: 'butterchicken', eta: 40, cost: 600, pin: [20.3398, 85.8187],
     items: [
       ['Mains', 'Butter Chicken', 'Tandoori chicken in tomato and cream gravy', 329, 'butterchicken', false, true],
       ['Mains', 'Home-style Thali', 'Two sabzis, dal, roti and chaas', 219, 'thali', true, false],
@@ -50,7 +50,7 @@ const restaurants = [
     ],
   },
   {
-    name: 'Wok Junction', cuisines: 'Chinese, Asian', area: 'Patia', image: 'noodles', eta: 30, cost: 450,
+    name: 'Wok Junction', cuisines: 'Chinese, Asian', area: 'Patia', image: 'noodles', eta: 30, cost: 450, pin: [20.3531, 85.8262],
     items: [
       ['Noodles', 'Veg Hakka Noodles', 'Wok tossed with peppers and spring onion', 179, 'noodles', true, true],
       ['Rice', 'Veg Fried Rice', 'High-flame rice with garlic and soy', 169, 'friedrice', true, false],
@@ -58,7 +58,7 @@ const restaurants = [
     ],
   },
   {
-    name: 'Green Bowl Co.', cuisines: 'Healthy, Salads', area: 'Saheed Nagar', image: 'salad', eta: 25, cost: 500,
+    name: 'Green Bowl Co.', cuisines: 'Healthy, Salads', area: 'Saheed Nagar', image: 'salad', eta: 25, cost: 500, pin: [20.2868, 85.8421],
     items: [
       ['Bowls', 'Rainbow Buddha Bowl', 'Avocado, chickpeas, greens and tahini', 279, 'salad', true, true],
       ['Bowls', 'Salmon Poke Bowl', 'Salmon, corn, egg and sesame dressing', 399, 'bowl', false, false],
@@ -66,7 +66,7 @@ const restaurants = [
     ],
   },
   {
-    name: 'Sugar Theory', cuisines: 'Desserts, Bakery', area: 'Nayapalli', image: 'cake', eta: 25, cost: 350, veg: true,
+    name: 'Sugar Theory', cuisines: 'Desserts, Bakery', area: 'Nayapalli', image: 'cake', eta: 25, cost: 350, pin: [20.2896, 85.8119], veg: true,
     items: [
       ['Cakes', 'Chocolate Drip Cake', 'Half kg, dark chocolate ganache', 549, 'cake', true, true],
       ['Desserts', 'Fudge Brownie Stack', 'Served warm with chocolate sauce', 149, 'brownie', true, true],
@@ -111,4 +111,11 @@ export async function seedIfEmpty() {
     }
     console.log(`Added ${restaurants.length} sample restaurants`);
   });
+}
+
+/** Puts the sample restaurants on the map, including in a database created before restaurants had pins. */
+export async function pinSamples() {
+  for (const r of restaurants) {
+    await query('UPDATE restaurants SET lat = $1, lng = $2 WHERE name = $3 AND area = $4 AND lat IS NULL', [...r.pin, r.name, r.area]);
+  }
 }

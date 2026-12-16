@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with three logins: customer, delivery agent and admin.
 
-All ten days are complete. See the [README](README.md) to run the app.
+Days 1 to 11 are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -31,9 +31,22 @@ Placed → Confirmed → Preparing → Ready → Picked up → Delivered
 | 9 | Mobile layout, empty and error states, security checks, automated tests | Tests pass and all three roles work on a phone-sized screen |
 | 10 | README, final walkthrough, push to GitHub | A new person can run it from the README |
 
+## Next stage
+
+| Day | Work | Done when |
+|---|---|---|
+| 11 | Map pins for addresses and restaurants, restaurant map, distances | A customer can find the nearest restaurant on the map |
+| 12 | Live delivery tracking with an arrival time, and a demo ride | The customer sees the agent move on the map |
+| 13 | Nearest agent first, a countdown to accept, fees and agent pay by distance | An order reaches the closest free agent by itself |
+| 14 | Agent directions, call button, daily and weekly earnings | An agent can finish a delivery without leaving the app |
+| 15 | Restaurant login | A restaurant can run its own orders and menu |
+| 16 | Sizes and add-ons, favourites, reorder, tips, scheduled orders | A past order can be repeated in one tap |
+| 17 | Notifications, and chat between customer and agent | Both sides are told about new messages |
+| 18 | Razorpay in test mode, invoices, password reset by email | A test payment completes an order |
+
 ## Not included
 
 - Real payments: "pay online" is simulated. Cash on delivery works as a normal order.
-- GPS map tracking: tracking shows order stages, not a moving location.
+- GPS map tracking: tracking shows order stages, not a moving location. Planned for Day 12.
 - SMS or email notifications.
-- A separate restaurant-owner login: the admin handles restaurants.
+- A separate restaurant-owner login: the admin handles restaurants. Planned for Day 15.

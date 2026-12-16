@@ -9,12 +9,13 @@ import { ensureDatabase, query } from './db.js';
 import { HttpError } from './errors.js';
 import { orderRoutes } from './orders.js';
 import { restaurantRoutes } from './restaurants.js';
-import { seedIfEmpty } from './seed.js';
+import { pinSamples, seedIfEmpty } from './seed.js';
 
 export async function prepareDatabase() {
   await ensureDatabase();
   await query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
   await seedIfEmpty();
+  await pinSamples();
   await ensureAdmin();
 }
 
@@ -24,7 +25,7 @@ const securityHeaders = {
   'Referrer-Policy': 'same-origin',
 };
 // Not used in development, where Vite needs inline scripts.
-const contentPolicy = "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+const contentPolicy = "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
 function errorResponse(err) {
   if (err instanceof HttpError) return [err.status, err.message];

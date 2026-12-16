@@ -3,8 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { Field } from '../AuthForm.jsx';
 import Heading from '../Heading.jsx';
+import { hasPin } from '../geo.js';
 import { useAction, useLoad } from '../hooks.js';
 import PhotoInput from '../PhotoInput.jsx';
+import PinPicker from '../PinPicker.jsx';
 
 export function Checkbox({ label, ...input }) {
   return <label className="checkbox"><input type="checkbox" {...input} /> {label}</label>;
@@ -13,20 +15,26 @@ export function Checkbox({ label, ...input }) {
 export function RestaurantForm({ restaurant: r, submit, onSave, onClose }) {
   const { busy, error, run } = useAction();
   const [uploading, setUploading] = useState(false);
+  const [pin, setPin] = useState(() => (hasPin(r) ? { lat: r.lat, lng: r.lng } : null));
   const save = (event) => {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
-    run(() => onSave({
-      name: f.get('name'), cuisines: f.get('cuisines'), area: f.get('area'), image: f.get('image'),
-      eta_minutes: Number(f.get('eta_minutes')), cost_for_two: Number(f.get('cost_for_two')),
-      pure_veg: f.has('pure_veg'), is_open: f.has('is_open'),
-    }));
+    run(async () => {
+      if (!pin) throw new Error('Move the map to put the pin on the restaurant.');
+      await onSave({
+        ...pin,
+        name: f.get('name'), cuisines: f.get('cuisines'), area: f.get('area'), image: f.get('image'),
+        eta_minutes: Number(f.get('eta_minutes')), cost_for_two: Number(f.get('cost_for_two')),
+        pure_veg: f.has('pure_veg'), is_open: f.has('is_open'),
+      });
+    });
   };
   return (
     <form className="edit-form" onSubmit={save}>
       <Field label="Name" name="name" defaultValue={r?.name} minLength={2} maxLength={80} />
       <Field label="Cuisines" name="cuisines" defaultValue={r?.cuisines} minLength={2} maxLength={120} hint="Separate with commas, such as Pizza, Italian" />
       <Field label="Area" name="area" defaultValue={r?.area} minLength={2} maxLength={80} />
+      <PinPicker label="Where is the restaurant?" value={pin} onChange={setPin} />
       <div className="pair">
         <Field label="Delivery time (minutes)" name="eta_minutes" type="number" min={5} max={180} defaultValue={r?.eta_minutes ?? 30} />
         <Field label="Cost for two (₹)" name="cost_for_two" type="number" min={1} max={100000} defaultValue={r?.cost_for_two} />
@@ -69,7 +77,7 @@ export default function AdminRestaurants() {
         {restaurants?.map((r) => (
           <li key={r.id}>
             <img src={r.image} alt="" width="640" height="480" />
-            <span className="grow"><Link to={`/admin/restaurants/${r.id}`}>{r.name}</Link><br /><small>{r.cuisines}, {r.area}</small></span>
+            <span className="grow"><Link to={`/admin/restaurants/${r.id}`}>{r.name}</Link><br /><small>{r.cuisines}, {r.area}{!hasPin(r) && ', not on the map yet'}</small></span>
             <span className={r.is_open ? 'status active' : 'status blocked'}>{r.is_open ? 'Open' : 'Closed'}</span>
             <button className="button secondary" disabled={toggle.busy} aria-label={`${r.is_open ? 'Close' : 'Open'} ${r.name}`} onClick={() => setOpen(r)}>{r.is_open ? 'Close' : 'Open'}</button>
           </li>

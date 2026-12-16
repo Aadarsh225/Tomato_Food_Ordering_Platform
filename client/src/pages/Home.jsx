@@ -1,11 +1,16 @@
-import { Clock, Leaf, MapPin, Search } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Clock, Leaf, List, Map as MapIcon, MapPin, Search } from 'lucide-react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { distanceKm, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
+import { PlaceSelect, usePlace } from '../place.jsx';
 import { Rating } from '../Ratings.jsx';
 
+const CityMap = lazy(() => import('../CityMap.jsx'));
+
 const sorts = {
+  nearest: (a, b) => (a.km ?? Infinity) - (b.km ?? Infinity) || 0,
   rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0),
   fastest: (a, b) => a.eta_minutes - b.eta_minutes,
   cheapest: (a, b) => a.cost_for_two - b.cost_for_two,
@@ -20,7 +25,7 @@ function useFilters() {
     else next.delete(key);
     return next;
   }, { replace: true });
-  return [params, set, () => setParams({}, { replace: true })];
+  return [params, set, (keepMap) => setParams(keepMap ? { view: 'map' } : {}, { replace: true })];
 }
 
 function SearchBox({ q, onSearch }) {
@@ -49,9 +54,9 @@ function SearchBox({ q, onSearch }) {
   );
 }
 
-function RestaurantCard({ r }) {
+function RestaurantCard({ r, as: Tag = 'li' }) {
   return (
-    <li className={r.is_open ? 'card' : 'card closed'}>
+    <Tag className={r.is_open ? 'card' : 'card closed'}>
       <Link to={`/restaurants/${r.id}`}>
         <img src={r.image} alt="" width="640" height="480" />
         <h3>{r.name}</h3>
@@ -60,13 +65,31 @@ function RestaurantCard({ r }) {
         <p className="meta">
           <Rating value={r.rating} count={r.rating_count} />
           <span><Clock size={15} aria-hidden /> {r.eta_minutes} min</span>
-          <span><MapPin size={15} aria-hidden /> {r.area}</span>
+          <span><MapPin size={15} aria-hidden /> {r.area}{r.km !== null && `, ${formatKm(r.km)}`}</span>
           <span>₹{r.cost_for_two} for two</span>
           {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> Pure veg</span>}
           {!r.is_open && <strong>Closed now</strong>}
         </p>
       </Link>
-    </li>
+    </Tag>
+  );
+}
+
+function RestaurantMap({ restaurants, home }) {
+  const [selectedId, setSelectedId] = useState(null);
+  const onMap = restaurants.filter(hasPin);
+  const missing = restaurants.length - onMap.length;
+  const selected = onMap.find((r) => r.id === selectedId);
+  return (
+    <div className="map-view">
+      <Suspense fallback={<div className="map-frame"><p className="map large" role="status">Loading map…</p></div>}>
+        <CityMap restaurants={onMap} home={home} selectedId={selectedId} onSelect={setSelectedId} />
+      </Suspense>
+      <div className="map-side" aria-live="polite">
+        {selected ? <RestaurantCard r={selected} as="div" /> : <p>Choose a marker to see the restaurant.</p>}
+        {missing > 0 && <p>{missing} {missing === 1 ? 'restaurant is' : 'restaurants are'} not on the map yet. Switch to the list to see {missing === 1 ? 'it' : 'them'}.</p>}
+      </div>
+    </div>
   );
 }
 
@@ -79,6 +102,9 @@ export default function Home() {
   const veg = params.has('veg');
   const open = params.has('open');
   const sort = params.get('sort') ?? '';
+  const showMap = params.get('view') === 'map';
+  const places = usePlace();
+  const filtered = [...params.keys()].some((key) => key !== 'view');
 
   useEffect(() => {
     let stale = false;
@@ -94,11 +120,13 @@ export default function Home() {
   const cuisines = [...new Set([...(restaurants ?? []).flatMap(cuisinesOf), cuisine])].filter(Boolean).sort();
   const shown = (restaurants ?? [])
     .filter((r) => (!cuisine || cuisinesOf(r).includes(cuisine)) && (!veg || r.pure_veg) && (!open || r.is_open))
+    .map((r) => ({ ...r, km: distanceKm(places.place, r) }))
     .sort(Object.hasOwn(sorts, sort) ? sorts[sort] : () => 0);
 
   return (
     <>
       <Heading>What are you hungry for?</Heading>
+      <PlaceSelect place={places} />
       <SearchBox q={q} onSearch={(value) => setFilter('q', value)} />
       <div className="filters" role="group" aria-label="Filters">
         <select aria-label="Cuisine" value={cuisine} onChange={(e) => setFilter('cuisine', e.target.value)}>
@@ -107,24 +135,32 @@ export default function Home() {
         </select>
         <select aria-label="Sort by" value={sort} onChange={(e) => setFilter('sort', e.target.value)}>
           <option value="">Recommended</option>
+          <option value="nearest" disabled={!places.place}>Nearest first</option>
           <option value="rating">Highest rated</option>
           <option value="fastest">Fastest delivery</option>
           <option value="cheapest">Lowest cost</option>
         </select>
         <button className="chip" aria-pressed={veg} onClick={() => setFilter('veg', veg ? '' : '1')}>Pure veg</button>
         <button className="chip" aria-pressed={open} onClick={() => setFilter('open', open ? '' : '1')}>Open now</button>
-        {params.size > 0 && <button className="link" onClick={clearFilters}>Clear all</button>}
+        {filtered && <button className="link" onClick={() => clearFilters(showMap)}>Clear all</button>}
       </div>
 
       {error && <p className="error" role="alert">{error}</p>}
       {!error && !restaurants && <p role="status">Loading restaurants…</p>}
       {!error && restaurants && (
         <>
+          <div className="title-row results">
           <h2 role="status">
             {shown.length === 0 ? 'No restaurants found' : `${shown.length} ${shown.length === 1 ? 'restaurant' : 'restaurants'} in Bhubaneswar`}
           </h2>
-          {shown.length === 0 && <p>{params.size > 0 ? 'Try another dish, or clear the search and filters.' : 'Please check back soon.'}</p>}
-          <ul className="grid">{shown.map((r) => <RestaurantCard key={r.id} r={r} />)}</ul>
+          <button className="button secondary" onClick={() => setFilter('view', showMap ? '' : 'map')}>
+            {showMap ? <><List size={17} aria-hidden /> Show list</> : <><MapIcon size={17} aria-hidden /> Show map</>}
+          </button>
+          </div>
+          {shown.length === 0 && <p>{filtered ? 'Try another dish, or clear the search and filters.' : 'Please check back soon.'}</p>}
+          {showMap
+            ? <RestaurantMap restaurants={shown} home={places.place} />
+            : <ul className="grid">{shown.map((r) => <RestaurantCard key={r.id} r={r} />)}</ul>}
         </>
       )}
     </>

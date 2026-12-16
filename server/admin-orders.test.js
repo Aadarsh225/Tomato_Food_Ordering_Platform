@@ -17,7 +17,7 @@ before(async () => {
     agentIds.push(data.id);
   }
   await admin('PATCH', `/admin/agents/${agentIds[0]}`, { status: 'active' });
-  const address = (await customer('POST', '/addresses', { label: 'Home', line: '12 Temple Road', area: 'Patia' })).data;
+  const address = (await customer('POST', '/addresses', { label: 'Home', line: '12 Temple Road', area: 'Patia', lat: 20.355, lng: 85.82 })).data;
   const [{ id: restaurantId }] = (await customer('GET', '/restaurants?q=forno')).data;
   const { menu } = (await customer('GET', `/restaurants/${restaurantId}`)).data;
   cart = { restaurantId, items: [{ id: menu[0].id, quantity: 1 }], addressId: address.id, total: 349 };

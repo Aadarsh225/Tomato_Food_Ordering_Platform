@@ -6,7 +6,7 @@ import { restaurantRating } from './reviews.js';
 
 export const restaurantRoutes = Router();
 
-const columns = `r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cost_for_two, r.pure_veg, r.is_open, ${restaurantRating}`;
+const columns = `r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cost_for_two, r.pure_veg, r.is_open, r.lat, r.lng, ${restaurantRating}`;
 
 /** SQL that is true when every word in $1 appears in the given text. */
 const hasAllWords = (text) => `NOT EXISTS (SELECT 1 FROM unnest($1::text[]) word WHERE position(word IN lower(${text})) = 0)`;

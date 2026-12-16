@@ -35,7 +35,7 @@ test('malformed input is refused, never a server error', async () => {
   const requestId = 'a'.repeat(32);
   const items = [{ id: 1, quantity: 1 }];
   const requests = [
-    [customer, 'POST', '/addresses', { label: 'Home', line: 'Flat 1\u0000 Road', area: 'Patia' }],
+    [customer, 'POST', '/addresses', { label: 'Home', line: 'Flat 1\u0000 Road', area: 'Patia', lat: 20.355, lng: 85.82 }],
     [customer, 'POST', '/orders', { requestId: [requestId], addressId: 1, paymentMethod: 'cod', items, restaurantId: 1 }],
     [customer, 'POST', '/orders', { requestId, addressId: [1], paymentMethod: 'cod', items, restaurantId: 1 }],
     [customer, 'POST', '/orders/quote', { restaurantId: [2], items }],

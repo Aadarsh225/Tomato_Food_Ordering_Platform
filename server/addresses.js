@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireRole } from './auth.js';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
+import { readPin } from './geo.js';
 import { isId, text } from './input.js';
 
 const MAX_ADDRESSES = 10;
@@ -10,7 +11,7 @@ export const addressRoutes = Router();
 addressRoutes.use(requireRole('customer'));
 
 addressRoutes.get('/', async (req, res) => {
-  const { rows } = await query('SELECT id, label, line, area FROM addresses WHERE user_id = $1 ORDER BY id', [req.user.id]);
+  const { rows } = await query('SELECT id, label, line, area, lat, lng FROM addresses WHERE user_id = $1 ORDER BY id', [req.user.id]);
   res.json(rows);
 });
 
@@ -21,15 +22,25 @@ addressRoutes.post('/', async (req, res) => {
   if (!['Home', 'Work', 'Other'].includes(label)) throw new HttpError(400, 'Choose Home, Work or Other.');
   if (line.length < 5 || line.length > 200) throw new HttpError(400, 'Enter your house number, building and street.');
   if (area.length < 2 || area.length > 80) throw new HttpError(400, 'Enter your area.');
+  const pin = readPin(req.body);
 
   const { rows } = await query(
-    `INSERT INTO addresses (user_id, label, line, area)
-     SELECT $1, $2, $3, $4 WHERE (SELECT count(*) FROM addresses WHERE user_id = $1) < $5
-     RETURNING id, label, line, area`,
-    [req.user.id, label, line, area, MAX_ADDRESSES],
+    `INSERT INTO addresses (user_id, label, line, area, lat, lng)
+     SELECT $1, $2, $3, $4, $5, $6 WHERE (SELECT count(*) FROM addresses WHERE user_id = $1) < $7
+     RETURNING id, label, line, area, lat, lng`,
+    [req.user.id, label, line, area, ...pin, MAX_ADDRESSES],
   );
   if (!rows[0]) throw new HttpError(409, `You can save up to ${MAX_ADDRESSES} addresses. Remove one first.`);
   res.status(201).json(rows[0]);
+});
+
+addressRoutes.put('/:id/pin', async (req, res) => {
+  const pin = readPin(req.body);
+  const { rowCount } = isId(req.params.id)
+    ? await query('UPDATE addresses SET lat = $1, lng = $2 WHERE id = $3 AND user_id = $4', [...pin, req.params.id, req.user.id])
+    : { rowCount: 0 };
+  if (!rowCount) throw new HttpError(404, 'Address not found.');
+  res.status(204).end();
 });
 
 addressRoutes.delete('/:id', async (req, res) => {

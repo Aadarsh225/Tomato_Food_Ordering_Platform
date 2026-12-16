@@ -8,6 +8,8 @@ Tomato is an online food ordering system with three logins. Customers order food
 
 **Customers**
 - Search by restaurant, cuisine, area or dish, and filter by veg, open now or cuisine
+- See restaurants on a map, how far away each one is, and the nearest first
+- Put a pin on the map for each saved address
 - Order with a cart, coupons, saved addresses, and cash on delivery or a demo online payment
 - Follow the order live, cancel it before it is confirmed, and rate the food and delivery
 
@@ -28,6 +30,8 @@ Tomato is an online food ordering system with three logins. Customers order food
 | Admin orders | Admin dashboard |
 |---|---|
 | ![Admin order list with actions for each order](docs/admin-orders.png) | ![Dashboard with totals and a daily sales chart](docs/dashboard.png) |
+
+![Map of restaurants around the customer](docs/map.png)
 
 The screenshots show sample data.
 
@@ -110,10 +114,13 @@ Each step appears on the other screens without refreshing.
 - **Fees:** delivery charges and tax are at the top of `server/pricing.js`. Agent pay is `AGENT_EARNING` in `server/order-actions.js`.
 - **Tests:** a new test file must import `server/test-app.js` before any other server file. It stops the run if the tests are connected to a database other than their own.
 - **Photos:** uploads are saved in `server/uploads`, which Git ignores. Back up that folder together with the database.
+- **Maps:** the street map comes from [OpenStreetMap](https://www.openstreetmap.org/copyright) and needs an internet connection, but no account or key. Its free map server suits small projects; a busy site needs a paid map provider.
+- **Location:** browsers share a visitor's location only with `localhost` and HTTPS sites.
 - **Hosting:** the app accepts connections only from the same computer unless `HOST` is set, for example to `0.0.0.0`. Use HTTPS, and set `TRUST_PROXY=1` if the app runs behind one HTTPS proxy.
 
 ## Limits
 
+- Distances are straight lines, not road distances. Delivery is limited to Bhubaneswar, set in `server/geo.js` and `client/src/geo.js`.
 - Online payment is a demo. No money moves.
 - Tracking shows order stages, not the agent's position on a map.
 - No emails or text messages are sent, so there is no password reset.

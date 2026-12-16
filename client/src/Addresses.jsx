@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
 import { Field } from './AuthForm.jsx';
+import { hasPin } from './geo.js';
+import PinPicker from './PinPicker.jsx';
 
 /** Saved addresses. Pass onSelect to let the customer choose one. */
 export default function Addresses({ selectedId, onSelect }) {
   const [addresses, setAddresses] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [pin, setPin] = useState(null);
+  // The saved address whose pin is being moved.
+  const [movingId, setMovingId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -23,14 +28,25 @@ export default function Addresses({ selectedId, onSelect }) {
 
   function save(event) {
     event.preventDefault();
-    const body = Object.fromEntries(new FormData(event.currentTarget));
+    const body = { ...Object.fromEntries(new FormData(event.currentTarget)), ...pin };
     run(async () => {
+      if (!pin) throw new Error('Move the map to put the pin on your building.');
       const address = await api('/addresses', { method: 'POST', body });
       setAddresses((list) => [...list, address]);
       setAdding(false);
+      setPin(null);
       onSelect?.(address.id);
     });
   }
+
+  const savePin = (address) => run(async () => {
+    if (!pin) throw new Error('Move the map to put the pin on your building.');
+    await api(`/addresses/${address.id}/pin`, { method: 'PUT', body: pin });
+    setAddresses((list) => list.map((a) => (a.id === address.id ? { ...a, ...pin } : a)));
+    setMovingId(null);
+  });
+  const openPin = (address) => { setError(''); setAdding(false); setPin(hasPin(address) ? { lat: address.lat, lng: address.lng } : null); setMovingId(address.id); };
+  const openForm = () => { setError(''); setMovingId(null); setPin(null); setAdding(true); };
 
   const remove = (address) => confirm(`Remove this address: ${address.line}?`) && run(async () => {
     await api(`/addresses/${address.id}`, { method: 'DELETE' });
@@ -45,16 +61,26 @@ export default function Addresses({ selectedId, onSelect }) {
     <>
       <ul className="options">
         {addresses.map((a) => (
-          <li key={a.id}>
+          <li key={a.id} className={movingId === a.id ? 'moving' : undefined}>
             <label>
               {onSelect && <input type="radio" name="address" checked={selectedId === a.id} onChange={() => onSelect(a.id)} />}
-              <span><strong>{a.label}</strong><br />{a.line}, {a.area}</span>
+              <span><strong>{a.label}</strong><br />{a.line}, {a.area}{!hasPin(a) && <><br /><small>Not on the map yet</small></>}</span>
             </label>
+            {movingId !== a.id && <button className="link" aria-label={`${hasPin(a) ? 'Move' : 'Add'} pin for ${a.label} address, ${a.line}`} onClick={() => openPin(a)}>{hasPin(a) ? 'Move pin' : 'Add pin'}</button>}
             <button className="link danger" disabled={busy} aria-label={`Remove ${a.label} address, ${a.line}`} onClick={() => remove(a)}>Remove</button>
+            {movingId === a.id && (
+              <div className="move-pin">
+                <PinPicker label={`Where is ${a.line}?`} value={pin} onChange={setPin} />
+                <div className="row">
+                  <button className="button" disabled={busy} onClick={() => savePin(a)}>Save pin</button>
+                  <button className="link" onClick={() => setMovingId(null)}>Cancel</button>
+                </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && !showForm && <p className="error" role="alert">{error}</p>}
       {showForm ? (
         <form className="address-form" onSubmit={save}>
           <label className="field">
@@ -63,12 +89,14 @@ export default function Addresses({ selectedId, onSelect }) {
           </label>
           <Field label="House number, building and street" name="line" autoComplete="street-address" minLength={5} maxLength={200} />
           <Field label="Area" name="area" autoComplete="address-level3" minLength={2} maxLength={80} placeholder="For example, Patia" />
+          <PinPicker label="Where should we deliver?" value={pin} onChange={setPin} />
+          {error && <p className="error" role="alert">{error}</p>}
           <div className="row">
             <button className="button" disabled={busy}>Save address</button>
             {addresses.length > 0 && <button type="button" className="link" onClick={() => setAdding(false)}>Cancel</button>}
           </div>
         </form>
-      ) : <button className="button secondary" onClick={() => setAdding(true)}>Add an address</button>}
+      ) : <button className="button secondary" onClick={openForm}>Add an address</button>}
     </>
   );
 }

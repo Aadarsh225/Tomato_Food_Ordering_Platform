@@ -23,7 +23,7 @@ agentRoutes.get('/', async (req, res) => {
   const [agent, delivery, history, earnings] = await Promise.all([
     query(`SELECT is_online, ${agentRating('users.id')} AS rating FROM users WHERE id = $1`, [me]),
     query(
-      `SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.total, o.agent_earning,
+      `SELECT o.id, o.status, o.address, o.area, o.lat, o.lng, o.note, o.payment_method, o.total, o.agent_earning,
          o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area,
          c.name AS customer_name, c.phone AS customer_phone, ${itemsJson}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id

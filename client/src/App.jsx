@@ -4,6 +4,7 @@ import { AuthProvider, CustomerArea, GuestOnly, RequireRole, homeFor, useAuth } 
 import { CartProvider, useCart } from './cart.jsx';
 import Heading from './Heading.jsx';
 import { LiveConnection } from './live.jsx';
+import { PlaceProvider } from './place.jsx';
 import Account from './pages/Account.jsx';
 import AdminOrders from './pages/AdminOrders.jsx';
 import AdminCoupons from './pages/AdminCoupons.jsx';
@@ -80,6 +81,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <LiveConnection />
+        <PlaceProvider>
         <CartProvider>
         <Routes>
           <Route element={<Layout />}>
@@ -115,6 +117,7 @@ export default function App() {
           </Route>
         </Routes>
         </CartProvider>
+        </PlaceProvider>
       </AuthProvider>
     </BrowserRouter>
   );

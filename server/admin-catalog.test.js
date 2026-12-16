@@ -12,7 +12,7 @@ before(async () => {
   customerId = (await customer('POST', '/auth/signup', { name: 'Riya Das', email: 'riya@example.com', phone: '9876543210', password: 'password1', role: 'customer' })).data.id;
 });
 
-const details = { name: 'Chai Point', cuisines: 'Snacks', area: 'Patia', image: '/images/coffee.jpg', eta_minutes: 20, cost_for_two: 150, pure_veg: true, is_open: true };
+const details = { name: 'Chai Point', cuisines: 'Snacks', area: 'Patia', image: '/images/coffee.jpg', eta_minutes: 20, cost_for_two: 150, pure_veg: true, is_open: true, lat: 20.355, lng: 85.82 };
 const dish = { category: 'Drinks', name: 'Masala Chai', description: '', price: 30, image: null, is_veg: true, is_bestseller: false, is_available: true };
 const create = async (name) => (await admin('POST', '/admin/restaurants', { ...details, name })).data.id;
 const status = async (call, ...args) => (await call(...args)).status;
@@ -34,7 +34,7 @@ test('an admin can add, edit, close and delete a restaurant', async () => {
   assert.deepEqual([data.area, data.is_open], ['Nayapalli', false]);
   assert.equal(await status(admin, 'DELETE', `/admin/restaurants/${id}`), 204);
   assert.equal(await status(customer, 'GET', `/restaurants/${id}`), 404);
-  for (const bad of [{ name: '' }, { eta_minutes: 0 }, { eta_minutes: '20' }, { cost_for_two: 1.5 }, { image: 'javascript:alert(1)' }, { image: '/uploads/../.env' }, { pure_veg: 'yes' }]) {
+  for (const bad of [{ name: '' }, { eta_minutes: 0 }, { eta_minutes: '20' }, { cost_for_two: 1.5 }, { image: 'javascript:alert(1)' }, { image: '/uploads/../.env' }, { pure_veg: 'yes' }, { lat: null }, { lat: 12.97, lng: 77.59 }]) {
     assert.equal(await status(admin, 'POST', '/admin/restaurants', { ...details, name: 'Bad', ...bad }), 400, JSON.stringify(bad));
   }
 });

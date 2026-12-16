@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { formatTime, statusLabels } from '../Bits.jsx';
+import { hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useLiveReload } from '../live.jsx';
 import { Rating } from '../Ratings.jsx';
@@ -41,7 +42,7 @@ function Offer({ offer: o, busy, act }) {
 }
 
 function Delivery({ delivery: d, busy, act }) {
-  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.address}, ${d.area}, Bhubaneswar`)}`;
+  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hasPin(d) ? `${d.lat},${d.lng}` : `${d.address}, ${d.area}, Bhubaneswar`)}`;
   const deliver = (event) => {
     event.preventDefault();
     act(`/agent/orders/${d.id}/deliver`, { code: new FormData(event.currentTarget).get('code') });

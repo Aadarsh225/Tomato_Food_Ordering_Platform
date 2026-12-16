@@ -136,3 +136,9 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_id TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS orders_request_key ON orders (customer_id, request_id);
 CREATE INDEX IF NOT EXISTS addresses_user_idx ON addresses (user_id);
 CREATE INDEX IF NOT EXISTS reviews_restaurant_idx ON reviews (restaurant_id);
+
+-- Map pins. Rows saved before pins existed have none. An order keeps its own copy, so moving
+-- an address later does not move past orders.
+ALTER TABLE addresses ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;

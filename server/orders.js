@@ -38,7 +38,7 @@ orderRoutes.post('/', async (req, res) => {
     if (existing) return existing;
 
     const { rows: [address] } = isId(addressId)
-      ? await db.query('SELECT label, line, area FROM addresses WHERE id = $1 AND user_id = $2', [addressId, req.user.id])
+      ? await db.query('SELECT line, area, lat, lng FROM addresses WHERE id = $1 AND user_id = $2', [addressId, req.user.id])
       : { rows: [] };
     if (!address) throw new HttpError(400, 'Choose a delivery address.');
 
@@ -51,12 +51,12 @@ orderRoutes.post('/', async (req, res) => {
     // Online payment is simulated: no money moves, and the order is simply marked paid.
     const { rows: [order] } = await db.query(
       `INSERT INTO orders (customer_id, restaurant_id, address, area, note, payment_method, payment_status,
-         subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        ON CONFLICT (customer_id, request_id) DO NOTHING RETURNING id`,
       [req.user.id, bill.restaurant.id, address.line, address.area, note, paymentMethod, paymentMethod === 'online' ? 'paid' : 'pending',
         bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total, bill.coupon_code,
-        String(randomInt(10_000)).padStart(4, '0'), requestId],
+        String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng],
     );
     if (!order) return findExisting(db);
 

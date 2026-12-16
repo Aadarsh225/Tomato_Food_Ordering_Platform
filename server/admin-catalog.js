@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express, { Router } from 'express';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
+import { readPin } from './geo.js';
 import { isId, readInt, readText } from './input.js';
 
 // Mounted inside the admin routes, which already require the admin role.
@@ -47,6 +48,7 @@ function readRestaurant(body) {
     readInt(body.cost_for_two, 'The cost for two', 1, 100_000),
     flag(body.pure_veg, 'pure veg'),
     flag(body.is_open, 'open'),
+    ...readPin(body),
   ];
 }
 
@@ -54,8 +56,8 @@ const nameTaken = () => new HttpError(409, 'Another restaurant already has this 
 
 adminCatalogRoutes.post('/restaurants', async (req, res) => {
   const { rows } = await query(
-    `INSERT INTO restaurants (name, cuisines, area, image, eta_minutes, cost_for_two, pure_veg, is_open)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (name) DO NOTHING RETURNING id`,
+    `INSERT INTO restaurants (name, cuisines, area, image, eta_minutes, cost_for_two, pure_veg, is_open, lat, lng)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (name) DO NOTHING RETURNING id`,
     readRestaurant(req.body),
   );
   if (!rows[0]) throw nameTaken();
@@ -81,7 +83,7 @@ adminCatalogRoutes.put('/restaurants/:id', async (req, res) => {
     if (taken) throw nameTaken();
     await db.query(
       `UPDATE restaurants SET name = $1, cuisines = $2, area = $3, image = $4, eta_minutes = $5,
-         cost_for_two = $6, pure_veg = $7, is_open = $8 WHERE id = $9`,
+         cost_for_two = $6, pure_veg = $7, is_open = $8, lat = $9, lng = $10 WHERE id = $11`,
       [...values, req.params.id],
     );
   });
