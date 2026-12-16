@@ -2,6 +2,8 @@
 
 Tomato is an online food ordering system with three logins: customer, delivery agent and admin.
 
+All ten days are complete. See the [README](README.md) to run the app.
+
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
 ## How an order moves

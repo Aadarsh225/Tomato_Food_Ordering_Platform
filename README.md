@@ -1,36 +1,123 @@
 # Tomato
 
-An online food ordering system with separate logins for customers, delivery agents and admins.
+Tomato is an online food ordering system with three logins. Customers order food, delivery agents accept and deliver it, and admins run everything.
 
-Built with React, Express and PostgreSQL. See [PLAN.md](PLAN.md) for the roadmap. Days 1 to 9 are done: setup, login for all three roles, browsing with search and filters, ordering with a cart, coupons and checkout, order management for admins, and deliveries for agents. An order can go from placed to delivered, with live tracking and star ratings. Admins have a sales dashboard and can manage restaurants, menus, photos, agents, customers and coupons.
+![Home page with search, filters and restaurant cards](docs/home.png)
 
-Photos uploaded by the admin are saved in `server/uploads`, which is not part of the repository. Back it up together with the database. Online payment is a demo; no money moves.
+## What it does
+
+**Customers**
+- Search by restaurant, cuisine, area or dish, and filter by veg, open now or cuisine
+- Order with a cart, coupons, saved addresses, and cash on delivery or a demo online payment
+- Follow the order live, cancel it before it is confirmed, and rate the food and delivery
+
+**Delivery agents**
+- Go online or offline, and accept or reject orders
+- Complete a delivery with the 4-digit code the customer gives them
+- See earnings, ratings and past deliveries
+
+**Admins**
+- Confirm, prepare and cancel orders, and offer them to a chosen agent or to all of them
+- See sales, top restaurants and top dishes
+- Manage restaurants, menus, photos, coupons, agents and customers
+
+| Order tracking | Delivery agent |
+|---|---|
+| ![Order tracking with each stage and the delivery code](docs/tracking.png) | <img src="docs/agent.png" alt="Delivery agent page with orders to accept or reject" width="260"> |
+
+| Admin orders | Admin dashboard |
+|---|---|
+| ![Admin order list with actions for each order](docs/admin-orders.png) | ![Dashboard with totals and a daily sales chart](docs/dashboard.png) |
+
+The screenshots show sample data.
 
 ## Run it
 
-You need Node.js 22.13 or newer and a running PostgreSQL server.
+You need [Node.js](https://nodejs.org) 22.13 or newer and a running [PostgreSQL](https://www.postgresql.org/download/) server.
 
-1. Install packages: `npm install`
-2. Copy `.env.example` to `.env`. Enter your PostgreSQL password and choose an admin password. Keep the quotes if a password contains `#` or spaces.
-3. Start the app: `npm run dev`
+1. Download the project and install its packages:
+
+   ```
+   git clone https://github.com/Aadarsh225/Tomato_Food_Ordering_Platform.git
+   cd Tomato_Food_Ordering_Platform
+   npm install
+   ```
+
+2. Make a copy of `.env.example` named `.env`. In it, set `PGPASSWORD` to your PostgreSQL password and choose an `ADMIN_PASSWORD` of at least 8 characters. Keep the quotes around both.
+
+3. Start the app:
+
+   ```
+   npm run dev
+   ```
+
 4. Open http://localhost:5000
 
-The first start creates the `tomato` database, its tables and sample restaurants. Existing data is kept on later starts.
+The first start creates the `tomato` database, its tables, the admin account and eight sample restaurants. Later starts keep your data.
 
-## Logging in
+## Log in
 
-Everyone logs in at `/login` and is taken to their own home page.
+Everyone logs in on the same page and is taken to their own area.
 
 | Role | How to get an account |
 |---|---|
-| Customer | Sign up at `/signup` |
-| Delivery agent | Apply at `/signup/agent`, then wait for an admin to approve it |
-| Admin | Created on first start from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`. Changing them later does not change the account. |
+| Customer | Choose **Sign up** |
+| Delivery agent | Choose **Log in**, then **Apply as a delivery agent**. An admin has to approve the application. |
+| Admin | Use `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env`. They are used only to create the account, so changing them later has no effect. |
 
-One browser holds one login at a time. To use several roles at once, open separate browser profiles.
+## Try a full order
 
-## Tests
+A browser holds one login at a time, so use three: for example a normal window, a private window and a second browser.
 
-Run `npm test`. It creates a temporary database and removes it afterwards. New test files must import `server/test-app.js` before any other server file; it stops the run if the tests are connected to any other database.
+1. **Agent:** apply for an account.
+2. **Admin:** open **Agents** and approve the application.
+3. **Agent:** choose **Go online**.
+4. **Customer:** sign up, add a dish to the cart and place the order.
+5. **Admin:** open **Orders** and choose **Confirm order**.
+6. **Agent:** accept the order.
+7. **Admin:** choose **Start preparing**, then **Mark as ready**.
+8. **Agent:** choose **I have picked it up**.
+9. **Agent:** enter the delivery code shown on the customer's order page.
+10. **Customer:** rate the order.
 
-Photos are from [Unsplash](https://unsplash.com/license). The restaurants are fictional.
+Each step appears on the other screens without refreshing.
+
+## If it does not start
+
+| Message | What to do |
+|---|---|
+| PostgreSQL is not running | Start the PostgreSQL service, and check `PGHOST` and `PGPORT` |
+| PostgreSQL refused the login | Check `PGUSER` and `PGPASSWORD` |
+| Port 5000 is already in use | Change `PORT` in `.env` |
+| No admin account yet | Set `ADMIN_EMAIL` and an `ADMIN_PASSWORD` of 8 or more characters, then restart |
+
+## For developers
+
+**Built with** React, Vite, Express, PostgreSQL and Socket.IO.
+
+| Path | Contents |
+|---|---|
+| `client/src/pages` | One file per screen |
+| `client/src` | Shared components, login, cart and live updates |
+| `server` | API routes, pricing rules, database tables and tests |
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Runs the app and reloads pages as you edit. Restart it after changing server code. |
+| `npm test` | Runs the server tests on a temporary database, which is then deleted |
+| `npm run build`, then `npm start` | Builds the pages and runs the production version |
+
+- **Fees:** delivery charges and tax are at the top of `server/pricing.js`. Agent pay is `AGENT_EARNING` in `server/order-actions.js`.
+- **Tests:** a new test file must import `server/test-app.js` before any other server file. It stops the run if the tests are connected to a database other than their own.
+- **Photos:** uploads are saved in `server/uploads`, which Git ignores. Back up that folder together with the database.
+- **Hosting:** the app accepts connections only from the same computer unless `HOST` is set, for example to `0.0.0.0`. Use HTTPS, and set `TRUST_PROXY=1` if the app runs behind one HTTPS proxy.
+
+## Limits
+
+- Online payment is a demo. No money moves.
+- Tracking shows order stages, not the agent's position on a map.
+- No emails or text messages are sent, so there is no password reset.
+- Restaurants have no login of their own; admins manage them.
+- The security checks were done during development. Arrange an independent review before using it with real customers.
+
+The [build plan](PLAN.md) describes how the project was put together. Photos are from [Unsplash](https://unsplash.com/license), and the restaurants are fictional.
