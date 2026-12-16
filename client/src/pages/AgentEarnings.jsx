@@ -1,0 +1,68 @@
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { useAuth } from '../auth.jsx';
+import DailyChart, { dayLabel, rupees } from '../DailyChart.jsx';
+import { formatKm } from '../geo.js';
+import Heading from '../Heading.jsx';
+import { useLoad } from '../hooks.js';
+
+const deliveriesText = (n) => `${n} ${n === 1 ? 'delivery' : 'deliveries'}`;
+const weekday = (day) => new Date(`${day}T00:00`).toLocaleDateString('en-IN', { weekday: 'long' });
+const indiaDay = (time) => new Date(time).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const clock = (time) => new Date(time).toLocaleTimeString('en-IN', { timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+const sum = (days, key) => days.reduce((total, d) => total + d[key], 0);
+
+function Week({ data: { days, deliveries } }) {
+  const earned = sum(days, 'earned');
+  const count = sum(days, 'deliveries');
+  if (!count) return <p>No deliveries in this week.</p>;
+  const worked = days.filter((d) => d.deliveries).reverse();
+  return (
+    <>
+      <dl className="stats">
+        <div><dt>Earned</dt><dd>{rupees(earned)}</dd></div>
+        <div><dt>Deliveries</dt><dd>{count}</dd></div>
+        <div><dt>Average each</dt><dd>{rupees(Math.round(earned / count))}</dd></div>
+        <div><dt>Cash collected</dt><dd>{rupees(sum(days, 'cash'))}</dd></div>
+      </dl>
+      <p className="cash-note">Cash collected is what customers paid you for their orders. It is not part of your earnings.</p>
+      <DailyChart days={days.map((d) => ({ day: d.day, amount: d.earned, note: deliveriesText(d.deliveries) }))} />
+      {worked.map((d) => (
+        <section key={d.day} className="earning-day">
+          <div className="job-head"><h2>{weekday(d.day)}, {dayLabel(d.day)}</h2><strong>{rupees(d.earned)} from {deliveriesText(d.deliveries)}</strong></div>
+          <ul className="lines">
+            {deliveries.filter((o) => indiaDay(o.delivered_at) === d.day).map((o) => (
+              <li key={o.id}>
+                <span className="grow">{o.restaurant_name} to {o.area}<br /><small>{[`#${o.id}`, clock(o.delivered_at), o.distance_km !== null && formatKm(o.distance_km), o.cash !== null && `${rupees(o.cash)} cash`].filter(Boolean).join(', ')}</small></span>
+                <span className="amount">{rupees(o.agent_earning)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
+function Earnings() {
+  const [weeksAgo, setWeeksAgo] = useState(0);
+  const { data, error } = useLoad(`/agent/earnings?weeksAgo=${weeksAgo}`);
+  return (
+    <div className="agent">
+      <Heading>Earnings</Heading>
+      <div className="week-picker">
+        <button className="button secondary" disabled={data ? !data.hasOlder : true} onClick={() => setWeeksAgo(weeksAgo + 1)} aria-label="Earlier week">Earlier</button>
+        <p aria-live="polite"><strong>{['This week', 'Last week'][weeksAgo] ?? `${weeksAgo} weeks ago`}</strong>{data && <><br />{dayLabel(data.days[0].day)} to {dayLabel(data.days[6].day)}</>}</p>
+        <button className="button secondary" disabled={weeksAgo === 0} onClick={() => setWeeksAgo(weeksAgo - 1)} aria-label="Later week">Later</button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!data && !error && <p role="status">Loading earnings…</p>}
+      {data && <Week data={data} />}
+    </div>
+  );
+}
+
+export default function AgentEarnings() {
+  const { user } = useAuth();
+  return user.status === 'active' ? <Earnings /> : <Navigate to="/agent" replace />;
+}

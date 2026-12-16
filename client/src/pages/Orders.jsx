@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import TrackMap from '../TrackMap.jsx';
-import { Bill, VegMark, formatTime, statusLabels } from '../Bits.jsx';
-import { kmLeft } from '../geo.js';
+import { Bill, CallLink, VegMark, formatTime, statusLabels } from '../Bits.jsx';
+import { MINUTES_PER_KM, kmLeft } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useLoad, useNow } from '../hooks.js';
 import { useAgentPosition } from '../live.jsx';
@@ -59,7 +59,6 @@ function Tracker({ order }) {
   );
 }
 
-const MINUTES_PER_KM = 3; // About 20 km/h, allowing for traffic and signals
 const STALE_AFTER = 90_000;
 
 function arrivalText(order, agent, now) {
@@ -130,7 +129,7 @@ export function OrderDetails() {
             <dt>Order</dt><dd>#{o.id}, {formatTime(o.created_at)}</dd>
             <dt>Deliver to</dt><dd>{o.address}, {o.area}</dd>
             <dt>Payment</dt><dd>{payment}{o.payment_status !== 'pending' && `, ${o.payment_status}`}</dd>
-            {o.agent_name && <><dt>Delivery agent</dt><dd>{o.agent_name}{o.agent_phone && <>, <a href={`tel:+91${o.agent_phone}`}>{o.agent_phone}</a></>}</dd></>}
+            {o.agent_name && <><dt>Delivery agent</dt><dd>{o.agent_name}{o.agent_phone && <><br /><CallLink who={o.agent_name} phone={o.agent_phone} /></>}</dd></>}
             {o.note && <><dt>Note</dt><dd>{o.note}</dd></>}
           </dl>
         </section>

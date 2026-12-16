@@ -22,7 +22,8 @@ function glide(marker, to) {
   return () => cancelAnimationFrame(frame);
 }
 
-export default function DeliveryMap({ tracking, agent }) {
+/** `path` replaces the restaurant-to-customer road, for an agent following directions. */
+export default function DeliveryMap({ tracking, agent, path }) {
   const { box, map, tilesFailed } = useLeaflet({ zoomSnap: 0.5 });
   const scooter = useRef(null);
   const bounds = useRef(null);
@@ -39,16 +40,16 @@ export default function DeliveryMap({ tracking, agent }) {
   }, [map]);
 
   const { restaurant, home, route } = tracking;
-  const key = JSON.stringify([restaurant, home, route?.length]);
+  const key = JSON.stringify([restaurant, home, route?.length, path?.[0], path?.length]);
   useEffect(() => {
     if (!map) return;
-    const line = L.polyline(pathOf(tracking), { className: 'route-line', interactive: false, dashArray: route ? null : '2 9' });
+    const line = L.polyline(path ?? pathOf(tracking), { className: 'route-line', interactive: false, dashArray: route || path ? null : '2 9' });
     const layer = L.featureGroup([line]).addTo(map);
     // Labels point away from each other, so they do not overlap on a short trip.
     const homeIsNorth = home.lat > restaurant.lat;
     createMarker({ ...restaurant, kind: 'restaurant', labelSide: homeIsNorth ? 'bottom' : 'top' }).addTo(layer);
     createMarker({ ...home, name: 'Delivery address', kind: 'home', labelSide: homeIsNorth ? 'top' : 'bottom' }).addTo(layer);
-    bounds.current = layer.getBounds();
+    bounds.current = (path ? line : layer).getBounds();
     if (scooter.current) bounds.current.extend(scooter.current.getLatLng());
     if (!touched.current) fit();
     return () => layer.remove();

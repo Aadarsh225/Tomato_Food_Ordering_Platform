@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { formatTime, statusLabels } from '../Bits.jsx';
-import { formatKm, hasPin } from '../geo.js';
+import { formatTime, paymentText, statusLabels } from '../Bits.jsx';
+import { formatKm } from '../geo.js';
+import Delivery from '../Delivery.jsx';
 import Heading from '../Heading.jsx';
 import PinPicker from '../PinPicker.jsx';
 import { useLiveReload } from '../live.jsx';
 import { Rating } from '../Ratings.jsx';
-import { useSharing } from '../sharing.js';
-import TrackMap from '../TrackMap.jsx';
 
 function Pending() {
   const { user, refresh } = useAuth();
@@ -25,8 +24,6 @@ function Pending() {
     </>
   );
 }
-
-const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');
 
 /** Counts down from the seconds the server said were left, so a wrong clock on this device does not matter. */
 function Countdown({ seconds, total }) {
@@ -85,68 +82,6 @@ function Offer({ offer: o, busy, act }) {
         <button className="button secondary" disabled={busy} aria-label={`Reject order from ${o.restaurant_name}`} onClick={() => act(`/agent/orders/${o.id}/reject`)}>Reject</button>
       </div>
     </li>
-  );
-}
-
-function LiveLocation({ delivery: d }) {
-  const { position, mode, error, start, stop } = useSharing(d);
-  const going = d.status === 'picked_up' ? 'the customer' : 'the restaurant';
-  return (
-    <div className="sharing">
-      <TrackMap tracking={d.tracking} agent={position ?? d.tracking.agent} />
-      {error && <p className="error" role="alert">{error}</p>}
-      {mode
-        ? (
-          <div className="row">
-            <p role="status">{mode === 'demo' ? `Demo ride to ${going}. It runs faster than a real trip.` : 'Sharing your live location. Keep this page open and your screen on.'}</p>
-            <button className="button secondary" onClick={stop}>Stop</button>
-          </div>
-        ) : (
-          <>
-            <p>The customer and admins can see where you are until you stop sharing or the delivery ends.</p>
-            <div className="row actions">
-              <button className="button secondary" onClick={() => start('gps')}>Share my live location</button>
-              <button className="button secondary" onClick={() => start('demo')}>Demo ride to {going}</button>
-            </div>
-          </>
-        )}
-    </div>
-  );
-}
-
-function Delivery({ delivery: d, busy, act }) {
-  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hasPin(d) ? `${d.lat},${d.lng}` : `${d.address}, ${d.area}, Bhubaneswar`)}`;
-  const deliver = (event) => {
-    event.preventDefault();
-    act(`/agent/orders/${d.id}/deliver`, { code: new FormData(event.currentTarget).get('code') });
-  };
-  return (
-    <section className="job current">
-      <div className="job-head"><h2>Order #{d.id}</h2><strong>Earn ₹{d.agent_earning}</strong></div>
-      <dl className="details">
-        <dt>Pick up from</dt><dd>{d.restaurant_name}, {d.restaurant_area}</dd>
-        <dt>Items</dt><dd>{d.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</dd>
-        <dt>Deliver to</dt><dd>{d.address}, {d.area}<br /><a href={map} target="_blank" rel="noreferrer">Open in Google Maps</a></dd>
-        <dt>Customer</dt><dd>{d.customer_name}, <a href={`tel:+91${d.customer_phone}`}>{d.customer_phone}</a></dd>
-        {d.note && <><dt>Note</dt><dd>{d.note}</dd></>}
-        <dt>Payment</dt><dd><strong>{paymentText(d)}</strong></dd>
-      </dl>
-      {d.tracking && <LiveLocation key={d.id} delivery={d} />}
-      {['confirmed', 'preparing'].includes(d.status) && <p role="status">The kitchen is still working on this order. You can pick it up once it is ready.</p>}
-      {d.status === 'ready' && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/pickup`)}>I have picked it up</button>}
-      {d.status === 'picked_up' && (d.code_locked
-        ? <p>An admin needs to complete this delivery because the code was entered wrongly too many times.</p>
-        : (
-          <form className="code-form" onSubmit={deliver}>
-            <label className="field">
-              <span>Delivery code</span>
-              <input name="code" required inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} title="4-digit code" />
-              <small>Ask the customer for the 4-digit code after you hand over the food.</small>
-            </label>
-            <button className="button" disabled={busy}>Complete delivery</button>
-          </form>
-        ))}
-    </section>
   );
 }
 

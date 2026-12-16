@@ -1,0 +1,30 @@
+import { query } from './db.js';
+import { HttpError } from './errors.js';
+
+const DAY = "(o.delivered_at AT TIME ZONE 'Asia/Kolkata')::date";
+const MAX_WEEKS_AGO = 52;
+
+/** One week of work, Monday to Sunday in India. `weeksAgo` is 0 for this week. */
+export async function weekOfEarnings(agentId, weeksAgo) {
+  if (!Number.isInteger(weeksAgo) || weeksAgo < 0 || weeksAgo > MAX_WEEKS_AGO) throw new HttpError(400, `Choose a week from 0 to ${MAX_WEEKS_AGO} weeks ago.`);
+  const monday = "(date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata')::date - 7 * $2::int)";
+  const [days, deliveries] = await Promise.all([
+    query(
+      `SELECT to_char(d.day, 'YYYY-MM-DD') AS day, coalesce(sum(o.agent_earning), 0)::int AS earned, count(o.id)::int AS deliveries,
+         coalesce(sum(o.total) FILTER (WHERE o.payment_method = 'cod'), 0)::int AS cash
+       FROM generate_series(${monday}, ${monday} + 6, interval '1 day') AS d(day)
+       LEFT JOIN orders o ON o.agent_id = $1 AND o.status = 'delivered' AND ${DAY} = d.day::date
+       GROUP BY d.day ORDER BY d.day`,
+      [agentId, weeksAgo],
+    ),
+    query(
+      `SELECT o.id, o.area, o.agent_earning, o.distance_km, o.delivered_at, r.name AS restaurant_name,
+         CASE WHEN o.payment_method = 'cod' THEN o.total END AS cash
+       FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+       WHERE o.agent_id = $1 AND o.status = 'delivered' AND ${DAY} BETWEEN ${monday} AND ${monday} + 6
+       ORDER BY o.delivered_at DESC`,
+      [agentId, weeksAgo],
+    ),
+  ]);
+  return { days: days.rows, deliveries: deliveries.rows, hasOlder: weeksAgo < MAX_WEEKS_AGO };
+}

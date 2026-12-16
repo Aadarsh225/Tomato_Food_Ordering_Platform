@@ -18,7 +18,9 @@ Tomato is an online food ordering system with three logins. Customers order food
 - Go online, set where they are waiting, and get the nearest orders first with a countdown to accept
 - Share a live location during a delivery, or run a demo ride to try tracking on one computer
 - Complete a delivery with the 4-digit code the customer gives them
-- See earnings, ratings and past deliveries
+- Follow turn-by-turn directions to the restaurant and then the customer, or open them in Google Maps
+- Call the customer with one tap
+- See earnings by day and week, cash collected, ratings and past deliveries
 
 **Admins**
 - Confirm, prepare and cancel orders. Each one is offered to the nearest free agent automatically, or to an agent the admin chooses
@@ -28,6 +30,10 @@ Tomato is an online food ordering system with three logins. Customers order food
 | Order tracking | Delivery agent |
 |---|---|
 | ![Order tracking with each stage and the delivery code](docs/tracking.png) | <img src="docs/agent.png" alt="Delivery agent page with orders to accept or reject" width="260"> |
+
+| Directions to the customer | Agent earnings |
+|---|---|
+| <img src="docs/directions.png" alt="Delivery screen with the next turn, a map and a call button" width="260"> | <img src="docs/earnings.png" alt="Weekly earnings with a chart and a list for each day" width="260"> |
 
 | Admin orders | Admin dashboard |
 |---|---|
@@ -122,7 +128,7 @@ Each step appears on the other screens without refreshing.
 - **Maps:** the street map comes from [OpenStreetMap](https://www.openstreetmap.org/copyright) and needs an internet connection, but no account or key. Its free map server suits small projects; a busy site needs a paid map provider.
 - **Location:** browsers share a device's location only with `localhost` and HTTPS sites, so agents on phones need the app to be hosted with HTTPS.
 - **Privacy:** during a delivery, the agent's position goes only to admins and the customer of that order, and is erased when the delivery ends. While waiting for orders, only admins can see where an online agent is. That is their chosen place or their last delivery address, and it is erased when they go offline.
-- **Roads:** the server asks the public [OSRM](https://project-osrm.org) service for the road between the restaurant and the customer. It sends both pins, rounded to about 10 metres, and nothing else about the order. Set `ROUTING_URL` in `.env` to use your own service, or leave it empty to turn this off and show a straight line. The public service is for light use only.
+- **Roads:** the server asks the public [OSRM](https://project-osrm.org) service for the road between the restaurant and the customer. For directions, it also sends where the agent is. Positions are rounded to about 10 metres, and nothing else about the order is sent. Set `ROUTING_URL` in `.env` to use your own service, or leave it empty to turn this off. Maps then show a straight line, and agents use Google Maps for directions. The public service is for light use only.
 - **Hosting:** the app accepts connections only from the same computer unless `HOST` is set, for example to `0.0.0.0`. Use HTTPS, and set `TRUST_PROXY=1` if the app runs behind one HTTPS proxy.
 
 ## Limits

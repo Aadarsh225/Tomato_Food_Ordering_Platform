@@ -372,3 +372,30 @@ p.map { display: grid; place-items: center; }
 .waiting-place .link { color: var(--tomato); font-weight: 600; }
 .panel > p { color: var(--muted); }
 .panel > p.error { color: #b3200f; }
+.topbar nav a.active { font-weight: 700; }
+.call { display: inline-flex; align-items: center; gap: .45rem; }
+.call svg { flex: none; }
+.job .actions { flex-wrap: wrap; }
+.job .note { color: var(--ink); }
+.job .collect { margin-bottom: 1rem; color: var(--ink); font-size: 1.15rem; font-weight: 700; }
+.job .code-form + .details, .job .details:last-child { margin-top: 1.5rem; margin-bottom: 0; padding-top: 1.2rem; border-top: 1px solid #eadfdc; }
+.job .sharing { margin-top: 1.2rem; }
+.directions { margin-bottom: 1rem; padding: 1rem 1.1rem; border-radius: 12px; background: var(--ink); color: #fff; }
+.directions .row p { color: #e6dad6; }
+.directions .next-step { color: #fff; font-size: 1.3rem; font-weight: 700; line-height: 1.3; }
+.next-step span { display: block; font-size: 1rem; font-weight: 400; }
+.directions .link { flex: none; color: #fff; text-decoration: underline; }
+.directions :focus-visible { outline-color: #fff; }
+.directions summary { width: max-content; padding-block: .3rem; cursor: pointer; }
+.directions ol { margin-top: .4rem; padding-left: 1.6rem; }
+.directions li { padding-block: .2rem; }
+.directions li.done { color: #bba9a3; }
+.directions li[aria-current] { font-weight: 700; }
+.week-picker { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: 1.8rem; text-align: center; }
+.week-picker .button:disabled { cursor: not-allowed; }
+.cash-note { margin-top: .8rem; color: var(--muted); }
+.earning-day .job-head { margin-bottom: .6rem; }
+@media (max-width: 460px) {
+  .week-picker .button { padding-inline: .7rem; }
+  .chart .day { font-size: .72rem; }
+}

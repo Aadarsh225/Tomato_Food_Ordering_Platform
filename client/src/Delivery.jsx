@@ -1,0 +1,138 @@
+import { Navigation } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { api } from './api.js';
+import { CallLink, paymentText } from './Bits.jsx';
+import { MINUTES_PER_KM, formatKm, hasPin, progressAlong } from './geo.js';
+import { useSharing } from './sharing.js';
+import TrackMap from './TrackMap.jsx';
+
+const OFF_ROAD_KM = 0.2;
+const stepDistance = (km) => (km < 0.95 ? `${Math.max(10, Math.round(km * 100) * 10)} m` : formatKm(km));
+
+/** Road directions for the current leg. Loaded when the leg starts and when the agent asks again. */
+function useDirections(id, leg) {
+  const [state, setState] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let stale = false;
+    api(`/agent/orders/${id}/directions`)
+      .then((directions) => { if (!stale) setState({ leg, directions }); })
+      .catch((err) => { if (!stale) setState({ leg, error: err.message }); });
+    return () => { stale = true; };
+  }, [id, leg, attempt]);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  return { ...(state.leg === leg ? state : {}), reload };
+}
+
+function Directions({ directions, position, onReload }) {
+  const { next, nextKm, leftKm, offRoad } = progressAlong(directions, position);
+  const { steps } = directions;
+  const minutes = Math.max(1, Math.ceil(leftKm * MINUTES_PER_KM));
+  return (
+    <div className="directions">
+      {offRoad > OFF_ROAD_KM
+        ? <p className="next-step">You have left this route.</p>
+        : <p className="next-step">{leftKm < 0.05 ? steps.at(-1).text : <><span>In {stepDistance(nextKm)}</span> {steps[next].text}</>}</p>}
+      <div className="row">
+        <p>{formatKm(leftKm)} left, about {minutes} {minutes === 1 ? 'minute' : 'minutes'}</p>
+        <button className="link" onClick={onReload}>Update route</button>
+      </div>
+      <details>
+        <summary>All directions</summary>
+        <ol>{steps.map((step, i) => <li key={i} aria-current={i === next ? 'step' : undefined} className={i < next ? 'done' : undefined}>{step.text}</li>)}</ol>
+      </details>
+    </div>
+  );
+}
+
+function Guide({ delivery: d }) {
+  const leg = d.status === 'picked_up' ? 'toCustomer' : 'toRestaurant';
+  const going = leg === 'toCustomer' ? 'the customer' : 'the restaurant';
+  const [hasMoved, setHasMoved] = useState(Boolean(d.tracking.agent));
+  const { directions, error: noDirections, reload } = useDirections(d.id, leg);
+  const { position, mode, error, start, stop } = useSharing(d, directions?.points);
+  const here = position ?? d.tracking.agent;
+
+  // Directions may have needed a position that was not known until now.
+  useEffect(() => {
+    if (!here || hasMoved) return;
+    setHasMoved(true);
+    if (!directions) reload();
+  }, [here, hasMoved, directions, reload]);
+
+  return (
+    <div className="sharing">
+      {directions && <Directions directions={directions} position={here} onReload={reload} />}
+      {noDirections && <p role="status">{noDirections} <button className="link" onClick={reload}>Try again</button></p>}
+      <TrackMap tracking={d.tracking} agent={here} path={directions?.points} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {mode
+        ? (
+          <div className="row">
+            <p role="status">{mode === 'demo' ? `Demo ride to ${going}. It runs faster than a real trip.` : 'Sharing your live location. Keep this page open and your screen on.'}</p>
+            <button className="button secondary" onClick={stop}>Stop</button>
+          </div>
+        ) : (
+          <>
+            <p>The customer and admins can see where you are until you stop sharing or the delivery ends.</p>
+            <div className="row actions">
+              <button className="button secondary" onClick={() => start('gps')}>Share my live location</button>
+              <button className="button secondary" onClick={() => start('demo')}>Demo ride to {going}</button>
+            </div>
+          </>
+        )}
+    </div>
+  );
+}
+
+/** Opens turn-by-turn directions with voice in Google Maps, which starts from where the phone is. */
+function googleMaps({ lat, lng, text }) {
+  const place = hasPin({ lat, lng }) ? `${lat},${lng}` : `${text}, Bhubaneswar`;
+  return `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(place)}`;
+}
+
+/** The agent's current delivery: where to go now, then what to do there, then the details. */
+export default function Delivery({ delivery: d, busy, act }) {
+  const pickedUp = d.status === 'picked_up';
+  const stop = pickedUp
+    ? { title: `Deliver to ${d.customer_name}`, text: `${d.address}, ${d.area}`, lat: d.lat, lng: d.lng }
+    : { title: `Pick up from ${d.restaurant_name}`, text: `${d.restaurant_name}, ${d.restaurant_area}`, lat: d.restaurant_lat, lng: d.restaurant_lng };
+  const deliver = (event) => {
+    event.preventDefault();
+    act(`/agent/orders/${d.id}/deliver`, { code: new FormData(event.currentTarget).get('code') });
+  };
+  return (
+    <section className="job current">
+      <div className="job-head"><h2>{stop.title}</h2><strong>Earn ₹{d.agent_earning}</strong></div>
+      <p>{pickedUp ? stop.text : d.restaurant_area}</p>
+      {d.note && <p className="note">Note: {d.note}</p>}
+      <div className="row actions">
+        <a className="button secondary call" href={googleMaps(stop)} target="_blank" rel="noreferrer"><Navigation size={17} aria-hidden /> Open in Google Maps</a>
+        <CallLink who={d.customer_name} phone={d.customer_phone} />
+      </div>
+      {d.tracking && <Guide key={d.id} delivery={d} />}
+      {['confirmed', 'preparing'].includes(d.status) && <p role="status">The kitchen is still working on this order. You can pick it up once it is ready.</p>}
+      {d.status === 'ready' && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/pickup`)}>I have picked it up</button>}
+      {pickedUp && <p className="collect">{paymentText(d)}</p>}
+      {pickedUp && (d.code_locked
+        ? <p>An admin needs to complete this delivery because the code was entered wrongly too many times.</p>
+        : (
+          <form className="code-form" onSubmit={deliver}>
+            <label className="field">
+              <span>Delivery code</span>
+              <input name="code" required inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} title="4-digit code" />
+              <small>Ask the customer for the 4-digit code after you hand over the food.</small>
+            </label>
+            <button className="button" disabled={busy}>Complete delivery</button>
+          </form>
+        ))}
+      <dl className="details">
+        <dt>Order</dt><dd>#{d.id}</dd>
+        <dt>Items</dt><dd>{d.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</dd>
+        <dt>Pick up from</dt><dd>{d.restaurant_name}, {d.restaurant_area}</dd>
+        <dt>Deliver to</dt><dd>{d.customer_name}<br />{d.address}, {d.area}</dd>
+        <dt>Payment</dt><dd>{paymentText(d)}</dd>
+      </dl>
+    </section>
+  );
+}

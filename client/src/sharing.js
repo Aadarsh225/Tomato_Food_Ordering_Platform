@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { approachTo, pathOf, pointAlong } from './geo.js';
 
@@ -20,13 +20,15 @@ function repeat(step, ms) {
   return () => { stopped = true; clearTimeout(timer); };
 }
 
-/** Shares the agent's position for one delivery, from GPS or from a demo ride along the route. */
-export function useSharing(delivery) {
+/** Shares the agent's position for one delivery, from GPS or from a demo ride along the directions. */
+export function useSharing(delivery, directions) {
   const { id, tracking } = delivery;
   const leg = delivery.status === 'picked_up' ? 'toCustomer' : 'toRestaurant';
   const [sharing, setSharing] = useState(null);
   const [position, setPosition] = useState(null);
   const [error, setError] = useState('');
+  const followed = useRef(directions);
+  useEffect(() => { followed.current = directions; });
   // A demo ride belongs to one leg, so picking up the order ends the ride to the restaurant.
   const mode = sharing?.mode === 'demo' && sharing.leg !== leg ? null : sharing?.mode ?? null;
   const stop = () => setSharing(null);
@@ -46,7 +48,7 @@ export function useSharing(delivery) {
     let cleanUp;
     if (mode === 'demo') {
       const road = pathOf(tracking);
-      const path = leg === 'toCustomer' ? road : approachTo(road);
+      const path = followed.current?.map(([lat, lng]) => ({ lat, lng })) ?? (leg === 'toCustomer' ? road : approachTo(road));
       const began = Date.now();
       cleanUp = repeat(async () => {
         const part = Math.min(1, (Date.now() - began) / DEMO_MS[leg]);

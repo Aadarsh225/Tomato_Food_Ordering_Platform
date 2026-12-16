@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { weekOfEarnings } from './agent-earnings.js';
 import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
 import { OFFER_SECONDS, goOffline, offerToNearest } from './dispatch.js';
@@ -9,7 +10,7 @@ import { notifyChange } from './live.js';
 import { ACTIVE, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { agentEarning } from './pricing.js';
 import { agentRating } from './reviews.js';
-import { planRoute, saveLocation, trackingFor } from './tracking.js';
+import { directionsFor, planRoute, saveLocation, trackingFor } from './tracking.js';
 
 export const agentRoutes = Router();
 agentRoutes.use(requireRole('agent'), (req, res, next) => {
@@ -28,7 +29,7 @@ agentRoutes.get('/', async (req, res) => {
     query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating FROM users WHERE id = $1`, [me]),
     query(
       `SELECT o.id, o.status, o.address, o.area, o.lat, o.lng, o.note, o.payment_method, o.total, o.agent_earning, o.distance_km,
-         o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area,
+         o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          c.name AS customer_name, c.phone AS customer_phone, ${itemsJson}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
        WHERE o.agent_id = $1 AND o.status = ANY($2)`,
@@ -73,6 +74,10 @@ agentRoutes.get('/', async (req, res) => {
   if (current) current.tracking = await trackingFor(current.id);
   res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0] });
 });
+
+agentRoutes.get('/earnings', async (req, res) => res.json(await weekOfEarnings(req.user.id, Number(req.query.weeksAgo ?? 0))));
+
+agentRoutes.get('/orders/:id/directions', async (req, res) => res.json(await directionsFor(req.params.id, req.user.id)));
 
 agentRoutes.put('/online', async (req, res) => {
   const { online } = req.body ?? {};

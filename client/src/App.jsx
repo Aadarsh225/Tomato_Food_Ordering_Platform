@@ -13,6 +13,7 @@ import AdminDashboard from './pages/AdminDashboard.jsx';
 import AdminRestaurant from './pages/AdminRestaurant.jsx';
 import AdminRestaurants from './pages/AdminRestaurants.jsx';
 import AdminAgents from './pages/AdminAgents.jsx';
+import AgentEarnings from './pages/AgentEarnings.jsx';
 import AgentHome from './pages/AgentHome.jsx';
 import Cart from './pages/Cart.jsx';
 import Checkout from './pages/Checkout.jsx';
@@ -43,7 +44,9 @@ function Layout() {
         <nav aria-label="Account">
           {homeFor(user) === '/' && <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>}
           {user?.role === 'customer' && <><Link to="/orders">Orders</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
-          {user?.role === 'agent' && <span className="role">Delivery agent</span>}
+          {user?.role === 'agent' && (user.status === 'active'
+            ? <><NavLink to="/agent" end>Orders</NavLink><NavLink to="/agent/earnings">Earnings</NavLink></>
+            : <span className="role">Delivery agent</span>)}
           {user?.role === 'admin' && <span className="role">Admin</span>}
           {user
             ? <button className="link" onClick={onLogout}>Log out</button>
@@ -101,7 +104,7 @@ export default function App() {
               <Route path="orders" element={<OrderList />} />
               <Route path="orders/:id" element={<OrderDetails />} />
             </Route>
-            <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /></Route>
+            <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /><Route path="agent/earnings" element={<AgentEarnings />} /></Route>
             <Route path="admin" element={<RequireRole role="admin" />}>
               <Route element={<AdminLayout />}>
                 <Route index element={<AdminOrders />} />

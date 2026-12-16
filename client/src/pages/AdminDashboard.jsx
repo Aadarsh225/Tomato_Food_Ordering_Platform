@@ -1,42 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import DailyChart, { dayLabel, rupees } from '../DailyChart.jsx';
 import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
 
-const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
-const dayLabel = (day) => new Date(`${day}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 const ordersText = (n) => `${n} ${n === 1 ? 'order' : 'orders'}`;
-
-/** A round axis step that splits the range into at most four parts. */
-function axisStep(max) {
-  const rough = max / 4;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  return [1, 2, 5, 10].map((n) => n * power).find((step) => step >= rough);
-}
-
-function SalesChart({ daily }) {
-  const max = Math.max(...daily.map((d) => d.sales));
-  const step = axisStep(max);
-  const top = Math.max(step, Math.ceil(max / step) * step);
-  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
-  const best = daily.findIndex((d) => d.sales === max);
-  const labelEvery = daily.length > 7 ? 7 : 1;
-  return (
-    <div className="chart" aria-hidden>
-      {ticks.map((t) => <div key={t} className="gridline" style={{ bottom: `${(t / top) * 100}%` }}><span>{rupees(t)}</span></div>)}
-      <div className="columns">
-        {daily.map((d, i) => (
-          <div key={d.day} className="column">
-            <div className="bar" style={{ height: `${(d.sales / top) * 100}%` }}>{i === best && <span className="bar-label">{rupees(d.sales)}</span>}</div>
-            <div className="chart-tip"><strong>{rupees(d.sales)}</strong><br />{ordersText(d.orders)}, {dayLabel(d.day)}</div>
-            {/* Counted back from today, so the latest day is always labelled. */}
-            {(daily.length - 1 - i) % labelEvery === 0 && <span className="day">{dayLabel(d.day)}</span>}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export default function AdminDashboard() {
   const [days, setDays] = useState(7);
@@ -69,7 +37,7 @@ export default function AdminDashboard() {
           <section className="dash-section">
             <h2>Sales per day</h2>
             <p>Totals of delivered orders, including delivery and tax.</p>
-            {sales > 0 ? <SalesChart daily={data.daily} /> : <p>No sales in this period yet. Delivered orders will appear here.</p>}
+            {sales > 0 ? <DailyChart days={data.daily.map((d) => ({ day: d.day, amount: d.sales, note: ordersText(d.orders) }))} /> : <p>No sales in this period yet. Delivered orders will appear here.</p>}
             <details>
               <summary>Show as a table</summary>
               <table className="compact">

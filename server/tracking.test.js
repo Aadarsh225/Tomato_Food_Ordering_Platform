@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { io } from 'socket.io-client';
 import { browser, pool, server } from './test-app.js';
+import { describeStep } from './routing.js';
 import { planRoute } from './tracking.js';
 
 const admin = browser(), customer = browser(), stranger = browser(), imran = browser(), sunita = browser();
@@ -123,4 +124,57 @@ test('a route is saved once from rounded pins, and a broken service is harmless'
   assert.equal(requests.length, 4, 'not asked again once saved');
   assert.match(requests[0], /driving\/85\.8462,20\.2903;85\.82,20\.3551\?/);
   await finish(id);
+});
+
+test('instructions are written in plain words', () => {
+  const say = (type, modifier, name, exit) => describeStep({ maneuver: { type, modifier, exit }, name }, 'Arrive at Forno Rosso');
+  assert.equal(say('depart', 'left', 'Jan Path'), 'Start on Jan Path');
+  assert.equal(say('turn', 'left', 'Jan Path'), 'Turn left onto Jan Path');
+  assert.equal(say('turn', 'slight right', ''), 'Keep right');
+  assert.equal(say('end of road', 'right', ''), 'Turn right');
+  assert.equal(say('continue', 'uturn', 'Jan Path'), 'Make a U-turn onto Jan Path');
+  assert.equal(say('new name', 'slight left', 'NH 16'), 'Continue onto NH 16');
+  assert.equal(say('roundabout', 'right', 'NH 16', 2), 'At the roundabout, take exit 2 onto NH 16');
+  assert.equal(say('something new', undefined, ''), 'Continue');
+  assert.equal(say('arrive', 'left', ''), 'Arrive at Forno Rosso');
+});
+
+test('directions lead to the restaurant, then to the customer', async () => {
+  const requests = [];
+  // A road of three points with a turn in the middle, between whichever places were asked for.
+  const service = createServer((req, res) => {
+    requests.push(req.url);
+    const [from, to] = req.url.match(/driving\/([^?]+)/)[1].split(';').map((p) => p.split(',').map(Number));
+    const middle = [from[0], to[1]];
+    const step = (type, modifier, name, coordinates) => ({ maneuver: { type, modifier }, name, geometry: { coordinates } });
+    res.end(JSON.stringify({ routes: [{
+      geometry: { coordinates: [from, middle, to] },
+      legs: [{ steps: [step('depart', 'left', 'Jan Path', [from, middle]), step('turn', 'right', '', [middle, to]), step('arrive', 'left', '', [to, to])] }],
+    }] }));
+  });
+  await new Promise((resolve) => service.listen(0, '127.0.0.1', resolve));
+  const id = await accepted();
+  await pool.query('UPDATE users SET lat = NULL, lng = NULL');
+  const ask = (call = imran) => call('GET', `/agent/orders/${id}/directions`);
+  try {
+    assert.equal((await ask()).status, 409, 'no position yet');
+    await share(imran, id);
+    assert.equal((await ask()).status, 503, 'routing is turned off');
+    process.env.ROUTING_URL = `http://127.0.0.1:${service.address().port}`;
+    const { data } = await ask();
+    assert.deepEqual(data.steps, [{ text: 'Start on Jan Path', at: 0 }, { text: 'Turn right', at: 1 }, { text: 'Arrive at Forno Rosso', at: 2 }]);
+    assert.deepEqual(data.points[0], [20.3, 85.83]);
+    await ask();
+    assert.equal(requests.length, 1, 'the same trip is not asked for twice');
+    assert.equal((await ask(sunita)).status, 404);
+    assert.equal((await ask(customer)).status, 403);
+    await imran('POST', `/agent/orders/${id}/pickup`);
+    assert.equal((await ask()).data.steps.at(-1).text, 'Arrive at the delivery address');
+    assert.match(requests[1], /driving\/85\.83,20\.3;85\.82,20\.355\?/);
+    await finish(id);
+    assert.equal((await ask()).status, 404);
+  } finally {
+    process.env.ROUTING_URL = '';
+    service.close();
+  }
 });

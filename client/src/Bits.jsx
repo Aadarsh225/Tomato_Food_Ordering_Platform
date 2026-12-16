@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Phone, Plus } from 'lucide-react';
 import { formatKm } from './geo.js';
 import { MAX_QUANTITY, useCart } from './cart.jsx';
 
@@ -31,8 +31,15 @@ export function Bill({ bill }) {
   );
 }
 
+/** Opens the phone's dialler. The number is shown too, because most computers cannot call. */
+export function CallLink({ who, phone }) {
+  return <a className="button secondary call" href={`tel:+91${phone}`}><Phone size={17} aria-hidden /> Call {who.split(' ')[0]}, {phone}</a>;
+}
+
 export const statusLabels = {
   placed: 'Order placed', confirmed: 'Confirmed', preparing: 'Being prepared', ready: 'Ready for pickup',
   picked_up: 'On the way', delivered: 'Delivered', cancelled: 'Cancelled',
 };
 export const formatTime = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+/** What an agent must do about payment. */
+export const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');

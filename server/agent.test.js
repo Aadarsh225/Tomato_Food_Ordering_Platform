@@ -136,3 +136,30 @@ test('logging out takes an agent offline', async () => {
   assert.equal(rows[0].is_online, false);
   await sunita('POST', '/auth/login', { email: 'sunita@example.com', password: 'password1' });
 });
+
+test('earnings are grouped by day and week in India', async () => {
+  const earn = async (deliveredAt, earning, paymentMethod = 'cod') => {
+    const id = await order();
+    await pool.query(
+      `UPDATE orders SET status = 'delivered', agent_id = $1, agent_earning = $2, payment_method = $3, delivered_at = ${deliveredAt} WHERE id = $4`,
+      [ids.imran, earning, paymentMethod, id],
+    );
+  };
+  // Just inside and just outside this week: Monday starts at midnight in India.
+  const monday = "(date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')";
+  await earn(`${monday} + interval '1 minute'`, 40);
+  await earn(`${monday} + interval '2 minutes'`, 46, 'online');
+  await earn(`${monday} - interval '1 minute'`, 70);
+  const week = async (n) => (await imran('GET', `/agent/earnings?weeksAgo=${n}`)).data;
+
+  const now = await week(0);
+  assert.equal(now.days.length, 7);
+  assert.deepEqual([now.days[0].earned, now.days[0].deliveries, now.days[0].cash], [86, 2, 349]);
+  assert.equal(now.days.slice(1).reduce((sum, d) => sum + d.earned, 0), 0);
+  assert.deepEqual(now.deliveries.map((d) => [d.agent_earning, d.cash]), [[46, null], [40, 349]]);
+  const last = await week(1);
+  assert.deepEqual([last.days[6].earned, last.deliveries.length], [70, 1]);
+  assert.equal((await sunita('GET', '/agent/earnings')).data.deliveries.length, 0);
+  for (const bad of ['-1', '1.5', 'x', '53']) assert.equal((await imran('GET', `/agent/earnings?weeksAgo=${bad}`)).status, 400, bad);
+  assert.equal((await customer('GET', '/agent/earnings')).status, 403);
+});

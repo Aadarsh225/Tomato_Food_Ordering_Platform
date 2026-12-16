@@ -13,6 +13,8 @@ export function distanceKm(a, b) {
   return 12_742 * Math.asin(Math.sqrt(h));
 }
 
+export const MINUTES_PER_KM = 3; // About 20 km/h, allowing for traffic and signals
+
 export const formatKm = (km) => (km < 0.95 ? `${Math.max(1, Math.round(km * 10)) * 100} m` : `${km.toFixed(1)} km`);
 
 /** Asks the browser where this device is. Rejects with a message that can be shown as it is. */
@@ -34,6 +36,7 @@ export async function currentPosition() {
 export const pathOf = ({ route, restaurant, home }) => (route ?? [[restaurant.lat, restaurant.lng], [home.lat, home.lng]])
   .map(([lat, lng]) => ({ lat, lng }));
 
+const toPlaces = (points) => points.map(([lat, lng]) => ({ lat, lng }));
 const pathKm = (path) => path.slice(1).reduce((sum, point, i) => sum + distanceKm(path[i], point), 0);
 
 /** The point a fraction (0 to 1) of the way along a path. */
@@ -66,4 +69,19 @@ export function kmLeft(tracking, from) {
   let nearest = 0;
   path.forEach((point, i) => { if (distanceKm(from, point) < distanceKm(from, path[nearest])) nearest = i; });
   return distanceKm(from, path[nearest]) + pathKm(path.slice(nearest));
+}
+
+/** Where someone is along directions: the next step, how far it is, what is left, and how far off the road they are. */
+export function progressAlong({ points, steps }, from) {
+  const path = toPlaces(points);
+  let nearest = 0;
+  if (from) path.forEach((point, i) => { if (distanceKm(from, point) < distanceKm(from, path[nearest])) nearest = i; });
+  const offRoad = from ? distanceKm(from, path[nearest]) : 0;
+  const next = Math.max(0, steps.findIndex((step, i) => step.at > nearest || i === steps.length - 1));
+  return {
+    next,
+    nextKm: offRoad + pathKm(path.slice(nearest, steps[next].at + 1)),
+    leftKm: offRoad + pathKm(path.slice(nearest)),
+    offRoad,
+  };
 }
