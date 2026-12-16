@@ -1,10 +1,15 @@
 import { useState } from 'react';
-import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, NavLink, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider, CustomerArea, GuestOnly, RequireRole, homeFor, useAuth } from './auth.jsx';
 import { CartProvider, useCart } from './cart.jsx';
 import { LiveConnection } from './live.jsx';
 import Account from './pages/Account.jsx';
 import AdminOrders from './pages/AdminOrders.jsx';
+import AdminCoupons from './pages/AdminCoupons.jsx';
+import AdminCustomers from './pages/AdminCustomers.jsx';
+import AdminDashboard from './pages/AdminDashboard.jsx';
+import AdminRestaurant from './pages/AdminRestaurant.jsx';
+import AdminRestaurants from './pages/AdminRestaurants.jsx';
 import AdminAgents from './pages/AdminAgents.jsx';
 import AgentHome from './pages/AgentHome.jsx';
 import Cart from './pages/Cart.jsx';
@@ -28,7 +33,7 @@ function Layout() {
           {homeFor(user) === '/' && <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>}
           {user?.role === 'customer' && <><Link to="/orders">Orders</Link><Link to="/account">{user.name.split(' ')[0]}</Link></>}
           {user?.role === 'agent' && <span className="role">Delivery agent</span>}
-          {user?.role === 'admin' && <><Link to="/admin">Orders</Link><Link to="/admin/agents">Agents</Link></>}
+          {user?.role === 'admin' && <span className="role">Admin</span>}
           {user
             ? <button className="link" onClick={onLogout}>Log out</button>
             : <><Link to="/login">Log in</Link><Link className="button" to="/signup">Sign up</Link></>}
@@ -36,6 +41,22 @@ function Layout() {
       </header>
       {error && <p className="wrap error" role="alert">{error}</p>}
       <main className="wrap"><Outlet /></main>
+    </>
+  );
+}
+
+function AdminLayout() {
+  return (
+    <>
+      <nav className="admin-nav" aria-label="Admin">
+        <NavLink to="/admin" end>Orders</NavLink>
+        <NavLink to="/admin/dashboard">Dashboard</NavLink>
+        <NavLink to="/admin/restaurants">Restaurants</NavLink>
+        <NavLink to="/admin/agents">Agents</NavLink>
+        <NavLink to="/admin/customers">Customers</NavLink>
+        <NavLink to="/admin/coupons">Coupons</NavLink>
+      </nav>
+      <Outlet />
     </>
   );
 }
@@ -69,9 +90,16 @@ export default function App() {
               <Route path="orders/:id" element={<OrderDetails />} />
             </Route>
             <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /></Route>
-            <Route element={<RequireRole role="admin" />}>
-              <Route path="admin" element={<AdminOrders />} />
-              <Route path="admin/agents" element={<AdminAgents />} />
+            <Route path="admin" element={<RequireRole role="admin" />}>
+              <Route element={<AdminLayout />}>
+                <Route index element={<AdminOrders />} />
+                <Route path="dashboard" element={<AdminDashboard />} />
+                <Route path="restaurants" element={<AdminRestaurants />} />
+                <Route path="restaurants/:id" element={<AdminRestaurant />} />
+                <Route path="agents" element={<AdminAgents />} />
+                <Route path="customers" element={<AdminCustomers />} />
+                <Route path="coupons" element={<AdminCoupons />} />
+              </Route>
             </Route>
             <Route path="*" element={<NotFound />} />
           </Route>

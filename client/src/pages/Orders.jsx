@@ -1,26 +1,10 @@
 import { Check } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { Bill, VegMark, formatTime, statusLabels } from '../Bits.jsx';
-import { useLiveReload } from '../live.jsx';
+import { useLoad } from '../hooks.js';
 import { ReviewForm, Stars } from '../Ratings.jsx';
-
-/** Loads a path and keeps it up to date. Old data stays on screen while reloading. */
-function useLoad(path) {
-  const [state, setState] = useState({});
-  const latest = useRef(0);
-  const reload = useCallback(async () => {
-    const request = ++latest.current;
-    let next;
-    try { next = { path, data: await api(path) }; } catch (err) { next = { error: err.message }; }
-    if (request !== latest.current) return;
-    setState((old) => (next.error && old.path === path ? { ...old, error: next.error } : { path, ...next }));
-  }, [path]);
-  useEffect(() => { reload(); return () => { latest.current++; }; }, [reload]);
-  useLiveReload(reload);
-  return state.path === path ? { ...state, reload } : { reload };
-}
 
 export function OrderList() {
   const { data: orders, error } = useLoad('/orders');

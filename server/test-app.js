@@ -1,4 +1,6 @@
+import { rmSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { after } from 'node:test';
 import pg from 'pg';
 
@@ -6,6 +8,8 @@ import pg from 'pg';
 // Set before importing the app, which reads it on load.
 const database = `tomato_autotest_${process.pid}`;
 process.env.PGDATABASE = database;
+const uploads = `${tmpdir()}/${database}`;
+process.env.UPLOAD_DIR = uploads;
 process.env.ADMIN_EMAIL = 'admin@example.com';
 process.env.ADMIN_PASSWORD = 'admin-test-password';
 const { createApp, prepareDatabase } = await import('./app.js');
@@ -26,6 +30,7 @@ after(async () => {
   await client.connect();
   await client.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
   await client.end();
+  rmSync(uploads, { recursive: true, force: true });
 });
 
 /** A browser-like client that remembers its session cookie. */

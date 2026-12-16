@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { useAction, useLoad } from '../hooks.js';
+
+export default function AdminCustomers() {
+  const [text, setText] = useState('');
+  const [q, setQ] = useState('');
+  const { data: customers, error, reload } = useLoad(`/admin/customers?q=${encodeURIComponent(q)}`);
+  const action = useAction();
+
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(text.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  function setStatus(c, status) {
+    if (status === 'blocked' && !confirm(`Block ${c.name}? They will be logged out and cannot order. Orders they already placed will continue.`)) return;
+    action.run(async () => {
+      await api(`/admin/customers/${c.id}`, { method: 'PATCH', body: { status } });
+      await reload();
+    });
+  }
+
+  return (
+    <>
+      <h1>Customers</h1>
+      <label className="field customer-search"><span>Find by name, email or mobile</span><input type="search" maxLength={80} value={text} onChange={(e) => setText(e.target.value)} /></label>
+      {(error || action.error) && <p className="error" role="alert">{error || action.error}</p>}
+      {!customers && !error && <p role="status">Loading customers…</p>}
+      {customers?.length === 0 && <p>{q ? 'No customers match this search.' : 'No customers have signed up yet.'}</p>}
+      {customers?.length > 0 && (
+        <div className="table-scroll">
+          <table>
+            <thead><tr><th>Name</th><th>Contact</th><th>Joined</th><th>Orders</th><th>Spent</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              {customers.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.name}</td>
+                  <td>{c.phone}<br /><small>{c.email}</small></td>
+                  <td>{new Date(c.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
+                  <td>{c.orders}</td>
+                  <td>₹{c.spent.toLocaleString('en-IN')}</td>
+                  <td><span className={`status ${c.status}`}>{c.status === 'active' ? 'Active' : 'Blocked'}</span></td>
+                  <td>{c.status === 'active'
+                    ? <button className="link danger" disabled={action.busy} aria-label={`Block ${c.name}`} onClick={() => setStatus(c, 'blocked')}>Block</button>
+                    : <button className="link" disabled={action.busy} aria-label={`Unblock ${c.name}`} onClick={() => setStatus(c, 'active')}>Unblock</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {customers?.length === 100 && <p>Showing the newest 100. Search to find others.</p>}
+    </>
+  );
+}

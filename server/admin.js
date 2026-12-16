@@ -1,15 +1,19 @@
 import { Router } from 'express';
+import { adminCatalogRoutes } from './admin-catalog.js';
+import { adminDashboardRoutes } from './admin-dashboard.js';
 import { adminOrderRoutes } from './admin-orders.js';
 import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
-import { isId } from './input.js';
+import { isId, text } from './input.js';
 import { disconnectUser, notifyAccount, notifyChange } from './live.js';
 import { agentRating } from './reviews.js';
 
 export const adminRoutes = Router();
 adminRoutes.use(requireRole('admin'));
 adminRoutes.use('/orders', adminOrderRoutes);
+adminRoutes.use('/dashboard', adminDashboardRoutes);
+adminRoutes.use(adminCatalogRoutes);
 
 const agentColumns = `id, name, email, phone, vehicle, status, is_online, created_at,
   EXISTS (SELECT 1 FROM orders o WHERE o.agent_id = users.id AND o.status NOT IN ('delivered', 'cancelled')) AS is_busy,
@@ -50,4 +54,31 @@ adminRoutes.patch('/agents/:id', async (req, res) => {
   else notifyAccount(agent.id);
   notifyChange();
   res.json(agent);
+});
+
+adminRoutes.get('/customers', async (req, res) => {
+  const q = text(req.query.q).slice(0, 80).toLowerCase();
+  const { rows } = await query(
+    `SELECT u.id, u.name, u.email, u.phone, u.status, u.created_at, count(o.id)::int AS orders,
+       coalesce(sum(o.total) FILTER (WHERE o.status = 'delivered'), 0)::int AS spent
+     FROM users u LEFT JOIN orders o ON o.customer_id = u.id
+     WHERE u.role = 'customer' AND position($1 IN lower(concat_ws(' ', u.name, u.email, u.phone))) > 0
+     GROUP BY u.id ORDER BY u.id DESC LIMIT 100`,
+    [q],
+  );
+  res.json(rows);
+});
+
+// Orders already placed by a blocked customer still go ahead; an admin can cancel them.
+adminRoutes.patch('/customers/:id', async (req, res) => {
+  const { status } = req.body ?? {};
+  if (!['active', 'blocked'].includes(status)) throw new HttpError(400, 'Choose active or blocked.');
+  if (!isId(req.params.id)) throw new HttpError(404, 'Customer not found.');
+  await transaction(async (db) => {
+    const { rowCount } = await db.query("UPDATE users SET status = $1 WHERE id = $2 AND role = 'customer'", [status, req.params.id]);
+    if (!rowCount) throw new HttpError(404, 'Customer not found.');
+    if (status === 'blocked') await db.query('DELETE FROM sessions WHERE user_id = $1', [req.params.id]);
+  });
+  if (status === 'blocked') disconnectUser(req.params.id);
+  res.status(204).end();
 });

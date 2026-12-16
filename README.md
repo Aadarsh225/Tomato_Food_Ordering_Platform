@@ -2,7 +2,9 @@
 
 An online food ordering system with separate logins for customers, delivery agents and admins.
 
-Built with React, Express and PostgreSQL. See [PLAN.md](PLAN.md) for the roadmap. Days 1 to 7 are done: setup, login for all three roles, browsing with search and filters, ordering with a cart, coupons and checkout, order management for admins, and deliveries for agents. An order can go from placed to delivered, with live tracking and star ratings. Online payment is a demo; no money moves.
+Built with React, Express and PostgreSQL. See [PLAN.md](PLAN.md) for the roadmap. Days 1 to 8 are done: setup, login for all three roles, browsing with search and filters, ordering with a cart, coupons and checkout, order management for admins, and deliveries for agents. An order can go from placed to delivered, with live tracking and star ratings. Admins have a sales dashboard and can manage restaurants, menus, photos, agents, customers and coupons.
+
+Photos uploaded by the admin are saved in `server/uploads`, which is not part of the repository. Back it up together with the database. Online payment is a demo; no money moves.
 
 ## Run it
 

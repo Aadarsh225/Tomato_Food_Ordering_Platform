@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import express from 'express';
 import { addressRoutes } from './addresses.js';
+import { uploadDir } from './admin-catalog.js';
 import { adminRoutes } from './admin.js';
 import { agentRoutes } from './agent.js';
 import { authRoutes, ensureAdmin, loadUser } from './auth.js';
@@ -29,6 +30,8 @@ export function createApp(mountFrontend = () => {}) {
   app.use('/api/addresses', addressRoutes);
   app.use('/api/orders', orderRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+
+  app.use('/uploads', express.static(uploadDir, { fallthrough: false, maxAge: '1y', immutable: true, setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff') }));
 
   mountFrontend(app);
 
