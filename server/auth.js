@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { text } from './input.js';
+import { notifyChange } from './live.js';
 
 const scryptAsync = promisify(scrypt);
 const COOKIE = 'tomato_session';
@@ -44,18 +45,20 @@ async function startSession(req, res, userId) {
 
 const publicUser = ({ id, name, email, phone, role, status, vehicle }) => ({ id, name, email, phone, role, status, vehicle });
 
-/** Sets req.user for a valid session, or null. Only the token's hash is stored. */
-export async function loadUser(req, res, next) {
+/** The user for a request's session, or null. Only the token's hash is stored. */
+export async function findUser(req) {
   const token = readToken(req);
-  req.user = null;
-  if (token) {
-    const { rows } = await query(
-      `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = $1 AND s.expires_at > now() AND u.status <> 'blocked'`,
-      [hashToken(token)],
-    );
-    if (rows[0]) req.user = publicUser(rows[0]);
-  }
+  if (!token) return null;
+  const { rows } = await query(
+    `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = $1 AND s.expires_at > now() AND u.status <> 'blocked'`,
+    [hashToken(token)],
+  );
+  return rows[0] ? publicUser(rows[0]) : null;
+}
+
+export async function loadUser(req, res, next) {
+  req.user = await findUser(req);
   next();
 }
 
@@ -110,6 +113,7 @@ authRoutes.post('/signup', async (req, res) => {
   );
   if (!rows[0]) throw new HttpError(409, 'An account with this email already exists. Log in instead.');
   await startSession(req, res, rows[0].id);
+  if (user.role === 'agent') notifyChange();
   res.status(201).json(publicUser(rows[0]));
 });
 
@@ -134,7 +138,10 @@ authRoutes.post('/login', async (req, res) => {
 authRoutes.post('/logout', async (req, res) => {
   const token = readToken(req);
   if (token) await query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
-  if (req.user?.role === 'agent') await query('UPDATE users SET is_online = FALSE WHERE id = $1', [req.user.id]);
+  if (req.user?.role === 'agent') {
+    await query('UPDATE users SET is_online = FALSE WHERE id = $1', [req.user.id]);
+    notifyChange();
+  }
   res.clearCookie(COOKIE, cookieOptions(req));
   res.status(204).end();
 });

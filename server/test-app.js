@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { after } from 'node:test';
 import pg from 'pg';
 
@@ -8,15 +9,18 @@ process.env.PGDATABASE = database;
 process.env.ADMIN_EMAIL = 'admin@example.com';
 process.env.ADMIN_PASSWORD = 'admin-test-password';
 const { createApp, prepareDatabase } = await import('./app.js');
+const { startLive } = await import('./live.js');
 export const { pool } = await import('./db.js');
 
 // Ready before any importing file runs, including its own before() hooks.
 await prepareDatabase();
-export const server = createApp().listen(0, '127.0.0.1');
+export const server = createServer(createApp());
+const io = startLive(server);
+server.listen(0, '127.0.0.1');
 await new Promise((resolve) => server.once('listening', resolve));
 
 after(async () => {
-  server.close();
+  await io.close();
   await pool.end();
   const client = new pg.Client({ database: 'postgres' });
   await client.connect();

@@ -2,10 +2,11 @@ import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId } from './input.js';
+import { restaurantRating } from './reviews.js';
 
 export const restaurantRoutes = Router();
 
-const columns = 'r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cost_for_two, r.pure_veg, r.is_open';
+const columns = `r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cost_for_two, r.pure_veg, r.is_open, ${restaurantRating}`;
 
 /** SQL that is true when every word in $1 appears in the given text. */
 const hasAllWords = (text) => `NOT EXISTS (SELECT 1 FROM unnest($1::text[]) word WHERE position(word IN lower(${text})) = 0)`;
@@ -44,5 +45,12 @@ restaurantRoutes.get('/:id', async (req, res) => {
      FROM menu_items WHERE restaurant_id = $1 ORDER BY id`,
     [req.params.id],
   );
-  res.json({ ...rows[0], menu: menu.rows });
+  // Only the first name is shown with a public review.
+  const reviews = await query(
+    `SELECT v.order_id AS id, v.rating, v.comment, v.created_at, split_part(u.name, ' ', 1) AS customer
+     FROM reviews v JOIN orders o ON o.id = v.order_id JOIN users u ON u.id = o.customer_id
+     WHERE v.restaurant_id = $1 AND v.comment <> '' ORDER BY v.created_at DESC LIMIT 10`,
+    [req.params.id],
+  );
+  res.json({ ...rows[0], menu: menu.rows, reviews: reviews.rows });
 });

@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createApp, prepareDatabase } from './app.js';
+import { startLive } from './live.js';
 
 const isDev = process.argv.includes('--dev');
 const port = Number(process.env.PORT) || 5000;
@@ -26,4 +27,6 @@ const app = createApp((app) => {
   }
 });
 
-createServer(app).listen(port, host, () => console.log(`Tomato is running at http://localhost:${port}`));
+const server = createServer(app);
+startLive(server);
+server.listen(port, host, () => console.log(`Tomato is running at http://localhost:${port}`));

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { useLiveReload } from '../live.jsx';
+import { Rating } from '../Ratings.jsx';
 
 const statusLabels = { pending: 'Waiting for approval', active: 'Approved', blocked: 'Blocked' };
 
@@ -8,7 +10,9 @@ export default function AdminAgents() {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
 
-  useEffect(() => { api('/admin/agents').then(setAgents).catch((err) => setError(err.message)); }, []);
+  const load = () => api('/admin/agents').then(setAgents).catch((err) => setError(err.message));
+  useEffect(() => { load(); }, []);
+  useLiveReload(load);
 
   async function setStatus(agent, status) {
     const action = agent.status === 'pending' ? 'Reject' : 'Block';
@@ -34,15 +38,16 @@ export default function AdminAgents() {
       {agents?.length > 0 && (
         <div className="table-scroll">
           <table>
-            <thead><tr><th>Name</th><th>Contact</th><th>Vehicle</th><th>Applied</th><th>Status</th><th>Action</th></tr></thead>
+            <thead><tr><th>Name</th><th>Contact</th><th>Vehicle</th><th>Rating</th><th>Applied</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
               {agents.map((a) => (
                 <tr key={a.id}>
                   <td>{a.name}</td>
                   <td>{a.phone}<br /><small>{a.email}</small></td>
                   <td>{a.vehicle}</td>
+                  <td><Rating value={a.rating} /></td>
                   <td>{new Date(a.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
-                  <td><span className={`status ${a.status}`}>{statusLabels[a.status]}</span></td>
+                  <td><span className={`status ${a.status}`}>{statusLabels[a.status]}</span>{a.status === 'active' && <><br /><small>{a.is_busy ? 'On a delivery' : a.is_online ? 'Online' : 'Offline'}</small></>}</td>
                   <td className="actions">
                     {a.status !== 'active' && (
                       <button className="button" disabled={busyId === a.id} onClick={() => setStatus(a, 'active')}>

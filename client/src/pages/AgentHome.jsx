@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { formatTime, statusLabels } from '../Bits.jsx';
-
-const REFRESH_MS = 5_000;
+import { useLiveReload } from '../live.jsx';
+import { Rating } from '../Ratings.jsx';
 
 function Pending() {
   const { user, refresh } = useAuth();
@@ -96,9 +96,9 @@ function Dashboard() {
 
   useEffect(() => {
     load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => { clearInterval(timer); latest.current++; };
+    return () => { latest.current++; };
   }, [load]);
+  useLiveReload(load);
 
   async function act(path, body, method = 'POST') {
     setBusy(true);
@@ -112,7 +112,7 @@ function Dashboard() {
   }
 
   if (!data) return loadError ? <p className="notice error" role="alert">{loadError}</p> : <p className="notice" role="status">Loading…</p>;
-  const { is_online: online, delivery, offers, history, earnings } = data;
+  const { is_online: online, rating, delivery, offers, history, earnings } = data;
   return (
     <div className="agent">
       <div className="agent-head">
@@ -124,6 +124,7 @@ function Dashboard() {
       <p className="earnings">
         <span>Today <strong>₹{earnings.today}</strong> from {earnings.today_deliveries} {earnings.today_deliveries === 1 ? 'delivery' : 'deliveries'}</span>
         <span>All time <strong>₹{earnings.total}</strong> from {earnings.deliveries}</span>
+        {rating !== null && <span>Your rating <Rating value={rating} /></span>}
       </p>
       {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
 

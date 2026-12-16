@@ -1,0 +1,33 @@
+import { Server } from 'socket.io';
+import { findUser } from './auth.js';
+
+let io;
+const userRoom = (id) => `user:${id}`;
+
+/**
+ * Live messages carry no data. They only tell a page to reload through the API,
+ * so access rules stay in one place.
+ */
+export function startLive(httpServer) {
+  io = new Server(httpServer, { serveClient: false });
+  io.use(async (socket, next) => {
+    try {
+      const user = await findUser(socket.request);
+      if (!user) return next(new Error('Not logged in'));
+      socket.join(userRoom(user.id));
+      if (user.role !== 'customer') socket.join('staff');
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+  return io;
+}
+
+/** Tells admins and agents, plus one customer if given, to reload. Call after the change is saved. */
+export function notifyChange(customerId) {
+  io?.to(customerId ? ['staff', userRoom(customerId)] : 'staff').emit('changed');
+}
+
+export const notifyAccount = (userId) => io?.to(userRoom(userId)).emit('account');
+export const disconnectUser = (userId) => io?.in(userRoom(userId)).disconnectSockets(true);

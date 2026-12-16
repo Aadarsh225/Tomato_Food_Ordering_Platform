@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { QuantityControl, VegMark } from '../Bits.jsx';
 import { useCart } from '../cart.jsx';
+import { Rating, Stars } from '../Ratings.jsx';
 
 function MenuItem({ item, restaurant }) {
   const { add, quantityOf } = useCart();
@@ -62,6 +63,7 @@ export default function Restaurant() {
           <h1>{r.name}</h1>
           <p>{r.cuisines}</p>
           <p className="meta">
+            <Rating value={r.rating} count={r.rating_count} />
             <span><Clock size={15} aria-hidden /> {r.eta_minutes} min</span>
             <span><MapPin size={15} aria-hidden /> {r.area}</span>
             <span>₹{r.cost_for_two} for two</span>
@@ -84,6 +86,19 @@ export default function Restaurant() {
           <ul>{dishes.filter((item) => item.category === category).map((item) => <MenuItem key={item.id} item={item} restaurant={r} />)}</ul>
         </section>
       ))}
+      {r.reviews.length > 0 && (
+        <section className="menu">
+          <h2>Reviews</h2>
+          <ul>
+            {r.reviews.map((v) => (
+              <li className="review" key={v.id}>
+                <p><Stars value={v.rating} /> <strong>{v.customer}</strong>, {new Date(v.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p>
+                <p>{v.comment}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {count > 0 && cart.restaurantId === r.id && (
         <Link className="button cart-bar" to="/cart">View cart ({count} {count === 1 ? 'item' : 'items'})</Link>
       )}

@@ -2,8 +2,10 @@ import { Clock, Leaf, MapPin, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { Rating } from '../Ratings.jsx';
 
 const sorts = {
+  rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0),
   fastest: (a, b) => a.eta_minutes - b.eta_minutes,
   cheapest: (a, b) => a.cost_for_two - b.cost_for_two,
 };
@@ -55,6 +57,7 @@ function RestaurantCard({ r }) {
         <p>{r.cuisines}</p>
         {r.matched_dishes.length > 0 && <p className="match">Serves {r.matched_dishes.slice(0, 2).join(', ')}</p>}
         <p className="meta">
+          <Rating value={r.rating} count={r.rating_count} />
           <span><Clock size={15} aria-hidden /> {r.eta_minutes} min</span>
           <span><MapPin size={15} aria-hidden /> {r.area}</span>
           <span>₹{r.cost_for_two} for two</span>
@@ -103,6 +106,7 @@ export default function Home() {
         </select>
         <select aria-label="Sort by" value={sort} onChange={(e) => setFilter('sort', e.target.value)}>
           <option value="">Recommended</option>
+          <option value="rating">Highest rated</option>
           <option value="fastest">Fastest delivery</option>
           <option value="cheapest">Lowest cost</option>
         </select>

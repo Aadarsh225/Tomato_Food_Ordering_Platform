@@ -4,13 +4,16 @@ import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId } from './input.js';
+import { disconnectUser, notifyAccount, notifyChange } from './live.js';
+import { agentRating } from './reviews.js';
 
 export const adminRoutes = Router();
 adminRoutes.use(requireRole('admin'));
 adminRoutes.use('/orders', adminOrderRoutes);
 
 const agentColumns = `id, name, email, phone, vehicle, status, is_online, created_at,
-  EXISTS (SELECT 1 FROM orders o WHERE o.agent_id = users.id AND o.status NOT IN ('delivered', 'cancelled')) AS is_busy`;
+  EXISTS (SELECT 1 FROM orders o WHERE o.agent_id = users.id AND o.status NOT IN ('delivered', 'cancelled')) AS is_busy,
+  ${agentRating('users.id')} AS rating`;
 
 adminRoutes.get('/agents', async (req, res) => {
   const { rows } = await query(
@@ -43,5 +46,8 @@ adminRoutes.patch('/agents/:id', async (req, res) => {
     return rows[0];
   });
   if (!agent) throw new HttpError(404, 'Delivery agent not found.');
+  if (agent.status === 'blocked') disconnectUser(agent.id);
+  else notifyAccount(agent.id);
+  notifyChange();
   res.json(agent);
 });

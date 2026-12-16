@@ -26,6 +26,17 @@ export async function lockAgent(db, id) {
 export const addEvent = (db, orderId, status, message) =>
   db.query('INSERT INTO order_events (order_id, status, message) VALUES ($1, $2, $3)', [orderId, status, message]);
 
+/** A paid order is marked refunded. Payment is simulated, so no money moves. */
+export async function cancelOrder(db, orderId, reason) {
+  await db.query(
+    `UPDATE orders SET status = 'cancelled', cancel_reason = $1, offered_to = NULL,
+       payment_status = CASE WHEN payment_status = 'paid' THEN 'refunded' ELSE payment_status END
+     WHERE id = $2`,
+    [reason, orderId],
+  );
+  await addEvent(db, orderId, 'cancelled', 'Order cancelled');
+}
+
 export async function completeDelivery(db, orderId) {
   await db.query("UPDATE orders SET status = 'delivered', payment_status = 'paid', delivered_at = now() WHERE id = $1", [orderId]);
   await addEvent(db, orderId, 'delivered', 'Order delivered');

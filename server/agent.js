@@ -3,7 +3,9 @@ import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
+import { notifyChange } from './live.js';
 import { ACTIVE, AGENT_EARNING, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
+import { agentRating } from './reviews.js';
 
 export const agentRoutes = Router();
 agentRoutes.use(requireRole('agent'), (req, res, next) => {
@@ -19,7 +21,7 @@ const itemsJson = `(SELECT json_agg(json_build_object('id', i.id, 'name', i.name
 agentRoutes.get('/', async (req, res) => {
   const me = req.user.id;
   const [agent, delivery, history, earnings] = await Promise.all([
-    query('SELECT is_online FROM users WHERE id = $1', [me]),
+    query(`SELECT is_online, ${agentRating('users.id')} AS rating FROM users WHERE id = $1`, [me]),
     query(
       `SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.total, o.agent_earning,
          o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area,
@@ -43,7 +45,7 @@ agentRoutes.get('/', async (req, res) => {
     ),
   ]);
 
-  const { is_online } = agent.rows[0];
+  const { is_online, rating } = agent.rows[0];
   // The customer's name, phone and full address stay hidden until the agent accepts.
   const offers = is_online && !delivery.rows.length
     ? await query(
@@ -56,13 +58,14 @@ agentRoutes.get('/', async (req, res) => {
       [me, OFFERABLE, AGENT_EARNING],
     )
     : { rows: [] };
-  res.json({ is_online, delivery: delivery.rows[0] ?? null, offers: offers.rows, history: history.rows, earnings: earnings.rows[0] });
+  res.json({ is_online, rating, delivery: delivery.rows[0] ?? null, offers: offers.rows, history: history.rows, earnings: earnings.rows[0] });
 });
 
 agentRoutes.put('/online', async (req, res) => {
   const { online } = req.body ?? {};
   if (typeof online !== 'boolean') throw new HttpError(400, 'Choose online or offline.');
   await query("UPDATE users SET is_online = $1 WHERE id = $2 AND status = 'active'", [online, req.user.id]);
+  notifyChange();
   res.status(204).end();
 });
 
@@ -75,23 +78,27 @@ async function lockOffer(db, orderId, agentId) {
 }
 
 agentRoutes.post('/orders/:id/accept', async (req, res) => {
-  await transaction(async (db) => {
+  const customerId = await transaction(async (db) => {
     const order = await lockOffer(db, req.params.id, req.user.id);
     const agent = await lockAgent(db, req.user.id);
     if (!agent.is_online) throw new HttpError(409, 'Go online to accept orders.');
     if (agent.isBusy) throw new HttpError(409, 'Finish your current delivery first.');
     await db.query('UPDATE orders SET agent_id = $1, offered_to = NULL, agent_earning = $2 WHERE id = $3', [agent.id, AGENT_EARNING, order.id]);
+    return order.customer_id;
   });
+  notifyChange(customerId);
   res.status(204).end();
 });
 
 agentRoutes.post('/orders/:id/reject', async (req, res) => {
-  await transaction(async (db) => {
+  const customerId = await transaction(async (db) => {
     const order = await lockOffer(db, req.params.id, req.user.id);
     await db.query('INSERT INTO order_rejections (order_id, agent_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [order.id, req.user.id]);
     // After a direct offer is rejected, the order opens to every other agent.
     await db.query('UPDATE orders SET offered_to = NULL WHERE id = $1', [order.id]);
+    return order.customer_id;
   });
+  notifyChange(customerId);
   res.status(204).end();
 });
 
@@ -103,11 +110,13 @@ async function lockMyDelivery(db, orderId, agentId, status, message) {
 }
 
 agentRoutes.post('/orders/:id/pickup', async (req, res) => {
-  await transaction(async (db) => {
+  const customerId = await transaction(async (db) => {
     const order = await lockMyDelivery(db, req.params.id, req.user.id, 'ready', 'The order is not ready for pickup.');
     await db.query("UPDATE orders SET status = 'picked_up' WHERE id = $1", [order.id]);
     await addEvent(db, order.id, 'picked_up', 'Your order is on the way');
+    return order.customer_id;
   });
+  notifyChange(customerId);
   res.status(204).end();
 });
 
@@ -116,17 +125,18 @@ agentRoutes.post('/orders/:id/deliver', async (req, res) => {
   if (!/^\d{4}$/.test(code)) throw new HttpError(400, 'Enter the 4-digit code from the customer.');
   const locked = 'Too many wrong codes. Ask an admin to complete this delivery.';
   // Returned, not thrown, so a wrong attempt is saved instead of rolled back.
-  const problem = await transaction(async (db) => {
+  const { problem, customerId } = await transaction(async (db) => {
     const order = await lockMyDelivery(db, req.params.id, req.user.id, 'picked_up', 'Pick up the order first.');
-    if (order.code_attempts >= MAX_CODE_ATTEMPTS) return locked;
+    if (order.code_attempts >= MAX_CODE_ATTEMPTS) return { problem: locked };
     if (order.delivery_code !== code) {
       await db.query('UPDATE orders SET code_attempts = code_attempts + 1 WHERE id = $1', [order.id]);
       const left = MAX_CODE_ATTEMPTS - order.code_attempts - 1;
-      return left ? `That code is wrong. ${left} ${left === 1 ? 'try' : 'tries'} left.` : locked;
+      return { problem: left ? `That code is wrong. ${left} ${left === 1 ? 'try' : 'tries'} left.` : locked, customerId: order.customer_id };
     }
     await completeDelivery(db, order.id);
-    return null;
+    return { customerId: order.customer_id };
   });
+  notifyChange(customerId);
   if (problem) throw new HttpError(409, problem);
   res.status(204).end();
 });

@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
-import { ACTIVE, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
+import { notifyChange } from './live.js';
+import { ACTIVE, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 
 // Mounted inside the admin routes, which already require the admin role.
 export const adminOrderRoutes = Router();
@@ -50,39 +51,39 @@ adminOrderRoutes.get('/', async (req, res) => {
 adminOrderRoutes.post('/:id/status', async (req, res) => {
   const { status } = req.body ?? {};
   if (typeof status !== 'string' || !Object.hasOwn(STEPS, status)) throw new HttpError(400, 'Choose confirmed, preparing or ready.');
-  await transaction(async (db) => {
+  const customerId = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
     if (order.status !== STEPS[status].from) throw new HttpError(409, 'This order has already moved on. The list is now up to date.');
     await db.query('UPDATE orders SET status = $1 WHERE id = $2', [status, order.id]);
     await addEvent(db, order.id, status, STEPS[status].message);
+    return order.customer_id;
   });
+  notifyChange(customerId);
   res.status(204).end();
 });
 
 /** For when the customer cannot give the agent their code. */
 adminOrderRoutes.post('/:id/complete', async (req, res) => {
-  await transaction(async (db) => {
+  const customerId = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
     if (order.status !== 'picked_up') throw new HttpError(409, 'Only an order that is on the way can be marked as delivered.');
     await completeDelivery(db, order.id);
+    return order.customer_id;
   });
+  notifyChange(customerId);
   res.status(204).end();
 });
 
 adminOrderRoutes.post('/:id/cancel', async (req, res) => {
   const reason = text(req.body?.reason);
   if (reason.length < 3 || reason.length > 200) throw new HttpError(400, 'Enter a reason the customer will understand.');
-  await transaction(async (db) => {
+  const customerId = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
     if (!ACTIVE.includes(order.status)) throw new HttpError(409, 'This order is already finished.');
-    await db.query(
-      `UPDATE orders SET status = 'cancelled', cancel_reason = $1, offered_to = NULL,
-         payment_status = CASE WHEN payment_status = 'paid' THEN 'refunded' ELSE payment_status END
-       WHERE id = $2`,
-      [reason, order.id],
-    );
-    await addEvent(db, order.id, 'cancelled', `Order cancelled: ${reason}`);
+    await cancelOrder(db, order.id, reason);
+    return order.customer_id;
   });
+  notifyChange(customerId);
   res.status(204).end();
 });
 
@@ -90,7 +91,7 @@ adminOrderRoutes.post('/:id/cancel', async (req, res) => {
 adminOrderRoutes.post('/:id/offer', async (req, res) => {
   const { agentId } = req.body ?? {};
   if (agentId !== null && !isId(agentId)) throw new HttpError(400, 'Choose a delivery agent.');
-  await transaction(async (db) => {
+  const customerId = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
     if (!OFFERABLE.includes(order.status)) throw new HttpError(409, 'An agent can be chosen after confirming and before pickup.');
     if (agentId !== null) {
@@ -100,6 +101,8 @@ adminOrderRoutes.post('/:id/offer', async (req, res) => {
       await db.query('DELETE FROM order_rejections WHERE order_id = $1 AND agent_id = $2', [order.id, agent.id]);
     }
     await db.query('UPDATE orders SET agent_id = NULL, agent_earning = 0, offered_to = $1 WHERE id = $2', [agentId, order.id]);
+    return order.customer_id;
   });
+  notifyChange(customerId);
   res.status(204).end();
 });

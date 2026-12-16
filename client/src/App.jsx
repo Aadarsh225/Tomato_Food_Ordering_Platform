@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider, CustomerArea, GuestOnly, RequireRole, homeFor, useAuth } from './auth.jsx';
 import { CartProvider, useCart } from './cart.jsx';
+import { LiveConnection } from './live.jsx';
 import Account from './pages/Account.jsx';
 import AdminOrders from './pages/AdminOrders.jsx';
 import AdminAgents from './pages/AdminAgents.jsx';
@@ -47,6 +48,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <LiveConnection />
         <CartProvider>
         <Routes>
           <Route element={<Layout />}>

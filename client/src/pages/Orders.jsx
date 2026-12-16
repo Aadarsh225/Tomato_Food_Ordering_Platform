@@ -1,19 +1,25 @@
-import { useEffect, useState } from 'react';
+import { Check } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { Bill, VegMark, formatTime, statusLabels } from '../Bits.jsx';
+import { useLiveReload } from '../live.jsx';
+import { ReviewForm, Stars } from '../Ratings.jsx';
 
+/** Loads a path and keeps it up to date. Old data stays on screen while reloading. */
 function useLoad(path) {
   const [state, setState] = useState({});
-  useEffect(() => {
-    let stale = false;
-    setState({});
-    api(path)
-      .then((data) => { if (!stale) setState({ data }); })
-      .catch((err) => { if (!stale) setState({ error: err.message }); });
-    return () => { stale = true; };
+  const latest = useRef(0);
+  const reload = useCallback(async () => {
+    const request = ++latest.current;
+    let next;
+    try { next = { path, data: await api(path) }; } catch (err) { next = { error: err.message }; }
+    if (request !== latest.current) return;
+    setState((old) => (next.error && old.path === path ? { ...old, error: next.error } : { path, ...next }));
   }, [path]);
-  return state;
+  useEffect(() => { reload(); return () => { latest.current++; }; }, [reload]);
+  useLiveReload(reload);
+  return state.path === path ? { ...state, reload } : { reload };
 }
 
 export function OrderList() {
@@ -34,7 +40,10 @@ export function OrderList() {
                 <p>{o.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</p>
                 <p>{formatTime(o.created_at)}</p>
               </div>
-              <div className="order-side"><strong>{statusLabels[o.status]}</strong><span>₹{o.total}</span></div>
+              <div className="order-side">
+                <strong>{statusLabels[o.status]}</strong><span>₹{o.total}</span>
+                {o.status === 'delivered' && !o.review && <span className="nudge">Rate this order</span>}
+              </div>
             </Link>
           </li>
         ))}
@@ -43,26 +52,78 @@ export function OrderList() {
   );
 }
 
+const steps = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up', 'delivered'];
+const clock = (value) => new Date(value).toLocaleTimeString('en-IN', { timeStyle: 'short' });
+
+function Tracker({ order }) {
+  const times = new Map(order.events.map((e) => [e.status, e.created_at]));
+  const current = steps.indexOf(order.status);
+  return (
+    <ol className="tracker">
+      {steps.map((step, i) => (
+        <li key={step} className={i <= current ? 'done' : ''} aria-current={i === current ? 'step' : undefined}>
+          <span className="dot" aria-hidden>{i <= current && <Check size={14} strokeWidth={3} />}</span>
+          <span className="grow">{statusLabels[step]}</span>
+          {times.has(step) && <time dateTime={times.get(step)}>{clock(times.get(step))}</time>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function arrivalText(order) {
+  const due = new Date(order.created_at).getTime() + order.eta_minutes * 60_000;
+  return Date.now() < due ? `Expected around ${clock(due)}` : 'This is taking longer than usual. Thanks for waiting.';
+}
+
 export function OrderDetails() {
   const { id } = useParams();
-  const { data: o, error } = useLoad(`/orders/${encodeURIComponent(id)}`);
-  if (error) return <div className="notice"><p className="error" role="alert">{error}</p><Link to="/orders">See your orders</Link></div>;
-  if (!o) return <p className="notice" role="status">Loading order…</p>;
+  const { data: o, error, reload } = useLoad(`/orders/${encodeURIComponent(id)}`);
+  const [cancelling, setCancelling] = useState(false);
+  const [actionError, setActionError] = useState('');
+
+  if (!o) {
+    return error
+      ? <div className="notice"><p className="error" role="alert">{error}</p><Link to="/orders">See your orders</Link></div>
+      : <p className="notice" role="status">Loading order…</p>;
+  }
+
+  async function cancel() {
+    if (!confirm('Cancel this order?')) return;
+    setCancelling(true);
+    setActionError('');
+    try { await api(`/orders/${o.id}/cancel`, { method: 'POST' }); } catch (err) { setActionError(err.message); }
+    await reload();
+    setCancelling(false);
+  }
 
   const active = !['delivered', 'cancelled'].includes(o.status);
   const payment = o.payment_method === 'cod' ? 'Cash on delivery' : 'Online (demo)';
   return (
     <>
-      <h1>{statusLabels[o.status]}</h1>
+      <h1 aria-live="polite">{statusLabels[o.status]}</h1>
+      {(actionError || error) && <p className="error" role="alert">{actionError || error}</p>}
       <div className="split">
         <section>
-          {o.status === 'placed' && <p>{o.restaurant_name} usually delivers in about {o.eta_minutes} minutes. Your order is waiting to be confirmed.</p>}
-          {o.status === 'cancelled' && <p>{o.cancel_reason}{o.payment_status === 'refunded' && ' Your payment has been refunded (demo).'}</p>}
+          {active && <p>{arrivalText(o)}</p>}
+          {o.status === 'cancelled'
+            ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && ' Your payment has been refunded (demo).'}</p>
+            : <Tracker order={o} />}
+          {o.status === 'placed' && <p><button className="button secondary" disabled={cancelling} onClick={cancel}>Cancel order</button></p>}
           {active && (
             <div className="code">
               <p>Delivery code</p>
               <strong>{o.delivery_code}</strong>
               <p>Give this code to the delivery agent only when you have your food.</p>
+            </div>
+          )}
+          {o.status === 'delivered' && !o.review && <ReviewForm order={o} onSaved={reload} />}
+          {o.review && (
+            <div className="your-review">
+              <h2>Your rating</h2>
+              <p><Stars value={o.review.rating} /> Food</p>
+              {o.review.agent_rating && <p><Stars value={o.review.agent_rating} /> Delivery</p>}
+              {o.review.comment && <p>{o.review.comment}</p>}
             </div>
           )}
           <dl className="details">

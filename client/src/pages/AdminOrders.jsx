@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { formatTime, statusLabels } from '../Bits.jsx';
+import { useLiveReload } from '../live.jsx';
 
-const REFRESH_MS = 10_000;
 const activeStatuses = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
 const filters = [
   ['active', 'In progress'], ['placed', 'New'], ['confirmed', 'Confirmed'], ['preparing', 'Preparing'],
@@ -142,9 +142,9 @@ export default function AdminOrders() {
 
   useEffect(() => {
     load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => { clearInterval(timer); latest.current++; };
+    return () => { latest.current++; };
   }, [load]);
+  useLiveReload(load);
 
   const countOf = (key) => (key === 'active' ? activeStatuses : [key]).reduce((sum, s) => sum + (data?.counts[s] ?? 0), 0);
   const orders = data?.filter === filter ? data.orders : null;

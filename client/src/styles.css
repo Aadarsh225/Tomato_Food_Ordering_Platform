@@ -203,3 +203,26 @@ button.wide:disabled { cursor: not-allowed; }
   .job .details { grid-template-columns: 1fr; gap: 0; }
   .job .details dd { margin-bottom: .6rem; }
 }
+.rating { color: var(--leaf); font-weight: 600; }
+.rating svg { flex: none; vertical-align: -2px; }
+.stars { display: inline-flex; color: #a86400; vertical-align: -3px; }
+.star-input { padding: 0; border: 0; color: #a86400; }
+.star-input legend { padding: 0; color: var(--ink); font-weight: 600; }
+.star-input label { display: inline-block; padding: .3rem .3rem .3rem 0; cursor: pointer; }
+.star-input svg { display: block; border-radius: 6px; }
+.star-input input:focus-visible ~ svg { outline: 3px solid var(--ink); }
+.review-form { display: grid; justify-items: start; gap: 1.1rem; margin-block: 1.5rem 2.5rem; }
+.review-form h2 { margin: 0; }
+.review-form .field { width: 100%; max-width: 520px; }
+.your-review { margin-block: 1.5rem 2rem; }
+.review { padding-block: 1rem; border-top: 1px solid #eadfdc; overflow-wrap: anywhere; }
+.tracker { margin-block: 1.3rem; padding: 0; list-style: none; }
+.tracker li { position: relative; display: flex; align-items: center; gap: .9rem; padding-bottom: 1.1rem; color: var(--muted); }
+.tracker li:not(:last-child)::before { content: ''; position: absolute; top: 12px; bottom: -12px; left: 12px; width: 2px; background: #eadfdc; }
+.tracker .dot { z-index: 1; display: grid; place-items: center; flex: none; width: 26px; height: 26px; border: 2px solid #cdbfbb; border-radius: 50%; background: #fff; }
+.tracker .done { color: var(--ink); }
+.tracker .done .dot { border-color: var(--leaf); background: var(--leaf); color: #fff; }
+.tracker .done:has(+ .done)::before { background: var(--leaf); }
+.tracker [aria-current] { font-weight: 700; }
+.tracker time { font-weight: 400; color: var(--muted); }
+.nudge { color: var(--tomato); }

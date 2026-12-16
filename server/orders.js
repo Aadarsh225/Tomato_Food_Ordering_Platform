@@ -4,7 +4,10 @@ import { requireRole } from './auth.js';
 import { pool, query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
+import { notifyChange } from './live.js';
+import { cancelOrder, lockOrder } from './order-actions.js';
 import { priceCart } from './pricing.js';
+import { saveReview } from './reviews.js';
 
 export const orderRoutes = Router();
 
@@ -66,6 +69,7 @@ orderRoutes.post('/', async (req, res) => {
     await db.query("INSERT INTO order_events (order_id, status, message) VALUES ($1, 'placed', 'Order placed')", [order.id]);
     return order.id;
   });
+  notifyChange(req.user.id);
   res.status(201).json({ id });
 });
 
@@ -75,7 +79,9 @@ const orderSelect = `
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone,
     (SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'price', i.price, 'quantity', i.quantity, 'is_veg', i.is_veg) ORDER BY i.id)
-     FROM order_items i WHERE i.order_id = o.id) AS items
+     FROM order_items i WHERE i.order_id = o.id) AS items,
+    (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment)
+     FROM reviews v WHERE v.order_id = o.id) AS review
   FROM orders o JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users a ON a.id = o.agent_id
   WHERE o.customer_id = $1`;
 
@@ -87,5 +93,28 @@ orderRoutes.get('/', async (req, res) => {
 orderRoutes.get('/:id', async (req, res) => {
   const { rows } = isId(req.params.id) ? await query(`${orderSelect} AND o.id = $2`, [req.user.id, req.params.id]) : { rows: [] };
   if (!rows[0]) throw new HttpError(404, 'Order not found.');
-  res.json(rows[0]);
+  const events = await query('SELECT status, created_at FROM order_events WHERE order_id = $1 ORDER BY id', [rows[0].id]);
+  res.json({ ...rows[0], events: events.rows });
+});
+
+async function lockMyOrder(db, req) {
+  const order = isId(req.params.id) ? await lockOrder(db, req.params.id) : null;
+  if (order?.customer_id !== req.user.id) throw new HttpError(404, 'Order not found.');
+  return order;
+}
+
+orderRoutes.post('/:id/cancel', async (req, res) => {
+  await transaction(async (db) => {
+    const order = await lockMyOrder(db, req);
+    if (order.status !== 'placed') throw new HttpError(409, 'This order has been confirmed, so it can no longer be cancelled here.');
+    await cancelOrder(db, order.id, 'Cancelled by the customer');
+  });
+  notifyChange(req.user.id);
+  res.status(204).end();
+});
+
+orderRoutes.post('/:id/review', async (req, res) => {
+  await transaction(async (db) => saveReview(db, await lockMyOrder(db, req), req.body));
+  notifyChange(req.user.id);
+  res.status(204).end();
 });

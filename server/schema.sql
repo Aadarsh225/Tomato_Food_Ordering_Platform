@@ -135,3 +135,4 @@ CREATE TABLE IF NOT EXISTS reviews (
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_id TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS orders_request_key ON orders (customer_id, request_id);
 CREATE INDEX IF NOT EXISTS addresses_user_idx ON addresses (user_id);
+CREATE INDEX IF NOT EXISTS reviews_restaurant_idx ON reviews (restaurant_id);
