@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { formatTime, statusLabels } from '../Bits.jsx';
+import Heading from '../Heading.jsx';
 import { useLiveReload } from '../live.jsx';
 
 const activeStatuses = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
@@ -150,7 +151,7 @@ export default function AdminOrders() {
   const orders = data?.filter === filter ? data.orders : null;
   return (
     <>
-      <h1>Orders</h1>
+      <Heading>Orders</Heading>
       <div className="filters" role="group" aria-label="Order status">
         {filters.map(([key, label]) => (
           <button key={key} className="chip" aria-pressed={filter === key} onClick={() => setParams(key === 'active' ? {} : { status: key })}>

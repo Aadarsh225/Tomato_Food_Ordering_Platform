@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { formatTime, statusLabels } from '../Bits.jsx';
+import Heading from '../Heading.jsx';
 import { useLiveReload } from '../live.jsx';
 import { Rating } from '../Ratings.jsx';
 
@@ -13,7 +14,7 @@ function Pending() {
     .catch((err) => setMessage(err.message));
   return (
     <>
-      <h1>Thanks, {user.name.split(' ')[0]}. Your application is in review.</h1>
+      <Heading>Thanks, {user.name.split(' ')[0]}. Your application is in review.</Heading>
       <p>You can take orders once an admin approves your account.</p>
       <button className="button" onClick={check}>Check status</button>
       <p role="status">{message}</p>
@@ -116,7 +117,7 @@ function Dashboard() {
   return (
     <div className="agent">
       <div className="agent-head">
-        <h1>{online ? 'You’re online' : 'You’re offline'}</h1>
+        <Heading>{online ? 'You’re online' : 'You’re offline'}</Heading>
         <button className={online ? 'button secondary' : 'button'} disabled={busy} onClick={() => act('/agent/online', { online: !online }, 'PUT')}>
           {online ? 'Go offline' : 'Go online'}
         </button>

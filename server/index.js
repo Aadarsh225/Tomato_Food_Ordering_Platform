@@ -10,7 +10,20 @@ const port = Number(process.env.PORT) || 5000;
 const host = process.env.HOST || '127.0.0.1';
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-await prepareDatabase();
+/** Explains the usual start-up problems instead of printing a stack trace. */
+function explainAndExit(err) {
+  // A refused connection can arrive as a group of errors, one per network address.
+  const code = err.code ?? err.errors?.[0]?.code;
+  const help = {
+    ECONNREFUSED: 'PostgreSQL is not running, or PGHOST and PGPORT in .env are wrong.',
+    '28P01': 'PostgreSQL refused the login. Check PGUSER and PGPASSWORD in .env.',
+    EADDRINUSE: `Port ${port} is already in use. Stop the other program or change PORT in .env.`,
+  }[code];
+  console.error(help ? `Tomato could not start. ${help}` : err);
+  process.exit(1);
+}
+
+await prepareDatabase().catch(explainAndExit);
 
 let vite;
 if (isDev) {
@@ -18,15 +31,16 @@ if (isDev) {
   vite = await createVite({ root, server: { middlewareMode: true }, appType: 'spa' });
 }
 
-const app = createApp((app) => {
+const mountFrontend = (app) => {
   if (vite) {
     app.use(vite.middlewares);
   } else {
     app.use(express.static(`${root}/dist`));
     app.get('/{*path}', (req, res) => res.sendFile('index.html', { root: `${root}/dist` }));
   }
-});
+};
 
-const server = createServer(app);
+const server = createServer(createApp({ mountFrontend, isDev }));
+server.on('error', explainAndExit);
 startLive(server);
 server.listen(port, host, () => console.log(`Tomato is running at http://localhost:${port}`));

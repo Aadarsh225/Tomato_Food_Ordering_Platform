@@ -24,7 +24,7 @@ orderRoutes.use(requireRole('customer'));
 orderRoutes.post('/', async (req, res) => {
   const { addressId, paymentMethod, requestId, total } = req.body ?? {};
   const note = text(req.body?.note);
-  if (!/^[a-f0-9]{32}$/.test(requestId)) throw new HttpError(400, 'Refresh the page and try again.');
+  if (typeof requestId !== 'string' || !/^[a-f0-9]{32}$/.test(requestId)) throw new HttpError(400, 'Refresh the page and try again.');
   if (!['cod', 'online'].includes(paymentMethod)) throw new HttpError(400, 'Choose how you want to pay.');
   if (note.length > 200) throw new HttpError(400, 'Keep the note under 200 characters.');
 

@@ -1,11 +1,12 @@
 import Addresses from '../Addresses.jsx';
 import { useAuth } from '../auth.jsx';
+import Heading from '../Heading.jsx';
 
 export default function Account() {
   const { user } = useAuth();
   return (
     <>
-      <h1>Your account</h1>
+      <Heading>Your account</Heading>
       <dl className="details">
         <dt>Name</dt><dd>{user.name}</dd>
         <dt>Email</dt><dd>{user.email}</dd>

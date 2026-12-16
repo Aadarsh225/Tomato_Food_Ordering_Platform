@@ -84,10 +84,10 @@ const coupons = [
 
 const image = (name) => `/images/${name}.jpg`;
 
-/** Adds sample data to an empty database; does nothing once restaurants exist. */
+/** Adds sample data to a new database. Coupons are checked too, so deleting every restaurant does not bring the samples back. */
 export async function seedIfEmpty() {
   await transaction(async (db) => {
-    const { rowCount } = await db.query('SELECT 1 FROM restaurants LIMIT 1');
+    const { rowCount } = await db.query('(SELECT 1 FROM restaurants LIMIT 1) UNION ALL (SELECT 1 FROM coupons LIMIT 1)');
     if (rowCount) return;
 
     for (const r of restaurants) {

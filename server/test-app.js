@@ -16,6 +16,11 @@ const { createApp, prepareDatabase } = await import('./app.js');
 const { startLive } = await import('./live.js');
 export const { pool } = await import('./db.js');
 
+// If another import opened the connection first, it points at the real database. Stop before any test can touch it.
+if (pool.options.database !== database) {
+  throw new Error(`Tests must not run on "${pool.options.database}". Import test-app.js before any other server file.`);
+}
+
 // Ready before any importing file runs, including its own before() hooks.
 await prepareDatabase();
 export const server = createServer(createApp());

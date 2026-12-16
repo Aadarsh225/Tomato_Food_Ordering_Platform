@@ -6,6 +6,7 @@ import { adminRoutes } from './admin.js';
 import { agentRoutes } from './agent.js';
 import { authRoutes, ensureAdmin, loadUser } from './auth.js';
 import { ensureDatabase, query } from './db.js';
+import { HttpError } from './errors.js';
 import { orderRoutes } from './orders.js';
 import { restaurantRoutes } from './restaurants.js';
 import { seedIfEmpty } from './seed.js';
@@ -17,10 +18,35 @@ export async function prepareDatabase() {
   await ensureAdmin();
 }
 
+const securityHeaders = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin',
+};
+// Not used in development, where Vite needs inline scripts.
+const contentPolicy = "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+function errorResponse(err) {
+  if (err instanceof HttpError) return [err.status, err.message];
+  if (err.status === 404) return [404, 'Not found'];
+  if (err.status === 413) return [413, 'That is too large to send.'];
+  // Postgres rejects text containing a null character.
+  if ((err.status >= 400 && err.status < 500) || err.code === '22021') return [400, 'That request could not be understood.'];
+  console.error(err);
+  return [500, 'Something went wrong. Please try again.'];
+}
+
 /** mountFrontend adds the page-serving middleware after the API routes. */
-export function createApp(mountFrontend = () => {}) {
+export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  // Set when running behind one HTTPS proxy, so visitor addresses and secure cookies are correct.
+  if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
+  app.use((req, res, next) => {
+    res.set(securityHeaders);
+    if (!isDev) res.set('Content-Security-Policy', contentPolicy);
+    next();
+  });
   app.use('/api', express.json({ limit: '100kb' }), loadUser);
 
   app.use('/api/auth', authRoutes);
@@ -31,15 +57,14 @@ export function createApp(mountFrontend = () => {}) {
   app.use('/api/orders', orderRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
-  app.use('/uploads', express.static(uploadDir, { fallthrough: false, maxAge: '1y', immutable: true, setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff') }));
+  app.use('/uploads', express.static(uploadDir, { fallthrough: false, maxAge: '1y', immutable: true }));
 
   mountFrontend(app);
 
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
-    const status = err.status ?? 500;
-    if (status >= 500) console.error(err);
-    res.status(status).json({ error: status >= 500 ? 'Something went wrong. Please try again.' : err.message });
+    const [status, error] = errorResponse(err);
+    res.status(status).json({ error });
   });
   return app;
 }

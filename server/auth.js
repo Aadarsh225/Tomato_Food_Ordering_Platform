@@ -4,13 +4,12 @@ import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { text } from './input.js';
+import { createLimiter } from './limiter.js';
 import { notifyChange } from './live.js';
 
 const scryptAsync = promisify(scrypt);
 const COOKIE = 'tomato_session';
 const SESSION_DAYS = 14;
-const MAX_FAILURES = 10;
-const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 
 async function hashPassword(password) {
   const salt = randomBytes(16);
@@ -88,23 +87,18 @@ function readSignup(body) {
   return user;
 }
 
-const failures = new Map();
-
-function recentFailures(key) {
-  const entry = failures.get(key);
-  if (entry && entry.until < Date.now()) failures.delete(key);
-  return failures.get(key)?.count ?? 0;
-}
-
-function recordFailure(key) {
-  if (failures.size > 10_000) failures.clear();
-  failures.set(key, { count: recentFailures(key) + 1, until: Date.now() + FAILURE_WINDOW_MS });
-}
+const MINUTE = 60 * 1000;
+const accountFailures = createLimiter(10, 15 * MINUTE);
+// Higher, because people on one network can share an address.
+const addressFailures = createLimiter(50, 15 * MINUTE);
+const signups = createLimiter(30, 60 * MINUTE);
 
 export const authRoutes = Router();
 
 authRoutes.post('/signup', async (req, res) => {
   const user = readSignup(req.body ?? {});
+  if (signups.isReached(req.ip)) throw new HttpError(429, 'Too many new accounts from this network. Try again in an hour.');
+  signups.add(req.ip);
   const status = user.role === 'agent' ? 'pending' : 'active';
   const { rows } = await query(
     `INSERT INTO users (name, email, phone, password_hash, role, status, vehicle)
@@ -121,14 +115,16 @@ authRoutes.post('/login', async (req, res) => {
   const email = text(req.body?.email).toLowerCase();
   const password = typeof req.body?.password === 'string' ? req.body.password.slice(0, 129) : '';
   const key = `${req.ip} ${email}`;
-  if (recentFailures(key) >= MAX_FAILURES) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes.');
+  if (accountFailures.isReached(key) || addressFailures.isReached(req.ip)) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes.');
 
   // Counted before the slow check so parallel requests cannot slip past the limit.
-  recordFailure(key);
+  accountFailures.add(key);
+  addressFailures.add(req.ip);
   const { rows } = await query('SELECT * FROM users WHERE lower(email) = $1', [email]);
   const matches = await passwordMatches(password, rows[0]?.password_hash ?? unknownUserHash);
   if (!rows[0] || !matches) throw new HttpError(401, 'Email or password is incorrect.');
-  failures.delete(key);
+  accountFailures.clear(key);
+  addressFailures.undo(req.ip);
   if (rows[0].status === 'blocked') throw new HttpError(403, 'This account is blocked. Contact support.');
 
   await startSession(req, res, rows[0].id);

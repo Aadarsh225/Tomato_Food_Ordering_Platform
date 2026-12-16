@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { QuantityControl, VegMark } from '../Bits.jsx';
 import { useCart } from '../cart.jsx';
+import Heading from '../Heading.jsx';
 import { Rating, Stars } from '../Ratings.jsx';
 
 function MenuItem({ item, restaurant }) {
@@ -38,7 +39,6 @@ export default function Restaurant() {
 
   useEffect(() => {
     let stale = false;
-    window.scrollTo(0, 0);
     setRestaurant(null);
     setError('');
     api(`/restaurants/${encodeURIComponent(id)}`)
@@ -60,7 +60,7 @@ export default function Restaurant() {
       {back}
       <section className="restaurant-head">
         <div>
-          <h1>{r.name}</h1>
+          <Heading>{r.name}</Heading>
           <p>{r.cuisines}</p>
           <p className="meta">
             <Rating value={r.rating} count={r.rating_count} />

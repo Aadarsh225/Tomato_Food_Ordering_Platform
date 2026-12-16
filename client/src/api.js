@@ -1,3 +1,6 @@
+/** Fired when the server says the session has ended, for example after being blocked. */
+export const SESSION_ENDED = 'tomato-session-ended';
+
 /** Calls the API and returns its data. Throws an Error with a message fit to show the user. */
 export async function api(path, { method = 'GET', body } = {}) {
   let res;
@@ -11,6 +14,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     throw new Error('Could not reach Tomato. Check your connection and try again.');
   }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (res.status === 401 && path !== '/auth/login') window.dispatchEvent(new Event(SESSION_ENDED));
   if (!res.ok) throw new Error(data?.error ?? 'Something went wrong. Please try again.');
   return data;
 }

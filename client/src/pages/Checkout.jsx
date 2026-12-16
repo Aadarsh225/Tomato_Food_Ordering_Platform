@@ -4,6 +4,7 @@ import Addresses from '../Addresses.jsx';
 import { api } from '../api.js';
 import { Bill } from '../Bits.jsx';
 import { toOrder, useBill, useCart } from '../cart.jsx';
+import Heading from '../Heading.jsx';
 
 const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -20,7 +21,7 @@ export default function Checkout() {
   const [error, setError] = useState('');
 
   if (!cart.items.length) {
-    return <div className="notice"><h1>Your cart is empty</h1><Link className="button" to="/">Browse restaurants</Link></div>;
+    return <div className="notice"><Heading>Your cart is empty</Heading><Link className="button" to="/">Browse restaurants</Link></div>;
   }
 
   async function placeOrder() {
@@ -46,7 +47,7 @@ export default function Checkout() {
   const needsCart = bill && (!bill.restaurant.is_open || bill.unavailable.length > 0 || bill.coupon_error);
   return (
     <>
-      <h1>Checkout</h1>
+      <Heading>Checkout</Heading>
       <div className="split">
         <div>
           <section className="step">

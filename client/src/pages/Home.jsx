@@ -2,6 +2,7 @@ import { Clock, Leaf, MapPin, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
+import Heading from '../Heading.jsx';
 import { Rating } from '../Ratings.jsx';
 
 const sorts = {
@@ -97,7 +98,7 @@ export default function Home() {
 
   return (
     <>
-      <h1>What are you hungry for?</h1>
+      <Heading>What are you hungry for?</Heading>
       <SearchBox q={q} onSearch={(value) => setFilter('q', value)} />
       <div className="filters" role="group" aria-label="Filters">
         <select aria-label="Cuisine" value={cuisine} onChange={(e) => setFilter('cuisine', e.target.value)}>

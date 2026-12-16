@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import Heading from '../Heading.jsx';
 import { useLiveReload } from '../live.jsx';
 import { Rating } from '../Ratings.jsx';
 
@@ -31,24 +32,24 @@ export default function AdminAgents() {
 
   return (
     <>
-      <h1>Delivery agents</h1>
+      <Heading>Delivery agents</Heading>
       {error && <p className="error" role="alert">{error}</p>}
       {!agents && !error && <p role="status">Loading delivery agents…</p>}
       {agents?.length === 0 && <p>No one has applied yet. New applications appear here for approval.</p>}
       {agents?.length > 0 && (
         <div className="table-scroll">
-          <table>
+          <table className="stack">
             <thead><tr><th>Name</th><th>Contact</th><th>Vehicle</th><th>Rating</th><th>Applied</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
               {agents.map((a) => (
                 <tr key={a.id}>
-                  <td>{a.name}</td>
-                  <td>{a.phone}<br /><small>{a.email}</small></td>
-                  <td>{a.vehicle}</td>
-                  <td><Rating value={a.rating} /></td>
-                  <td>{new Date(a.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
-                  <td><span className={`status ${a.status}`}>{statusLabels[a.status]}</span>{a.status === 'active' && <><br /><small>{a.is_busy ? 'On a delivery' : a.is_online ? 'Online' : 'Offline'}</small></>}</td>
-                  <td className="actions">
+                  <td data-label="Name">{a.name}</td>
+                  <td data-label="Contact">{a.phone}<br /><small>{a.email}</small></td>
+                  <td data-label="Vehicle">{a.vehicle}</td>
+                  <td data-label="Rating"><Rating value={a.rating} /></td>
+                  <td data-label="Applied">{new Date(a.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
+                  <td data-label="Status"><span className={`status ${a.status}`}>{statusLabels[a.status]}</span>{a.status === 'active' && <><br /><small>{a.is_busy ? 'On a delivery' : a.is_online ? 'Online' : 'Offline'}</small></>}</td>
+                  <td data-label="Action" className="actions">
                     {a.status !== 'active' && (
                       <button className="button" disabled={busyId === a.id} onClick={() => setStatus(a, 'active')}>
                         {a.status === 'pending' ? 'Approve' : 'Unblock'}

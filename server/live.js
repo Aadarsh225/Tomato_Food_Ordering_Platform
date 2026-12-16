@@ -9,7 +9,7 @@ const userRoom = (id) => `user:${id}`;
  * so access rules stay in one place.
  */
 export function startLive(httpServer) {
-  io = new Server(httpServer, { serveClient: false });
+  io = new Server(httpServer, { serveClient: false, maxHttpBufferSize: 10_000 });
   io.use(async (socket, next) => {
     try {
       const user = await findUser(socket.request);

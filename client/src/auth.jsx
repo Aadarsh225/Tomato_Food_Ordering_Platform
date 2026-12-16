@@ -1,6 +1,6 @@
 import { createContext, use, useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { api } from './api.js';
+import { SESSION_ENDED, api } from './api.js';
 
 const AuthContext = createContext(null);
 export const useAuth = () => use(AuthContext);
@@ -13,14 +13,20 @@ export function AuthProvider({ children }) {
   const [error, setError] = useState('');
 
   const refresh = () => api('/auth/me').then(setUser);
-  useEffect(() => { refresh().catch((err) => setError(err.message)); }, []);
+  const start = () => { setError(''); refresh().catch((err) => setError(err.message)); };
+  useEffect(() => {
+    const onEnd = () => setUser(null);
+    window.addEventListener(SESSION_ENDED, onEnd);
+    start();
+    return () => window.removeEventListener(SESSION_ENDED, onEnd);
+  }, []);
 
   async function logout() {
     await api('/auth/logout', { method: 'POST' });
     setUser(null);
   }
 
-  if (error) return <p className="wrap notice" role="alert">{error}</p>;
+  if (error) return <div className="wrap notice" role="alert"><p>{error}</p><button className="button" onClick={start}>Try again</button></div>;
   if (user === undefined) return <p className="wrap notice" role="status">Loading…</p>;
   return <AuthContext value={{ user, setUser, refresh, logout }}>{children}</AuthContext>;
 }

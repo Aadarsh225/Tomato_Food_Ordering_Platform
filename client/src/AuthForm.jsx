@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from './api.js';
 import { useAuth } from './auth.jsx';
+import Heading from './Heading.jsx';
 
 export function Field({ label, hint, ...input }) {
   return (
@@ -34,7 +35,7 @@ export default function AuthForm({ title, intro, image, endpoint, extra, submit,
   return (
     <div className="auth">
       <form onSubmit={onSubmit}>
-        <h1>{title}</h1>
+        <Heading>{title}</Heading>
         {intro && <p>{intro}</p>}
         {children}
         {error && <p className="error" role="alert">{error}</p>}

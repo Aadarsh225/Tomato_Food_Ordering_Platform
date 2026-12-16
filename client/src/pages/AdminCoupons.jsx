@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { Field } from '../AuthForm.jsx';
+import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
 
 function CouponForm({ coupon, onSave, onClose }) {
@@ -43,7 +44,7 @@ export default function AdminCoupons() {
 
   return (
     <>
-      <div className="title-row"><h1>Coupons</h1>{editing !== 'new' && <button className="button" onClick={() => setEditing('new')}>Add coupon</button>}</div>
+      <div className="title-row"><Heading>Coupons</Heading>{editing !== 'new' && <button className="button" onClick={() => setEditing('new')}>Add coupon</button>}</div>
       {editing === 'new' && <CouponForm onSave={save('/admin/coupons', 'POST')} onClose={close} />}
       {(error || action.error) && <p className="error" role="alert">{error || action.error}</p>}
       {!coupons && !error && <p role="status">Loading coupons…</p>}

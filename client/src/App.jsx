@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { BrowserRouter, Link, NavLink, Outlet, Route, Routes } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Link, NavLink, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { AuthProvider, CustomerArea, GuestOnly, RequireRole, homeFor, useAuth } from './auth.jsx';
 import { CartProvider, useCart } from './cart.jsx';
+import Heading from './Heading.jsx';
 import { LiveConnection } from './live.jsx';
 import Account from './pages/Account.jsx';
 import AdminOrders from './pages/AdminOrders.jsx';
@@ -20,18 +21,27 @@ import { OrderDetails, OrderList } from './pages/Orders.jsx';
 import Restaurant from './pages/Restaurant.jsx';
 import Signup from './pages/Signup.jsx';
 
+/** New pages start at the top. Going back keeps the browser's own scroll position. */
+function useScrollToTop() {
+  const { pathname } = useLocation();
+  const type = useNavigationType();
+  useEffect(() => { if (type !== 'POP') window.scrollTo(0, 0); }, [pathname]);
+}
+
 function Layout() {
+  useScrollToTop();
   const { user, logout } = useAuth();
   const { count, clear } = useCart();
   const [error, setError] = useState('');
   const onLogout = () => { setError(''); logout().then(clear).catch((err) => setError(err.message)); };
   return (
     <>
+      <a className="skip" href="#content">Skip to content</a>
       <header className="topbar wrap">
         <Link className="brand" to={homeFor(user)}><img src="/tomato.svg" alt="" />tomato</Link>
         <nav aria-label="Account">
           {homeFor(user) === '/' && <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>}
-          {user?.role === 'customer' && <><Link to="/orders">Orders</Link><Link to="/account">{user.name.split(' ')[0]}</Link></>}
+          {user?.role === 'customer' && <><Link to="/orders">Orders</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
           {user?.role === 'agent' && <span className="role">Delivery agent</span>}
           {user?.role === 'admin' && <span className="role">Admin</span>}
           {user
@@ -40,7 +50,7 @@ function Layout() {
         </nav>
       </header>
       {error && <p className="wrap error" role="alert">{error}</p>}
-      <main className="wrap"><Outlet /></main>
+      <main className="wrap" id="content" tabIndex={-1}><Outlet /></main>
     </>
   );
 }
@@ -62,7 +72,7 @@ function AdminLayout() {
 }
 
 function NotFound() {
-  return <div className="notice"><h1>Page not found</h1><Link to="/">Go to the home page</Link></div>;
+  return <div className="notice"><Heading>Page not found</Heading><Link to="/">Go to the home page</Link></div>;
 }
 
 export default function App() {

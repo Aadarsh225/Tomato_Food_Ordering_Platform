@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { Field } from '../AuthForm.jsx';
+import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
 import PhotoInput from '../PhotoInput.jsx';
 
@@ -59,7 +60,7 @@ export default function AdminRestaurants() {
 
   return (
     <>
-      <div className="title-row"><h1>Restaurants</h1>{!adding && <button className="button" onClick={() => setAdding(true)}>Add restaurant</button>}</div>
+      <div className="title-row"><Heading>Restaurants</Heading>{!adding && <button className="button" onClick={() => setAdding(true)}>Add restaurant</button>}</div>
       {adding && <RestaurantForm submit="Add restaurant" onSave={create} onClose={() => setAdding(false)} />}
       {(error || toggle.error) && <p className="error" role="alert">{error || toggle.error}</p>}
       {!restaurants && !error && <p role="status">Loading restaurants…</p>}

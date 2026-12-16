@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { Bill, QuantityControl, VegMark } from '../Bits.jsx';
 import { useBill, useCart } from '../cart.jsx';
+import Heading from '../Heading.jsx';
 
 function Coupons({ bill }) {
   const { cart, setCoupon } = useCart();
@@ -44,7 +45,7 @@ export default function Cart() {
   const { bill, lastBill, error, reload } = useBill(cart);
 
   if (!cart.items.length) {
-    return <div className="notice"><h1>Your cart is empty</h1><p>Add dishes from a restaurant to start an order.</p><Link className="button" to="/">Browse restaurants</Link></div>;
+    return <div className="notice"><Heading>Your cart is empty</Heading><p>Add dishes from a restaurant to start an order.</p><Link className="button" to="/">Browse restaurants</Link></div>;
   }
 
   const soldOut = new Set(bill?.unavailable);
@@ -53,7 +54,7 @@ export default function Cart() {
   const ready = bill && !closed && !soldOut.size && !bill.coupon_error;
   return (
     <>
-      <h1>Your cart</h1>
+      <Heading>Your cart</Heading>
       <div className="split">
         <section>
           <h2>From <Link to={`/restaurants/${cart.restaurantId}`}>{cart.restaurantName}</Link></h2>

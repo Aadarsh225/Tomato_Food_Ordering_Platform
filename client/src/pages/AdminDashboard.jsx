@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
 
 const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
@@ -45,7 +46,7 @@ export default function AdminDashboard() {
   const today = data?.daily.at(-1);
   return (
     <>
-      <h1>Dashboard</h1>
+      <Heading>Dashboard</Heading>
       {error && <p className="error" role="alert">{error}</p>}
       {!data && !error && <p role="status">Loading dashboard…</p>}
       {data && (

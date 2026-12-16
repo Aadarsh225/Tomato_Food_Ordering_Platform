@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { Bill, VegMark, formatTime, statusLabels } from '../Bits.jsx';
+import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
 import { ReviewForm, Stars } from '../Ratings.jsx';
 
@@ -10,7 +11,7 @@ export function OrderList() {
   const { data: orders, error } = useLoad('/orders');
   return (
     <>
-      <h1>Your orders</h1>
+      <Heading>Your orders</Heading>
       {error && <p className="error" role="alert">{error}</p>}
       {!orders && !error && <p role="status">Loading orders…</p>}
       {orders?.length === 0 && <><p>You have not ordered anything yet.</p><Link className="button" to="/">Browse restaurants</Link></>}
@@ -85,7 +86,7 @@ export function OrderDetails() {
   const payment = o.payment_method === 'cod' ? 'Cash on delivery' : 'Online (demo)';
   return (
     <>
-      <h1 aria-live="polite">{statusLabels[o.status]}</h1>
+      <Heading aria-live="polite">{statusLabels[o.status]}</Heading>
       {(actionError || error) && <p className="error" role="alert">{actionError || error}</p>}
       <div className="split">
         <section>

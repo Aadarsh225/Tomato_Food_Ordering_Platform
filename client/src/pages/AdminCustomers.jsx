@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
 
 export default function AdminCustomers() {
@@ -23,25 +24,25 @@ export default function AdminCustomers() {
 
   return (
     <>
-      <h1>Customers</h1>
+      <Heading>Customers</Heading>
       <label className="field customer-search"><span>Find by name, email or mobile</span><input type="search" maxLength={80} value={text} onChange={(e) => setText(e.target.value)} /></label>
       {(error || action.error) && <p className="error" role="alert">{error || action.error}</p>}
       {!customers && !error && <p role="status">Loading customers…</p>}
       {customers?.length === 0 && <p>{q ? 'No customers match this search.' : 'No customers have signed up yet.'}</p>}
       {customers?.length > 0 && (
         <div className="table-scroll">
-          <table>
+          <table className="stack">
             <thead><tr><th>Name</th><th>Contact</th><th>Joined</th><th>Orders</th><th>Spent</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
               {customers.map((c) => (
                 <tr key={c.id}>
-                  <td>{c.name}</td>
-                  <td>{c.phone}<br /><small>{c.email}</small></td>
-                  <td>{new Date(c.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
-                  <td>{c.orders}</td>
-                  <td>₹{c.spent.toLocaleString('en-IN')}</td>
-                  <td><span className={`status ${c.status}`}>{c.status === 'active' ? 'Active' : 'Blocked'}</span></td>
-                  <td>{c.status === 'active'
+                  <td data-label="Name">{c.name}</td>
+                  <td data-label="Contact">{c.phone}<br /><small>{c.email}</small></td>
+                  <td data-label="Joined">{new Date(c.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
+                  <td data-label="Orders">{c.orders}</td>
+                  <td data-label="Spent">₹{c.spent.toLocaleString('en-IN')}</td>
+                  <td data-label="Status"><span className={`status ${c.status}`}>{c.status === 'active' ? 'Active' : 'Blocked'}</span></td>
+                  <td data-label="Action">{c.status === 'active'
                     ? <button className="link danger" disabled={action.busy} aria-label={`Block ${c.name}`} onClick={() => setStatus(c, 'blocked')}>Block</button>
                     : <button className="link" disabled={action.busy} aria-label={`Unblock ${c.name}`} onClick={() => setStatus(c, 'active')}>Unblock</button>}
                   </td>

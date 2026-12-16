@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { Field } from '../AuthForm.jsx';
 import { VegMark } from '../Bits.jsx';
+import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
 import PhotoInput from '../PhotoInput.jsx';
 import { Checkbox, RestaurantForm } from './AdminRestaurants.jsx';
@@ -74,7 +75,7 @@ export default function AdminRestaurant() {
   return (
     <>
       {back}
-      <h1>{r.name}</h1>
+      <Heading>{r.name}</Heading>
       {(action.error || error) && <p className="error" role="alert">{action.error || error}</p>}
       {editing === 'details' ? <RestaurantForm restaurant={r} submit="Save changes" onSave={save(`/admin/restaurants/${r.id}`, 'PUT')} onClose={close} /> : (
         <section>
