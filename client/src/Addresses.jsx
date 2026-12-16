@@ -4,8 +4,8 @@ import { Field } from './AuthForm.jsx';
 import { hasPin } from './geo.js';
 import PinPicker from './PinPicker.jsx';
 
-/** Saved addresses. Pass onSelect to let the customer choose one. */
-export default function Addresses({ selectedId, onSelect }) {
+/** Saved addresses. Pass onSelect to let the customer choose one, starting with preferredId. */
+export default function Addresses({ selectedId, preferredId, onSelect, onPinMoved }) {
   const [addresses, setAddresses] = useState(null);
   const [adding, setAdding] = useState(false);
   const [pin, setPin] = useState(null);
@@ -16,7 +16,7 @@ export default function Addresses({ selectedId, onSelect }) {
 
   useEffect(() => {
     api('/addresses')
-      .then((list) => { setAddresses(list); if (list[0]) onSelect?.(list[0].id); })
+      .then((list) => { setAddresses(list); const first = list.find((a) => a.id === preferredId) ?? list[0]; if (first) onSelect?.(first.id); })
       .catch((err) => setError(err.message));
   }, []);
 
@@ -44,6 +44,7 @@ export default function Addresses({ selectedId, onSelect }) {
     await api(`/addresses/${address.id}/pin`, { method: 'PUT', body: pin });
     setAddresses((list) => list.map((a) => (a.id === address.id ? { ...a, ...pin } : a)));
     setMovingId(null);
+    onPinMoved?.();
   });
   const openPin = (address) => { setError(''); setAdding(false); setPin(hasPin(address) ? { lat: address.lat, lng: address.lng } : null); setMovingId(address.id); };
   const openForm = () => { setError(''); setMovingId(null); setPin(null); setAdding(true); };

@@ -5,16 +5,20 @@ import { api } from '../api.js';
 import { Bill } from '../Bits.jsx';
 import { toOrder, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
+import { usePlace } from '../place.jsx';
 
 const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 export default function Checkout() {
   const { cart, clear } = useCart();
-  const { bill, lastBill, error: billError, reload } = useBill(cart);
+  const { chosenId, choose } = usePlace();
+  const [addressId, setAddressId] = useState(null);
+  // The home page and cart then use the same address.
+  const select = (id) => { setAddressId(id); if (id) choose({ addressId: id }); };
+  const { bill, lastBill, error: billError, reload } = useBill(cart, addressId);
   const navigate = useNavigate();
   // Stays the same across retries, so a lost response cannot lead to two orders.
   const [requestId] = useState(newRequestId);
-  const [addressId, setAddressId] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,7 +56,7 @@ export default function Checkout() {
         <div>
           <section className="step">
             <h2>Deliver to</h2>
-            <Addresses selectedId={addressId} onSelect={setAddressId} />
+            <Addresses selectedId={addressId} preferredId={chosenId} onSelect={select} onPinMoved={reload} />
           </section>
           <section className="step">
             <h2>Pay with</h2>

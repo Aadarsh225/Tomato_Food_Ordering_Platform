@@ -1,10 +1,13 @@
 import { Router } from 'express';
 import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
+import { OFFER_SECONDS, goOffline, offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
+import { distanceKm, readPin } from './geo.js';
 import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
-import { ACTIVE, AGENT_EARNING, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
+import { ACTIVE, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
+import { agentEarning } from './pricing.js';
 import { agentRating } from './reviews.js';
 import { planRoute, saveLocation, trackingFor } from './tracking.js';
 
@@ -22,9 +25,9 @@ const itemsJson = `(SELECT json_agg(json_build_object('id', i.id, 'name', i.name
 agentRoutes.get('/', async (req, res) => {
   const me = req.user.id;
   const [agent, delivery, history, earnings] = await Promise.all([
-    query(`SELECT is_online, ${agentRating('users.id')} AS rating FROM users WHERE id = $1`, [me]),
+    query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating FROM users WHERE id = $1`, [me]),
     query(
-      `SELECT o.id, o.status, o.address, o.area, o.lat, o.lng, o.note, o.payment_method, o.total, o.agent_earning,
+      `SELECT o.id, o.status, o.address, o.area, o.lat, o.lng, o.note, o.payment_method, o.total, o.agent_earning, o.distance_km,
          o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area,
          c.name AS customer_name, c.phone AS customer_phone, ${itemsJson}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
@@ -46,28 +49,45 @@ agentRoutes.get('/', async (req, res) => {
     ),
   ]);
 
-  const { is_online, rating } = agent.rows[0];
+  const { is_online, rating, lat, lng } = agent.rows[0];
   // The customer's name, phone and full address stay hidden until the agent accepts.
   const offers = is_online && !delivery.rows.length
     ? await query(
       `SELECT o.id, o.status, o.area, o.payment_method, o.total, r.name AS restaurant_name, r.area AS restaurant_area,
-         o.offered_to IS NOT NULL AS is_direct, $3::int AS earning, ${itemsJson}
+         o.offered_to IS NOT NULL AND o.offer_expires_at IS NULL AS is_direct, o.distance_km, r.lat, r.lng,
+         CASE WHEN o.offer_expires_at IS NOT NULL THEN greatest(0, extract(epoch FROM o.offer_expires_at - now()))::float END AS seconds_left, ${itemsJson}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
        WHERE o.status = ANY($2) AND o.agent_id IS NULL AND (o.offered_to IS NULL OR o.offered_to = $1)
-         AND NOT EXISTS (SELECT 1 FROM order_rejections j WHERE j.order_id = o.id AND j.agent_id = $1)
-       ORDER BY is_direct DESC, o.id LIMIT 20`,
-      [me, OFFERABLE, AGENT_EARNING],
+         AND NOT EXISTS (SELECT 1 FROM order_rejections j WHERE j.order_id = o.id AND j.agent_id = $1 AND NOT j.missed)
+       ORDER BY o.offered_to IS NULL, o.id LIMIT 20`,
+      [me, OFFERABLE],
     )
     : { rows: [] };
+  const offerList = offers.rows.map(({ lat: fromLat, lng: fromLng, ...offer }) => ({
+    ...offer,
+    seconds_total: OFFER_SECONDS,
+    earning: agentEarning(offer.distance_km),
+    pickup_km: distanceKm({ lat, lng }, { lat: fromLat, lng: fromLng }),
+  }));
   const [current] = delivery.rows;
   if (current) current.tracking = await trackingFor(current.id);
-  res.json({ is_online, rating, delivery: current ?? null, offers: offers.rows, history: history.rows, earnings: earnings.rows[0] });
+  res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0] });
 });
 
 agentRoutes.put('/online', async (req, res) => {
   const { online } = req.body ?? {};
   if (typeof online !== 'boolean') throw new HttpError(400, 'Choose online or offline.');
-  await query("UPDATE users SET is_online = $1 WHERE id = $2 AND status = 'active'", [online, req.user.id]);
+  if (online) await query("UPDATE users SET is_online = TRUE WHERE id = $1 AND status = 'active'", [req.user.id]);
+  else await goOffline(req.user.id);
+  notifyChange();
+  res.status(204).end();
+});
+
+/** Where an agent is while waiting for work. Used to offer them nearby orders first. */
+agentRoutes.put('/position', async (req, res) => {
+  const pin = readPin(req.body, 'You are outside Bhubaneswar, so your location was not saved.');
+  const { rowCount } = await query('UPDATE users SET lat = $1, lng = $2 WHERE id = $3 AND is_online', [...pin, req.user.id]);
+  if (!rowCount) throw new HttpError(409, 'Go online first.');
   notifyChange();
   res.status(204).end();
 });
@@ -86,7 +106,7 @@ agentRoutes.post('/orders/:id/accept', async (req, res) => {
     const agent = await lockAgent(db, req.user.id);
     if (!agent.is_online) throw new HttpError(409, 'Go online to accept orders.');
     if (agent.isBusy) throw new HttpError(409, 'Finish your current delivery first.');
-    await db.query('UPDATE orders SET agent_id = $1, offered_to = NULL, agent_earning = $2 WHERE id = $3', [agent.id, AGENT_EARNING, order.id]);
+    await db.query('UPDATE orders SET agent_id = $1, offered_to = NULL, offer_expires_at = NULL, agent_earning = $2 WHERE id = $3', [agent.id, agentEarning(order.distance_km), order.id]);
     return order.customer_id;
   });
   notifyChange(customerId);
@@ -103,9 +123,13 @@ agentRoutes.put('/orders/:id/location', async (req, res) => {
 agentRoutes.post('/orders/:id/reject', async (req, res) => {
   const customerId = await transaction(async (db) => {
     const order = await lockOffer(db, req.params.id, req.user.id);
-    await db.query('INSERT INTO order_rejections (order_id, agent_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [order.id, req.user.id]);
-    // After a direct offer is rejected, the order opens to every other agent.
-    await db.query('UPDATE orders SET offered_to = NULL WHERE id = $1', [order.id]);
+    await db.query(
+      `INSERT INTO order_rejections (order_id, agent_id) VALUES ($1, $2)
+       ON CONFLICT (order_id, agent_id) DO UPDATE SET missed = FALSE`,
+      [order.id, req.user.id],
+    );
+    // An order that is already open to everyone stays open.
+    if (order.offered_to) await offerToNearest(db, order.id);
     return order.customer_id;
   });
   notifyChange(customerId);

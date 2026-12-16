@@ -7,14 +7,14 @@ import { useAction } from './hooks.js';
 const PinMap = lazy(() => import('./PinMap.jsx'));
 
 /** Chooses a place on the map. `value` is null until the user has chosen one. */
-export default function PinPicker({ label, value, onChange }) {
+export default function PinPicker({ label, hint = 'Move and zoom the map until the pin is on the building.', value, onChange }) {
   const [start] = useState(value);
   const [jumpTo, setJumpTo] = useState(null);
   const { busy, error, run } = useAction();
   return (
     <div className="pin-picker" role="group" aria-label={label}>
       <p><strong>{label}</strong></p>
-      <p>Move and zoom the map until the pin is on the building.</p>
+      <p>{hint}</p>
       <Suspense fallback={<div className="map-frame"><p className="map" role="status">Loading map…</p></div>}>
         <PinMap start={start} jumpTo={jumpTo} onChange={onChange} />
       </Suspense>

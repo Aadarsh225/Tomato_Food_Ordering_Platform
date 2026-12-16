@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { formatTime, statusLabels } from '../Bits.jsx';
+import { distanceKm, formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
 import { useAgentPosition, useLiveReload } from '../live.jsx';
@@ -20,11 +21,16 @@ const nextStep = {
 
 function AgentPicker({ order, agents, busy, onOffer }) {
   const [agentId, setAgentId] = useState('');
-  const free = agents.filter((a) => a.status === 'active' && !a.is_busy);
+  const restaurant = { lat: order.restaurant_lat, lng: order.restaurant_lng };
+  const free = agents.filter((a) => a.status === 'active' && !a.is_busy)
+    .map((a) => ({ ...a, km: distanceKm(a, restaurant) }))
+    .sort((a, b) => b.is_online - a.is_online || (a.km ?? 1e6) - (b.km ?? 1e6));
   const current = order.agent_name
     ? <>Accepted by <strong>{order.agent_name}</strong>, {order.agent_phone}</>
     : order.offered_name
-      ? <>Offered to <strong>{order.offered_name}</strong>, waiting for a reply</>
+      ? order.is_auto_offer
+        ? <>Asking <strong>{order.offered_name}</strong>. Without an answer, it goes to the next nearest agent</>
+        : <>Offered to <strong>{order.offered_name}</strong>, waiting for a reply</>
       : 'Open to all online agents';
   const offer = (event) => {
     event.preventDefault();
@@ -37,11 +43,12 @@ function AgentPicker({ order, agents, busy, onOffer }) {
     <div className="agent-picker">
       <p>{current}</p>
       {order.rejected_by.length > 0 && <p>Rejected by {order.rejected_by.join(', ')}</p>}
+      {order.missed_by.length > 0 && <p>No answer from {order.missed_by.join(', ')}</p>}
       <form className="row" onSubmit={offer}>
         <select required aria-label={`Delivery agent for order ${order.id}`} value={agentId} onChange={(e) => setAgentId(e.target.value)}>
           <option value="" disabled>{free.length ? 'Choose an agent' : 'No free agents'}</option>
           {(order.agent_name || order.offered_name) && <option value="all">All online agents</option>}
-          {free.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.is_online ? 'online' : 'offline'})</option>)}
+          {free.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.is_online ? 'online' : 'offline'}{a.km !== null && `, ${formatKm(a.km)} away`})</option>)}
         </select>
         <button className="button secondary" disabled={busy || !agentId}>Offer</button>
       </form>
@@ -110,7 +117,7 @@ function OrderCard({ order: o, agents, onAction }) {
       <div>
         <h3>{o.customer_name}</h3>
         <p>{o.customer_phone}</p>
-        <p>{o.address}, {o.area}</p>
+        <p>{o.address}, {o.area}{o.distance_km !== null && `, ${formatKm(o.distance_km)} from the restaurant`}</p>
       </div>
       <div>
         <p><span className={`status ${o.status}`}>{statusLabels[o.status]}</span></p>

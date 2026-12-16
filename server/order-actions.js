@@ -3,7 +3,6 @@ import { HttpError } from './errors.js';
 export const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
 /** Stages at which a delivery agent can be found or changed. */
 export const OFFERABLE = ['confirmed', 'preparing', 'ready'];
-export const AGENT_EARNING = 40;
 export const MAX_CODE_ATTEMPTS = 5;
 
 // Always lock the order before the agent, so two transactions cannot wait on each other.
@@ -29,7 +28,7 @@ export const addEvent = (db, orderId, status, message) =>
 /** A paid order is marked refunded. Payment is simulated, so no money moves. */
 export async function cancelOrder(db, orderId, reason) {
   await db.query(
-    `UPDATE orders SET status = 'cancelled', cancel_reason = $1, offered_to = NULL, agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL,
+    `UPDATE orders SET status = 'cancelled', cancel_reason = $1, offered_to = NULL, offer_expires_at = NULL, agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL,
        payment_status = CASE WHEN payment_status = 'paid' THEN 'refunded' ELSE payment_status END
      WHERE id = $2`,
     [reason, orderId],
@@ -38,6 +37,11 @@ export async function cancelOrder(db, orderId, reason) {
 }
 
 export async function completeDelivery(db, orderId) {
+  // The agent is now at the customer's door, which decides what is offered to them next.
+  await db.query(
+    'UPDATE users SET lat = o.lat, lng = o.lng FROM orders o WHERE o.id = $1 AND users.id = o.agent_id AND users.is_online AND o.lat IS NOT NULL',
+    [orderId],
+  );
   await db.query(
     `UPDATE orders SET status = 'delivered', payment_status = 'paid', delivered_at = now(), agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL WHERE id = $1`,
     [orderId],

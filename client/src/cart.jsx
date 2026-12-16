@@ -71,11 +71,11 @@ export const toOrder = (cart) => ({
   couponCode: cart.couponCode,
 });
 
-/** The server's bill for the cart. `bill` is null whenever it does not match the current cart. */
-export function useBill(cart) {
+/** The server's bill for the cart, with the delivery fee for one saved address when its ID is given. `bill` is null whenever it does not match the current cart. */
+export function useBill(cart, addressId) {
   const [result, setResult] = useState({});
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify(toOrder(cart));
+  const key = JSON.stringify({ ...toOrder(cart), addressId });
 
   useEffect(() => {
     if (!cart.items.length) return;

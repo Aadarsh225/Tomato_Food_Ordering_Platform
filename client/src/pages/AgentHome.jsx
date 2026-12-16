@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { formatTime, statusLabels } from '../Bits.jsx';
-import { hasPin } from '../geo.js';
+import { formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
+import PinPicker from '../PinPicker.jsx';
 import { useLiveReload } from '../live.jsx';
 import { Rating } from '../Ratings.jsx';
 import { useSharing } from '../sharing.js';
@@ -27,12 +28,56 @@ function Pending() {
 
 const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');
 
+/** Counts down from the seconds the server said were left, so a wrong clock on this device does not matter. */
+function Countdown({ seconds, total }) {
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    const end = performance.now() + seconds * 1000;
+    const update = () => setLeft(Math.max(0, (end - performance.now()) / 1000));
+    update();
+    const timer = setInterval(update, 250);
+    return () => clearInterval(timer);
+  }, [seconds]);
+  return (
+    <div className="countdown">
+      <p>{left > 0 ? <>Answer in <strong>{Math.ceil(left)} s</strong>, or it goes to another agent</> : 'Time is up. Passing it to another agent…'}</p>
+      <progress aria-hidden max={total} value={left} />
+    </div>
+  );
+}
+
+/** Where the agent is while waiting, so the nearest orders come to them first. */
+function WaitingPlace({ position, busy, act }) {
+  const [editing, setEditing] = useState(false);
+  const [pin, setPin] = useState(null);
+  if (!editing) {
+    return (
+      <p className="waiting-place">
+        {position ? 'Nearby orders are offered to you first.' : 'Set your location to be offered nearby orders first.'}{' '}
+        <button className="link" onClick={() => { setPin(position); setEditing(true); }}>{position ? 'Change my location' : 'Set my location'}</button>
+      </p>
+    );
+  }
+  return (
+    <div className="edit-form">
+      <PinPicker label="Where are you waiting?" hint="Use your current location, or move the map until the pin is where you are." value={pin} onChange={setPin} />
+      <p>Admins can see this while you are online. It is removed when you go offline.</p>
+      <div className="row">
+        <button className="button" disabled={busy || !pin} onClick={() => act('/agent/position', pin, 'PUT').then((ok) => { if (ok) setEditing(false); })}>Save location</button>
+        <button className="link" onClick={() => setEditing(false)}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
 function Offer({ offer: o, busy, act }) {
   return (
     <li className="job">
       <div className="job-head"><h3>{o.restaurant_name}</h3><strong>Earn ₹{o.earning}</strong></div>
       {o.is_direct && <p className="direct">Offered to you by the admin</p>}
-      <p>{o.restaurant_area} to {o.area}</p>
+      {o.seconds_left !== null && <Countdown seconds={o.seconds_left} total={o.seconds_total} />}
+      <p>{o.restaurant_area} to {o.area}{o.distance_km !== null && `, ${formatKm(o.distance_km)} trip`}</p>
+      {o.pickup_km !== null && <p>The restaurant is {formatKm(o.pickup_km)} from you</p>}
       <p>{o.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</p>
       <p>{paymentText(o)} · {statusLabels[o.status]}</p>
       <div className="row actions">
@@ -140,10 +185,11 @@ function Dashboard() {
     await load();
     setError(problem);
     setBusy(false);
+    return !problem;
   }
 
   if (!data) return loadError ? <p className="notice error" role="alert">{loadError}</p> : <p className="notice" role="status">Loading…</p>;
-  const { is_online: online, rating, delivery, offers, history, earnings } = data;
+  const { is_online: online, rating, position, delivery, offers, history, earnings } = data;
   return (
     <div className="agent">
       <div className="agent-head">
@@ -163,6 +209,7 @@ function Dashboard() {
         <section>
           <h2>New orders</h2>
           {!online && <p>Go online to receive orders.</p>}
+          {online && <WaitingPlace position={position} busy={busy} act={act} />}
           {online && offers.length === 0 && <p role="status">No orders right now. New ones appear here on their own.</p>}
           <ul className="jobs">{offers.map((o) => <Offer key={o.id} offer={o} busy={busy} act={act} />)}</ul>
         </section>

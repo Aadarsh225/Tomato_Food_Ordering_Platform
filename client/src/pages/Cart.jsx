@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { Bill, QuantityControl, VegMark } from '../Bits.jsx';
 import { useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
+import { usePlace } from '../place.jsx';
 
 function Coupons({ bill }) {
   const { cart, setCoupon } = useCart();
@@ -42,7 +43,8 @@ function Coupons({ bill }) {
 
 export default function Cart() {
   const { cart, setQuantity } = useCart();
-  const { bill, lastBill, error, reload } = useBill(cart);
+  const { address } = usePlace();
+  const { bill, lastBill, error, reload } = useBill(cart, address?.id);
 
   if (!cart.items.length) {
     return <div className="notice"><Heading>Your cart is empty</Heading><p>Add dishes from a restaurant to start an order.</p><Link className="button" to="/">Browse restaurants</Link></div>;
@@ -77,6 +79,9 @@ export default function Cart() {
           <h2>Bill</h2>
           {error && <p className="error" role="alert">{error} <button className="link" onClick={reload}>Try again</button></p>}
           {!error && (lastBill ? <Bill bill={lastBill} /> : <p role="status">Working out your bill…</p>)}
+          {lastBill && (lastBill.distance_km == null
+            ? lastBill.delivery_fee > 0 && <p>Delivery costs more for longer trips. You will see the exact fee when you choose an address.</p>
+            : <p>Delivering to {address?.label}, {address?.line}.</p>)}
           {ready
             ? <Link className="button wide" to="/checkout">Continue to checkout</Link>
             : <button className="button wide" disabled>Continue to checkout</button>}

@@ -35,7 +35,7 @@ export function usePlace() {
   const pinned = addresses.filter(hasPin);
   const address = here ? null : pinned.find((a) => a.id === addressId) ?? pinned[0];
   const place = here ? { ...here, label: 'You are here' } : address ?? null;
-  return { place, isHere: Boolean(here), address, addresses, pinned, choose };
+  return { place, isHere: Boolean(here), address, addresses, pinned, chosenId: addressId, choose };
 }
 
 export function PlaceSelect({ place: { isHere, address, addresses, pinned, choose } }) {

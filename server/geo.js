@@ -12,3 +12,12 @@ export function readPin(body, outside = 'That pin is outside Bhubaneswar. Tomato
   }
   return [lat, lng];
 }
+
+/** Straight-line distance in kilometres, or null when either place has no pin. */
+export function distanceKm(a, b) {
+  if (a?.lat == null || b?.lat == null) return null;
+  const rad = Math.PI / 180;
+  const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2
+    + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
+  return 12_742 * Math.asin(Math.sqrt(h));
+}

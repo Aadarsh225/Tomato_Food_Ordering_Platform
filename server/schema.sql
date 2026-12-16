@@ -148,3 +148,12 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION, ADD COLUMN IF 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS route JSONB;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS agent_lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS agent_lng DOUBLE PRECISION,
   ADD COLUMN IF NOT EXISTS agent_seen_at TIMESTAMPTZ;
+
+-- Where an online agent is, so nearby orders are offered to them first. Removed when they go offline.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
+-- Kilometres from restaurant to customer when ordered. It sets the delivery fee and the agent's pay.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS distance_km DOUBLE PRECISION;
+-- Set on automatic offers only; an admin's own offer does not run out.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS offer_expires_at TIMESTAMPTZ;
+-- TRUE when the agent did not answer in time. They can still take the order once it is open to everyone.
+ALTER TABLE order_rejections ADD COLUMN IF NOT EXISTS missed BOOLEAN NOT NULL DEFAULT FALSE;

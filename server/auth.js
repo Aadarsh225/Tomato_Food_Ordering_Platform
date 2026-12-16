@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { Router } from 'express';
 import { query } from './db.js';
+import { goOffline } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { text } from './input.js';
 import { createLimiter } from './limiter.js';
@@ -135,7 +136,7 @@ authRoutes.post('/logout', async (req, res) => {
   const token = readToken(req);
   if (token) await query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
   if (req.user?.role === 'agent') {
-    await query('UPDATE users SET is_online = FALSE WHERE id = $1', [req.user.id]);
+    await goOffline(req.user.id);
     notifyChange();
   }
   res.clearCookie(COOKIE, cookieOptions(req));

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { query, transaction } from './db.js';
+import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
@@ -31,11 +32,14 @@ adminOrderRoutes.get('/', async (req, res) => {
       `SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.total, o.cancel_reason, o.created_at,
          o.code_attempts >= $2 AS code_locked,
          r.name AS restaurant_name, r.area AS restaurant_area, c.name AS customer_name, c.phone AS customer_phone,
-         a.name AS agent_name, a.phone AS agent_phone, f.name AS offered_name,
+         a.name AS agent_name, a.phone AS agent_phone, f.name AS offered_name, o.offer_expires_at IS NOT NULL AS is_auto_offer, o.distance_km,
+         r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          (SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'quantity', i.quantity) ORDER BY i.id)
           FROM order_items i WHERE i.order_id = o.id) AS items,
          ARRAY(SELECT u.name FROM order_rejections j JOIN users u ON u.id = j.agent_id
-               WHERE j.order_id = o.id ORDER BY j.created_at) AS rejected_by
+               WHERE j.order_id = o.id AND NOT j.missed ORDER BY j.created_at) AS rejected_by,
+         ARRAY(SELECT u.name FROM order_rejections j JOIN users u ON u.id = j.agent_id
+               WHERE j.order_id = o.id AND j.missed ORDER BY j.created_at) AS missed_by
        FROM orders o
        JOIN restaurants r ON r.id = o.restaurant_id
        JOIN users c ON c.id = o.customer_id
@@ -59,6 +63,7 @@ adminOrderRoutes.post('/:id/status', async (req, res) => {
     if (order.status !== STEPS[status].from) throw new HttpError(409, 'This order has already moved on. The list is now up to date.');
     await db.query('UPDATE orders SET status = $1 WHERE id = $2', [status, order.id]);
     await addEvent(db, order.id, status, STEPS[status].message);
+    if (status === 'confirmed') await offerToNearest(db, order.id);
     return order.customer_id;
   });
   notifyChange(customerId);
@@ -104,7 +109,7 @@ adminOrderRoutes.post('/:id/offer', async (req, res) => {
       await db.query('DELETE FROM order_rejections WHERE order_id = $1 AND agent_id = $2', [order.id, agent.id]);
     }
     await db.query(
-      'UPDATE orders SET agent_id = NULL, agent_earning = 0, offered_to = $1, agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL WHERE id = $2',
+      'UPDATE orders SET agent_id = NULL, agent_earning = 0, offered_to = $1, offer_expires_at = NULL, agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL WHERE id = $2',
       [agentId, order.id],
     );
     return order.customer_id;

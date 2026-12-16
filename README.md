@@ -15,13 +15,13 @@ Tomato is an online food ordering system with three logins. Customers order food
 - Follow the order live, cancel it before it is confirmed, and rate the food and delivery
 
 **Delivery agents**
-- Go online or offline, and accept or reject orders
+- Go online, set where they are waiting, and get the nearest orders first with a countdown to accept
 - Share a live location during a delivery, or run a demo ride to try tracking on one computer
 - Complete a delivery with the 4-digit code the customer gives them
 - See earnings, ratings and past deliveries
 
 **Admins**
-- Confirm, prepare and cancel orders, and offer them to a chosen agent or to all of them
+- Confirm, prepare and cancel orders. Each one is offered to the nearest free agent automatically, or to an agent the admin chooses
 - See sales, top restaurants and top dishes
 - Manage restaurants, menus, photos, coupons, agents and customers
 
@@ -79,10 +79,10 @@ A browser holds one login at a time, so use three: for example a normal window, 
 
 1. **Agent:** apply for an account.
 2. **Admin:** open **Agents** and approve the application.
-3. **Agent:** choose **Go online**.
+3. **Agent:** choose **Go online**, then **Set my location**.
 4. **Customer:** sign up, add a dish to the cart and place the order.
 5. **Admin:** open **Orders** and choose **Confirm order**.
-6. **Agent:** accept the order.
+6. **Agent:** accept the order within 45 seconds. With more than one agent online, the nearest is asked first, and after that the next nearest.
 7. **Admin:** choose **Start preparing**, then **Mark as ready**.
 8. **Agent:** choose **I have picked it up**, then **Demo ride to the customer**. The customer's map shows the agent moving.
 9. **Agent:** enter the delivery code shown on the customer's order page.
@@ -115,18 +115,19 @@ Each step appears on the other screens without refreshing.
 | `npm test` | Runs the server tests on a temporary database, which is then deleted |
 | `npm run build`, then `npm start` | Builds the pages and runs the production version |
 
-- **Fees:** delivery charges and tax are at the top of `server/pricing.js`. Agent pay is `AGENT_EARNING` in `server/order-actions.js`.
+- **Fees:** delivery charges, agent pay and tax are at the top of `server/pricing.js`. Up to 3 km, delivery costs ₹35 and the agent earns ₹40. Each further kilometre adds ₹6 to both. Delivery is free to the customer from ₹499, and the agent is still paid.
+- **Offers:** `server/dispatch.js` decides who is asked. `OFFER_SECONDS` is the time to answer. Once every free agent has been asked, the order opens to all online agents.
 - **Tests:** a new test file must import `server/test-app.js` before any other server file. It stops the run if the tests are connected to a database other than their own.
 - **Photos:** uploads are saved in `server/uploads`, which Git ignores. Back up that folder together with the database.
 - **Maps:** the street map comes from [OpenStreetMap](https://www.openstreetmap.org/copyright) and needs an internet connection, but no account or key. Its free map server suits small projects; a busy site needs a paid map provider.
 - **Location:** browsers share a device's location only with `localhost` and HTTPS sites, so agents on phones need the app to be hosted with HTTPS.
-- **Privacy:** an agent's position goes only to admins and the customer of that order. It is erased when the delivery ends, and earlier positions are never kept.
+- **Privacy:** during a delivery, the agent's position goes only to admins and the customer of that order, and is erased when the delivery ends. While waiting for orders, only admins can see where an online agent is. That is their chosen place or their last delivery address, and it is erased when they go offline.
 - **Roads:** the server asks the public [OSRM](https://project-osrm.org) service for the road between the restaurant and the customer. It sends both pins, rounded to about 10 metres, and nothing else about the order. Set `ROUTING_URL` in `.env` to use your own service, or leave it empty to turn this off and show a straight line. The public service is for light use only.
 - **Hosting:** the app accepts connections only from the same computer unless `HOST` is set, for example to `0.0.0.0`. Use HTTPS, and set `TRUST_PROXY=1` if the app runs behind one HTTPS proxy.
 
 ## Limits
 
-- Distances to restaurants are straight lines, not road distances. Delivery is limited to Bhubaneswar, set in `server/geo.js` and `client/src/geo.js`.
+- Distances, and the fees based on them, are straight lines, not road distances. Delivery is limited to Bhubaneswar, set in `server/geo.js` and `client/src/geo.js`.
 - Online payment is a demo. No money moves.
 - Agents must keep the page open and the screen on to share their location. Arrival times assume about 20 km/h and do not know about traffic.
 - No emails or text messages are sent, so there is no password reset.

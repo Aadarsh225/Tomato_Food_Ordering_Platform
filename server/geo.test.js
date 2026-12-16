@@ -39,9 +39,9 @@ test('customers can move only their own pins, and past orders keep the old one',
   const { data: address } = await customer('POST', '/addresses', home);
   const [restaurant] = (await customer('GET', '/restaurants?q=forno')).data;
   const { menu } = (await customer('GET', `/restaurants/${restaurant.id}`)).data;
-  const cart = { restaurantId: restaurant.id, items: [{ id: menu[0].id, quantity: 1 }] };
+  const cart = { restaurantId: restaurant.id, items: [{ id: menu[0].id, quantity: 1 }], addressId: address.id };
   const { total } = (await customer('POST', '/orders/quote', cart)).data;
-  const order = await customer('POST', '/orders', { ...cart, total, addressId: address.id, paymentMethod: 'cod', requestId: 'b'.repeat(32) });
+  const order = await customer('POST', '/orders', { ...cart, total, paymentMethod: 'cod', requestId: 'b'.repeat(32) });
   assert.equal(order.status, 201);
 
   const moved = { lat: 20.29, lng: 85.84 };

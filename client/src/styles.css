@@ -362,3 +362,13 @@ p.map { display: grid; place-items: center; }
 .sharing .row .button { flex: none; }
 .order-map { grid-column: 1 / -1; }
 @media (max-width: 460px) { .map.track { height: 270px; } }
+.countdown { margin-block: .3rem .6rem; }
+.countdown strong { color: var(--tomato); font-variant-numeric: tabular-nums; }
+.countdown progress { display: block; width: 100%; height: 8px; margin-top: .3rem; border: 0; border-radius: 4px; overflow: hidden; background: #eadfdc; accent-color: var(--tomato); appearance: none; }
+.countdown progress::-webkit-progress-bar { background: #eadfdc; }
+.countdown progress::-webkit-progress-value { background: var(--tomato); }
+.countdown progress::-moz-progress-bar { background: var(--tomato); }
+.waiting-place { margin-bottom: 1rem; color: var(--muted); }
+.waiting-place .link { color: var(--tomato); font-weight: 600; }
+.panel > p { color: var(--muted); }
+.panel > p.error { color: #b3200f; }

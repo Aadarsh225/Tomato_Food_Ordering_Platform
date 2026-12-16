@@ -12,8 +12,18 @@ import { planRoute, trackingFor } from './tracking.js';
 
 export const orderRoutes = Router();
 
+/** One of the customer's own saved addresses, or undefined. */
+async function findAddress(db, id, customerId) {
+  if (!isId(id)) return undefined;
+  const { rows } = await db.query('SELECT line, area, lat, lng FROM addresses WHERE id = $1 AND user_id = $2', [id, customerId]);
+  return rows[0];
+}
+
 // Open to visitors, so they can see the bill before logging in.
-orderRoutes.post('/quote', async (req, res) => res.json(await priceCart(pool, req.body)));
+orderRoutes.post('/quote', async (req, res) => {
+  const address = req.user?.role === 'customer' ? await findAddress(pool, req.body?.addressId, req.user.id) : null;
+  res.json(await priceCart(pool, req.body, address));
+});
 
 orderRoutes.get('/coupons', async (req, res) => {
   const { rows } = await query('SELECT code, description FROM coupons WHERE is_active ORDER BY min_order, code');
@@ -38,12 +48,10 @@ orderRoutes.post('/', async (req, res) => {
     const existing = await findExisting(db);
     if (existing) return existing;
 
-    const { rows: [address] } = isId(addressId)
-      ? await db.query('SELECT line, area, lat, lng FROM addresses WHERE id = $1 AND user_id = $2', [addressId, req.user.id])
-      : { rows: [] };
+    const address = await findAddress(db, addressId, req.user.id);
     if (!address) throw new HttpError(400, 'Choose a delivery address.');
 
-    const bill = await priceCart(db, req.body);
+    const bill = await priceCart(db, req.body, address);
     if (!bill.restaurant.is_open) throw new HttpError(409, `${bill.restaurant.name} is closed right now.`);
     if (bill.unavailable.length) throw new HttpError(409, 'Some dishes are sold out. Remove them from your cart to continue.');
     if (bill.coupon_error) throw new HttpError(409, bill.coupon_error);
@@ -52,12 +60,12 @@ orderRoutes.post('/', async (req, res) => {
     // Online payment is simulated: no money moves, and the order is simply marked paid.
     const { rows: [order] } = await db.query(
       `INSERT INTO orders (customer_id, restaurant_id, address, area, note, payment_method, payment_status,
-         subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
        ON CONFLICT (customer_id, request_id) DO NOTHING RETURNING id`,
       [req.user.id, bill.restaurant.id, address.line, address.area, note, paymentMethod, paymentMethod === 'online' ? 'paid' : 'pending',
         bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total, bill.coupon_code,
-        String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng],
+        String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng, bill.distance_km],
     );
     if (!order) return findExisting(db);
 
@@ -77,7 +85,7 @@ orderRoutes.post('/', async (req, res) => {
 
 const orderSelect = `
   SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.subtotal, o.discount,
-    o.delivery_fee, o.tax, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
+    o.distance_km, o.delivery_fee, o.tax, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone,
     (SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'price', i.price, 'quantity', i.quantity, 'is_veg', i.is_veg) ORDER BY i.id)

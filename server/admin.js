@@ -15,7 +15,7 @@ adminRoutes.use('/orders', adminOrderRoutes);
 adminRoutes.use('/dashboard', adminDashboardRoutes);
 adminRoutes.use(adminCatalogRoutes);
 
-const agentColumns = `id, name, email, phone, vehicle, status, is_online, created_at,
+const agentColumns = `id, name, email, phone, vehicle, status, is_online, lat, lng, created_at,
   EXISTS (SELECT 1 FROM orders o WHERE o.agent_id = users.id AND o.status NOT IN ('delivered', 'cancelled')) AS is_busy,
   ${agentRating('users.id')} AS rating`;
 
@@ -37,7 +37,8 @@ adminRoutes.patch('/agents/:id', async (req, res) => {
     // Locked so an order cannot be offered to this agent while they are being blocked.
     await db.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [req.params.id]);
     const { rows } = await db.query(
-      `UPDATE users SET status = $1, is_online = is_online AND $2
+      `UPDATE users SET status = $1, is_online = is_online AND $2,
+         lat = CASE WHEN $2 THEN lat END, lng = CASE WHEN $2 THEN lng END
        WHERE id = $3 AND role = 'agent' RETURNING ${agentColumns}`,
       [status, status === 'active', req.params.id],
     );
@@ -45,7 +46,7 @@ adminRoutes.patch('/agents/:id', async (req, res) => {
       if (rows[0].is_busy) throw new HttpError(409, `${rows[0].name} has a delivery in progress. Give it to someone else or wait until it is done.`);
       await db.query('DELETE FROM sessions WHERE user_id = $1', [rows[0].id]);
       // Their unanswered offers go back to all agents.
-      await db.query('UPDATE orders SET offered_to = NULL WHERE offered_to = $1', [rows[0].id]);
+      await db.query('UPDATE orders SET offered_to = NULL, offer_expires_at = NULL WHERE offered_to = $1', [rows[0].id]);
     }
     return rows[0];
   });

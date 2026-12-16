@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with three logins: customer, delivery agent and admin.
 
-Days 1 to 12 are complete. See the [README](README.md) to run the app.
+Days 1 to 13 are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -11,8 +11,9 @@ Days 1 to 12 are complete. See the [README](README.md) to run the app.
 Placed → Confirmed → Preparing → Ready → Picked up → Delivered
 
 - The admin confirms the order and moves it through the kitchen stages.
-- Once confirmed, the order is offered to online agents who are free. The first to accept gets it.
-- If an agent rejects, the order stays open to the others. The admin can also offer it to one chosen agent.
+- Once confirmed, the order is offered to the nearest online agent who is free, for 45 seconds.
+- If they reject it or do not answer, the next nearest is asked. After everyone has been asked, it opens to all online agents.
+- The admin can also offer it to one chosen agent. That offer has no time limit.
 - The agent completes delivery by entering the 4-digit code shown to the customer.
 - The customer can cancel until the order is confirmed. The admin can cancel until it is delivered.
 

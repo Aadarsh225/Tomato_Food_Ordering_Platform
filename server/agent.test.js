@@ -20,7 +20,7 @@ before(async () => {
   }
   assert.equal((await imran('GET', '/agent')).status, 403, 'pending agents cannot work');
   for (const id of Object.values(ids)) await admin('PATCH', `/admin/agents/${id}`, { status: 'active' });
-  const address = (await customer('POST', '/addresses', { label: 'Home', line: '12 Temple Road', area: 'Patia', lat: 20.355, lng: 85.82 })).data;
+  const address = (await customer('POST', '/addresses', { label: 'Home', line: '12 Temple Road', area: 'Patia', lat: 20.3, lng: 85.84 })).data;
   const [{ id: restaurantId }] = (await customer('GET', '/restaurants?q=forno')).data;
   const { menu } = (await customer('GET', `/restaurants/${restaurantId}`)).data;
   cart = { restaurantId, items: [{ id: menu[0].id, quantity: 1 }], addressId: address.id, total: 349 };
@@ -36,6 +36,7 @@ async function order(...statuses) {
   for (const status of statuses) await admin('POST', `/admin/orders/${data.id}/status`, { status });
   return data.id;
 }
+const openToAll = (id) => admin('POST', `/admin/orders/${id}/offer`, { agentId: null });
 const READY = ['confirmed', 'preparing', 'ready'];
 const act = async (call, id, action, body) => (await call('POST', `/agent/orders/${id}/${action}`, body)).status;
 const offersOf = async (call) => (await call('GET', '/agent')).data.offers.map((o) => o.id);
@@ -79,11 +80,13 @@ test('the accepted delivery never shows the agent the code', async () => {
 
 test('when two agents accept together, only one gets the order', async () => {
   const id = await order('confirmed');
+  await openToAll(id);
   assert.deepEqual((await Promise.all([act(imran, id, 'accept'), act(sunita, id, 'accept')])).sort(), [204, 409]);
 });
 
 test('one agent cannot take two orders at once', async () => {
   const [a, b] = [await order('confirmed'), await order('confirmed')];
+  for (const id of [a, b]) await openToAll(id);
   assert.deepEqual((await Promise.all([act(imran, a, 'accept'), act(imran, b, 'accept')])).sort(), [204, 409]);
 });
 

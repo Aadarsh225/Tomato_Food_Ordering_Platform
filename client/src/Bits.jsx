@@ -1,4 +1,5 @@
 import { Minus, Plus } from 'lucide-react';
+import { formatKm } from './geo.js';
 import { MAX_QUANTITY, useCart } from './cart.jsx';
 
 export function VegMark({ isVeg }) {
@@ -23,7 +24,7 @@ export function Bill({ bill }) {
     <dl className="bill">
       <dt>Item total</dt><dd>₹{bill.subtotal}</dd>
       {bill.discount > 0 && <><dt>Discount ({bill.coupon_code})</dt><dd className="saving">−₹{bill.discount}</dd></>}
-      <dt>Delivery</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : 'Free'}</dd>
+      <dt>Delivery{bill.distance_km != null && ` (${formatKm(bill.distance_km)})`}</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : 'Free'}</dd>
       <dt>Tax (5%)</dt><dd>₹{bill.tax}</dd>
       <dt className="total">Total</dt><dd className="total">₹{bill.total}</dd>
     </dl>

@@ -9,7 +9,7 @@ const stranger = browser();
 let restaurantId, margherita, lemonade, addressId;
 
 const signup = (call, email) => call('POST', '/auth/signup', { name: 'Test Person', email, phone: '9876543210', password: 'password1', role: 'customer' });
-const home = { label: 'Home', line: '12 Temple Road', area: 'Patia', lat: 20.355, lng: 85.82 };
+const home = { label: 'Home', line: '12 Temple Road', area: 'Patia', lat: 20.3, lng: 85.84 };
 
 before(async () => {
   await signup(customer, 'buyer@example.com');
