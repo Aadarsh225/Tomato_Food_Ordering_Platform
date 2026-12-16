@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider, CustomerArea, GuestOnly, RequireRole, homeFor, useAuth } from './auth.jsx';
 import { CartProvider, useCart } from './cart.jsx';
 import Account from './pages/Account.jsx';
+import AdminOrders from './pages/AdminOrders.jsx';
 import AdminAgents from './pages/AdminAgents.jsx';
 import AgentHome from './pages/AgentHome.jsx';
 import Cart from './pages/Cart.jsx';
@@ -26,7 +27,7 @@ function Layout() {
           {homeFor(user) === '/' && <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>}
           {user?.role === 'customer' && <><Link to="/orders">Orders</Link><Link to="/account">{user.name.split(' ')[0]}</Link></>}
           {user?.role === 'agent' && <span className="role">Delivery agent</span>}
-          {user?.role === 'admin' && <span className="role">Admin</span>}
+          {user?.role === 'admin' && <><Link to="/admin">Orders</Link><Link to="/admin/agents">Agents</Link></>}
           {user
             ? <button className="link" onClick={onLogout}>Log out</button>
             : <><Link to="/login">Log in</Link><Link className="button" to="/signup">Sign up</Link></>}
@@ -66,7 +67,10 @@ export default function App() {
               <Route path="orders/:id" element={<OrderDetails />} />
             </Route>
             <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /></Route>
-            <Route element={<RequireRole role="admin" />}><Route path="admin" element={<AdminAgents />} /></Route>
+            <Route element={<RequireRole role="admin" />}>
+              <Route path="admin" element={<AdminOrders />} />
+              <Route path="admin/agents" element={<AdminAgents />} />
+            </Route>
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

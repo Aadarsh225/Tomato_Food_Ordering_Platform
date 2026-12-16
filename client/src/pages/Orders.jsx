@@ -57,6 +57,7 @@ export function OrderDetails() {
       <div className="split">
         <section>
           {o.status === 'placed' && <p>{o.restaurant_name} usually delivers in about {o.eta_minutes} minutes. Your order is waiting to be confirmed.</p>}
+          {o.status === 'cancelled' && <p>{o.cancel_reason}{o.payment_status === 'refunded' && ' Your payment has been refunded (demo).'}</p>}
           {active && (
             <div className="code">
               <p>Delivery code</p>

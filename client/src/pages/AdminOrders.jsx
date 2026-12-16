@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { api } from '../api.js';
+import { formatTime, statusLabels } from '../Bits.jsx';
+
+const REFRESH_MS = 10_000;
+const activeStatuses = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
+const filters = [
+  ['active', 'In progress'], ['placed', 'New'], ['confirmed', 'Confirmed'], ['preparing', 'Preparing'],
+  ['ready', 'Ready'], ['picked_up', 'On the way'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'],
+];
+const nextStep = {
+  placed: ['confirmed', 'Confirm order'],
+  confirmed: ['preparing', 'Start preparing'],
+  preparing: ['ready', 'Mark as ready'],
+};
+
+function AgentPicker({ order, agents, busy, onOffer }) {
+  const [agentId, setAgentId] = useState('');
+  const free = agents.filter((a) => a.status === 'active' && !a.is_busy);
+  const current = order.agent_name
+    ? <>Accepted by <strong>{order.agent_name}</strong>, {order.agent_phone}</>
+    : order.offered_name
+      ? <>Offered to <strong>{order.offered_name}</strong>, waiting for a reply</>
+      : 'Open to all online agents';
+  const offer = (event) => {
+    event.preventDefault();
+    const name = free.find((a) => String(a.id) === agentId)?.name;
+    if (order.agent_name && !confirm(`${order.agent_name} has accepted this order. Take it away and offer it to ${name ?? 'all agents'}?`)) return;
+    onOffer(agentId === 'all' ? null : Number(agentId));
+    setAgentId('');
+  };
+  return (
+    <div className="agent-picker">
+      <p>{current}</p>
+      {order.rejected_by.length > 0 && <p>Rejected by {order.rejected_by.join(', ')}</p>}
+      <form className="row" onSubmit={offer}>
+        <select required aria-label={`Delivery agent for order ${order.id}`} value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+          <option value="" disabled>{free.length ? 'Choose an agent' : 'No free agents'}</option>
+          {(order.agent_name || order.offered_name) && <option value="all">All online agents</option>}
+          {free.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.is_online ? 'online' : 'offline'})</option>)}
+        </select>
+        <button className="button secondary" disabled={busy || !agentId}>Offer</button>
+      </form>
+    </div>
+  );
+}
+
+function CancelForm({ order, busy, onCancel, onClose }) {
+  return (
+    <form className="cancel-form" onSubmit={(e) => { e.preventDefault(); onCancel(new FormData(e.currentTarget).get('reason')); }}>
+      <label className="field">
+        <span>Why are you cancelling?</span>
+        <input name="reason" required autoFocus minLength={3} maxLength={200} />
+        <small>The customer will see this.{order.payment_status === 'paid' && ' Their demo payment will be marked as refunded.'}</small>
+      </label>
+      <div className="row">
+        <button className="button" disabled={busy}>Cancel order</button>
+        <button type="button" className="link" onClick={onClose}>Keep order</button>
+      </div>
+    </form>
+  );
+}
+
+function OrderCard({ order: o, agents, onAction }) {
+  const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState('');
+  const step = nextStep[o.status];
+
+  async function run(action, body) {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/admin/orders/${o.id}/${action}`, { method: 'POST', body });
+      setCancelling(false);
+    } catch (err) {
+      setError(err.message);
+    }
+    await onAction();
+    setBusy(false);
+  }
+
+  return (
+    <li className="order-card">
+      <div>
+        <h2>#{o.id} · {o.restaurant_name}</h2>
+        <p>{formatTime(o.created_at)} · ₹{o.total} · {o.payment_method === 'cod' ? 'Cash on delivery' : `Online (demo), ${o.payment_status}`}</p>
+        <ul className="summary">{o.items.map((i) => <li key={i.id}>{i.quantity} × {i.name}</li>)}</ul>
+        {o.note && <p>Note: {o.note}</p>}
+      </div>
+      <div>
+        <h3>{o.customer_name}</h3>
+        <p>{o.customer_phone}</p>
+        <p>{o.address}, {o.area}</p>
+      </div>
+      <div>
+        <p><span className={`status ${o.status}`}>{statusLabels[o.status]}</span></p>
+        {o.cancel_reason && <p>{o.cancel_reason}</p>}
+        {['picked_up', 'delivered'].includes(o.status) && o.agent_name && <p>{o.agent_name}, {o.agent_phone}</p>}
+        {['confirmed', 'preparing', 'ready'].includes(o.status) && (
+          <AgentPicker order={o} agents={agents} busy={busy} onOffer={(agentId) => run('offer', { agentId })} />
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+        {cancelling
+          ? <CancelForm order={o} busy={busy} onCancel={(reason) => run('cancel', { reason })} onClose={() => setCancelling(false)} />
+          : activeStatuses.includes(o.status) && (
+            <div className="row actions">
+              {step && <button className="button" disabled={busy} onClick={() => run('status', { status: step[0] })}>{step[1]}</button>}
+              <button className="link danger" disabled={busy} onClick={() => setCancelling(true)}>Cancel</button>
+            </div>
+          )}
+      </div>
+    </li>
+  );
+}
+
+export default function AdminOrders() {
+  const [params, setParams] = useSearchParams();
+  const filter = params.get('status') ?? 'active';
+  const [data, setData] = useState(null);
+  const [agents, setAgents] = useState([]);
+  const [error, setError] = useState('');
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const request = ++latest.current;
+    try {
+      const [orders, agentList] = await Promise.all([api(`/admin/orders?status=${encodeURIComponent(filter)}`), api('/admin/agents')]);
+      if (request !== latest.current) return;
+      setData({ ...orders, filter });
+      setAgents(agentList);
+      setError('');
+    } catch (err) {
+      if (request === latest.current) setError(err.message);
+    }
+  }, [filter]);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, REFRESH_MS);
+    return () => { clearInterval(timer); latest.current++; };
+  }, [load]);
+
+  const countOf = (key) => (key === 'active' ? activeStatuses : [key]).reduce((sum, s) => sum + (data?.counts[s] ?? 0), 0);
+  const orders = data?.filter === filter ? data.orders : null;
+  return (
+    <>
+      <h1>Orders</h1>
+      <div className="filters" role="group" aria-label="Order status">
+        {filters.map(([key, label]) => (
+          <button key={key} className="chip" aria-pressed={filter === key} onClick={() => setParams(key === 'active' ? {} : { status: key })}>
+            {label}{data && ` (${countOf(key)})`}
+          </button>
+        ))}
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!orders && !error && <p role="status">Loading orders…</p>}
+      {orders?.length === 0 && <p>{filter === 'active' ? 'No orders in progress. New orders appear here on their own.' : 'No orders with this status.'}</p>}
+      <ul className="order-cards">{orders?.map((o) => <OrderCard key={o.id} order={o} agents={agents} onAction={load} />)}</ul>
+      {orders?.length < countOf(filter) && <p>Showing the first {orders.length} of {countOf(filter)} orders.</p>}
+    </>
+  );
+}

@@ -160,3 +160,23 @@ button.wide:disabled { cursor: not-allowed; }
   .topbar nav { gap: .7rem; font-size: .92rem; }
   .orders img { display: none; }
 }
+.order-cards { padding: 0 0 3rem; list-style: none; }
+.order-card { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr; gap: 1.5rem 2.5rem; padding-block: 1.5rem; border-top: 1px solid #eadfdc; overflow-wrap: anywhere; }
+.order-card h2 { margin: 0; font-size: 1.1rem; }
+.order-card h3 { font-size: 1rem; }
+.order-card p, .agent-picker { color: var(--muted); }
+.order-card .error { color: #b3200f; }
+.order-card .summary { margin-block: .5rem; color: var(--ink); }
+.order-card .actions { justify-content: start; margin-top: .9rem; }
+.agent-picker { display: grid; gap: .4rem; margin-top: .3rem; }
+.agent-picker strong { color: var(--ink); }
+.agent-picker select { flex: 1; min-width: 0; padding: .5rem .7rem; border: 1px solid #cdbfbb; border-radius: 10px; background: #fff; }
+.agent-picker .button { padding-block: .45rem; }
+.cancel-form { display: grid; gap: .8rem; margin-top: .9rem; }
+.cancel-form .row { justify-content: start; }
+.status.placed { color: #8a5200; }
+.status.ready, .status.delivered { color: var(--leaf); }
+.status.cancelled { color: #b3200f; }
+@media (max-width: 760px) {
+  .order-card { grid-template-columns: 1fr; gap: .9rem; }
+}
