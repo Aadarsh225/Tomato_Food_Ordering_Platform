@@ -6,6 +6,7 @@ import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
 import { ACTIVE, AGENT_EARNING, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { agentRating } from './reviews.js';
+import { planRoute, saveLocation, trackingFor } from './tracking.js';
 
 export const agentRoutes = Router();
 agentRoutes.use(requireRole('agent'), (req, res, next) => {
@@ -58,7 +59,9 @@ agentRoutes.get('/', async (req, res) => {
       [me, OFFERABLE, AGENT_EARNING],
     )
     : { rows: [] };
-  res.json({ is_online, rating, delivery: delivery.rows[0] ?? null, offers: offers.rows, history: history.rows, earnings: earnings.rows[0] });
+  const [current] = delivery.rows;
+  if (current) current.tracking = await trackingFor(current.id);
+  res.json({ is_online, rating, delivery: current ?? null, offers: offers.rows, history: history.rows, earnings: earnings.rows[0] });
 });
 
 agentRoutes.put('/online', async (req, res) => {
@@ -87,6 +90,13 @@ agentRoutes.post('/orders/:id/accept', async (req, res) => {
     return order.customer_id;
   });
   notifyChange(customerId);
+  // Tried again here in case the routing service was down when the order was placed.
+  planRoute(req.params.id);
+  res.status(204).end();
+});
+
+agentRoutes.put('/orders/:id/location', async (req, res) => {
+  await saveLocation(req.params.id, req.user.id, req.body);
   res.status(204).end();
 });
 

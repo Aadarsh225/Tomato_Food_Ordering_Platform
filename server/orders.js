@@ -8,6 +8,7 @@ import { notifyChange } from './live.js';
 import { cancelOrder, lockOrder } from './order-actions.js';
 import { priceCart } from './pricing.js';
 import { saveReview } from './reviews.js';
+import { planRoute, trackingFor } from './tracking.js';
 
 export const orderRoutes = Router();
 
@@ -70,6 +71,7 @@ orderRoutes.post('/', async (req, res) => {
     return order.id;
   });
   notifyChange(req.user.id);
+  planRoute(id);
   res.status(201).json({ id });
 });
 
@@ -94,7 +96,7 @@ orderRoutes.get('/:id', async (req, res) => {
   const { rows } = isId(req.params.id) ? await query(`${orderSelect} AND o.id = $2`, [req.user.id, req.params.id]) : { rows: [] };
   if (!rows[0]) throw new HttpError(404, 'Order not found.');
   const events = await query('SELECT status, created_at FROM order_events WHERE order_id = $1 ORDER BY id', [rows[0].id]);
-  res.json({ ...rows[0], events: events.rows });
+  res.json({ ...rows[0], events: events.rows, tracking: await trackingFor(rows[0].id) });
 });
 
 async function lockMyOrder(db, req) {

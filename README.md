@@ -11,10 +11,12 @@ Tomato is an online food ordering system with three logins. Customers order food
 - See restaurants on a map, how far away each one is, and the nearest first
 - Put a pin on the map for each saved address
 - Order with a cart, coupons, saved addresses, and cash on delivery or a demo online payment
+- Watch the delivery agent move on a map, with an updating arrival time
 - Follow the order live, cancel it before it is confirmed, and rate the food and delivery
 
 **Delivery agents**
 - Go online or offline, and accept or reject orders
+- Share a live location during a delivery, or run a demo ride to try tracking on one computer
 - Complete a delivery with the 4-digit code the customer gives them
 - See earnings, ratings and past deliveries
 
@@ -32,6 +34,8 @@ Tomato is an online food ordering system with three logins. Customers order food
 | ![Admin order list with actions for each order](docs/admin-orders.png) | ![Dashboard with totals and a daily sales chart](docs/dashboard.png) |
 
 ![Map of restaurants around the customer](docs/map.png)
+
+![Live map of a delivery agent on the road to the customer](docs/live-map.png)
 
 The screenshots show sample data.
 
@@ -80,7 +84,7 @@ A browser holds one login at a time, so use three: for example a normal window, 
 5. **Admin:** open **Orders** and choose **Confirm order**.
 6. **Agent:** accept the order.
 7. **Admin:** choose **Start preparing**, then **Mark as ready**.
-8. **Agent:** choose **I have picked it up**.
+8. **Agent:** choose **I have picked it up**, then **Demo ride to the customer**. The customer's map shows the agent moving.
 9. **Agent:** enter the delivery code shown on the customer's order page.
 10. **Customer:** rate the order.
 
@@ -115,14 +119,16 @@ Each step appears on the other screens without refreshing.
 - **Tests:** a new test file must import `server/test-app.js` before any other server file. It stops the run if the tests are connected to a database other than their own.
 - **Photos:** uploads are saved in `server/uploads`, which Git ignores. Back up that folder together with the database.
 - **Maps:** the street map comes from [OpenStreetMap](https://www.openstreetmap.org/copyright) and needs an internet connection, but no account or key. Its free map server suits small projects; a busy site needs a paid map provider.
-- **Location:** browsers share a visitor's location only with `localhost` and HTTPS sites.
+- **Location:** browsers share a device's location only with `localhost` and HTTPS sites, so agents on phones need the app to be hosted with HTTPS.
+- **Privacy:** an agent's position goes only to admins and the customer of that order. It is erased when the delivery ends, and earlier positions are never kept.
+- **Roads:** the server asks the public [OSRM](https://project-osrm.org) service for the road between the restaurant and the customer. It sends both pins, rounded to about 10 metres, and nothing else about the order. Set `ROUTING_URL` in `.env` to use your own service, or leave it empty to turn this off and show a straight line. The public service is for light use only.
 - **Hosting:** the app accepts connections only from the same computer unless `HOST` is set, for example to `0.0.0.0`. Use HTTPS, and set `TRUST_PROXY=1` if the app runs behind one HTTPS proxy.
 
 ## Limits
 
-- Distances are straight lines, not road distances. Delivery is limited to Bhubaneswar, set in `server/geo.js` and `client/src/geo.js`.
+- Distances to restaurants are straight lines, not road distances. Delivery is limited to Bhubaneswar, set in `server/geo.js` and `client/src/geo.js`.
 - Online payment is a demo. No money moves.
-- Tracking shows order stages, not the agent's position on a map.
+- Agents must keep the page open and the screen on to share their location. Arrival times assume about 20 km/h and do not know about traffic.
 - No emails or text messages are sent, so there is no password reset.
 - Restaurants have no login of their own; admins manage them.
 - The security checks were done during development. Arrange an independent review before using it with real customers.

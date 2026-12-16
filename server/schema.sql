@@ -142,3 +142,9 @@ CREATE INDEX IF NOT EXISTS reviews_restaurant_idx ON reviews (restaurant_id);
 ALTER TABLE addresses ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
+
+-- The road from restaurant to customer, as [[lat, lng], ...], and where the agent is now.
+-- The agent's position is removed when the delivery ends or goes to someone else.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS route JSONB;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS agent_lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS agent_lng DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS agent_seen_at TIMESTAMPTZ;

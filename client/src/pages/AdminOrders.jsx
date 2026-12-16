@@ -3,7 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { formatTime, statusLabels } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
-import { useLiveReload } from '../live.jsx';
+import { useLoad } from '../hooks.js';
+import { useAgentPosition, useLiveReload } from '../live.jsx';
+import TrackMap from '../TrackMap.jsx';
 
 const activeStatuses = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
 const filters = [
@@ -47,6 +49,20 @@ function AgentPicker({ order, agents, busy, onOffer }) {
   );
 }
 
+function OrderMap({ order: o }) {
+  const { data: tracking, error } = useLoad(`/admin/orders/${o.id}/tracking`);
+  const agent = useAgentPosition(o.id, o.agent_name, tracking?.agent);
+  if (error) return <p className="error" role="alert">{error}</p>;
+  if (tracking === undefined) return <p role="status">Loading map…</p>;
+  if (!tracking) return <p>This order has no map, because its address or restaurant has no pin.</p>;
+  return (
+    <>
+      <TrackMap tracking={tracking} agent={agent} />
+      {!agent && <p>{o.agent_name ? `${o.agent_name} is not sharing a location yet.` : 'No agent has accepted this order yet.'}</p>}
+    </>
+  );
+}
+
 function CancelForm({ order, busy, onCancel, onClose }) {
   return (
     <form className="cancel-form" onSubmit={(e) => { e.preventDefault(); onCancel(new FormData(e.currentTarget).get('reason')); }}>
@@ -66,6 +82,7 @@ function CancelForm({ order, busy, onCancel, onClose }) {
 function OrderCard({ order: o, agents, onAction }) {
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [showMap, setShowMap] = useState(false);
   const [error, setError] = useState('');
   const step = nextStep[o.status];
 
@@ -112,10 +129,12 @@ function OrderCard({ order: o, agents, onAction }) {
               {o.status === 'picked_up' && (
                 <button className="button secondary" disabled={busy} onClick={() => confirm(`Mark order #${o.id} as delivered without the customer’s code?`) && run('complete')}>Mark as delivered</button>
               )}
+              {o.agent_name && <button className="link" aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>{showMap ? 'Hide map' : 'Show on map'}</button>}
               <button className="link danger" disabled={busy} onClick={() => setCancelling(true)}>Cancel</button>
             </div>
           )}
       </div>
+      {showMap && o.agent_name && activeStatuses.includes(o.status) && <div className="order-map"><OrderMap order={o} /></div>}
     </li>
   );
 }

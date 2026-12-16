@@ -2,9 +2,12 @@ import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import TrackMap from '../TrackMap.jsx';
 import { Bill, VegMark, formatTime, statusLabels } from '../Bits.jsx';
+import { kmLeft } from '../geo.js';
 import Heading from '../Heading.jsx';
-import { useLoad } from '../hooks.js';
+import { useLoad, useNow } from '../hooks.js';
+import { useAgentPosition } from '../live.jsx';
 import { ReviewForm, Stars } from '../Ratings.jsx';
 
 export function OrderList() {
@@ -56,14 +59,25 @@ function Tracker({ order }) {
   );
 }
 
-function arrivalText(order) {
+const MINUTES_PER_KM = 3; // About 20 km/h, allowing for traffic and signals
+const STALE_AFTER = 90_000;
+
+function arrivalText(order, agent, now) {
+  if (order.status === 'picked_up' && order.tracking && agent) {
+    const km = kmLeft(order.tracking, agent);
+    const minutes = Math.ceil(km * MINUTES_PER_KM);
+    const text = km < 0.15 ? `${order.agent_name} is almost there.` : `Arriving in about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+    return now - new Date(agent.at) > STALE_AFTER ? `${text}${km < 0.15 ? '' : '.'} Location last updated at ${clock(agent.at)}.` : text;
+  }
   const due = new Date(order.created_at).getTime() + order.eta_minutes * 60_000;
-  return Date.now() < due ? `Expected around ${clock(due)}` : 'This is taking longer than usual. Thanks for waiting.';
+  return now < due ? `Expected around ${clock(due)}` : 'This is taking longer than usual. Thanks for waiting.';
 }
 
 export function OrderDetails() {
   const { id } = useParams();
   const { data: o, error, reload } = useLoad(`/orders/${encodeURIComponent(id)}`);
+  const agent = useAgentPosition(o?.id, o?.agent_name, o?.tracking?.agent);
+  const now = useNow();
   const [cancelling, setCancelling] = useState(false);
   const [actionError, setActionError] = useState('');
 
@@ -90,7 +104,8 @@ export function OrderDetails() {
       {(actionError || error) && <p className="error" role="alert">{actionError || error}</p>}
       <div className="split">
         <section>
-          {active && <p>{arrivalText(o)}</p>}
+          {active && <p className="arrival">{arrivalText(o, agent, now)}</p>}
+          {active && o.tracking && <TrackMap tracking={o.tracking} agent={agent} />}
           {o.status === 'cancelled'
             ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && ' Your payment has been refunded (demo).'}</p>
             : <Tracker order={o} />}

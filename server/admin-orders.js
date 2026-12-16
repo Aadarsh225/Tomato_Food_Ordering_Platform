@@ -4,6 +4,7 @@ import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
 import { ACTIVE, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
+import { trackingFor } from './tracking.js';
 
 // Mounted inside the admin routes, which already require the admin role.
 export const adminOrderRoutes = Router();
@@ -47,6 +48,8 @@ adminOrderRoutes.get('/', async (req, res) => {
   ]);
   res.json({ orders: orders.rows, counts: Object.fromEntries(counts.rows.map((row) => [row.status, row.count])) });
 });
+
+adminOrderRoutes.get('/:id/tracking', async (req, res) => res.json(await trackingFor(req.params.id)));
 
 adminOrderRoutes.post('/:id/status', async (req, res) => {
   const { status } = req.body ?? {};
@@ -100,7 +103,10 @@ adminOrderRoutes.post('/:id/offer', async (req, res) => {
       // A new direct offer replaces this agent's earlier rejection.
       await db.query('DELETE FROM order_rejections WHERE order_id = $1 AND agent_id = $2', [order.id, agent.id]);
     }
-    await db.query('UPDATE orders SET agent_id = NULL, agent_earning = 0, offered_to = $1 WHERE id = $2', [agentId, order.id]);
+    await db.query(
+      'UPDATE orders SET agent_id = NULL, agent_earning = 0, offered_to = $1, agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL WHERE id = $2',
+      [agentId, order.id],
+    );
     return order.customer_id;
   });
   notifyChange(customerId);

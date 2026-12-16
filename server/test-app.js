@@ -10,6 +10,8 @@ const database = `tomato_autotest_${process.pid}`;
 process.env.PGDATABASE = database;
 const uploads = `${tmpdir()}/${database}`;
 process.env.UPLOAD_DIR = uploads;
+// Tests never call the outside routing service.
+process.env.ROUTING_URL = '';
 process.env.ADMIN_EMAIL = 'admin@example.com';
 process.env.ADMIN_PASSWORD = 'admin-test-password';
 const { createApp, prepareDatabase } = await import('./app.js');

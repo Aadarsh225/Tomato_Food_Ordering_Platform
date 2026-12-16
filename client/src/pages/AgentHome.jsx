@@ -6,6 +6,8 @@ import { hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useLiveReload } from '../live.jsx';
 import { Rating } from '../Ratings.jsx';
+import { useSharing } from '../sharing.js';
+import TrackMap from '../TrackMap.jsx';
 
 function Pending() {
   const { user, refresh } = useAuth();
@@ -41,6 +43,32 @@ function Offer({ offer: o, busy, act }) {
   );
 }
 
+function LiveLocation({ delivery: d }) {
+  const { position, mode, error, start, stop } = useSharing(d);
+  const going = d.status === 'picked_up' ? 'the customer' : 'the restaurant';
+  return (
+    <div className="sharing">
+      <TrackMap tracking={d.tracking} agent={position ?? d.tracking.agent} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {mode
+        ? (
+          <div className="row">
+            <p role="status">{mode === 'demo' ? `Demo ride to ${going}. It runs faster than a real trip.` : 'Sharing your live location. Keep this page open and your screen on.'}</p>
+            <button className="button secondary" onClick={stop}>Stop</button>
+          </div>
+        ) : (
+          <>
+            <p>The customer and admins can see where you are until you stop sharing or the delivery ends.</p>
+            <div className="row actions">
+              <button className="button secondary" onClick={() => start('gps')}>Share my live location</button>
+              <button className="button secondary" onClick={() => start('demo')}>Demo ride to {going}</button>
+            </div>
+          </>
+        )}
+    </div>
+  );
+}
+
 function Delivery({ delivery: d, busy, act }) {
   const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hasPin(d) ? `${d.lat},${d.lng}` : `${d.address}, ${d.area}, Bhubaneswar`)}`;
   const deliver = (event) => {
@@ -58,6 +86,7 @@ function Delivery({ delivery: d, busy, act }) {
         {d.note && <><dt>Note</dt><dd>{d.note}</dd></>}
         <dt>Payment</dt><dd><strong>{paymentText(d)}</strong></dd>
       </dl>
+      {d.tracking && <LiveLocation key={d.id} delivery={d} />}
       {['confirmed', 'preparing'].includes(d.status) && <p role="status">The kitchen is still working on this order. You can pick it up once it is ready.</p>}
       {d.status === 'ready' && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/pickup`)}>I have picked it up</button>}
       {d.status === 'picked_up' && (d.code_locked

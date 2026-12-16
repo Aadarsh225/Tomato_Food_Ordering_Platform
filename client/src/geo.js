@@ -29,3 +29,41 @@ export async function currentPosition() {
   }
   return { lat, lng };
 }
+
+/** The path an order takes: the saved road, or a straight line when there is none. */
+export const pathOf = ({ route, restaurant, home }) => (route ?? [[restaurant.lat, restaurant.lng], [home.lat, home.lng]])
+  .map(([lat, lng]) => ({ lat, lng }));
+
+const pathKm = (path) => path.slice(1).reduce((sum, point, i) => sum + distanceKm(path[i], point), 0);
+
+/** The point a fraction (0 to 1) of the way along a path. */
+export function pointAlong(path, fraction) {
+  let left = pathKm(path) * fraction;
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1], path[i]];
+    const km = distanceKm(a, b);
+    if (left <= km && km > 0) {
+      const part = left / km;
+      return { lat: a.lat + (b.lat - a.lat) * part, lng: a.lng + (b.lng - a.lng) * part };
+    }
+    left -= km;
+  }
+  return path.at(-1);
+}
+
+/** The first `km` of a path, reversed: a believable way to arrive at its start. */
+export function approachTo(path, km = 1.5) {
+  const total = pathKm(path);
+  const far = total > 0 ? Math.min(1, km / total) : 0;
+  return Array.from({ length: 31 }, (_, i) => pointAlong(path, far * (1 - i / 30)));
+}
+
+/** Kilometres still to go for someone on or near the path. */
+export function kmLeft(tracking, from) {
+  // Roads are longer than a straight line, so allow for that when there is no route.
+  if (!tracking.route) return distanceKm(from, tracking.home) * 1.3;
+  const path = pathOf(tracking);
+  let nearest = 0;
+  path.forEach((point, i) => { if (distanceKm(from, point) < distanceKm(from, path[nearest])) nearest = i; });
+  return distanceKm(from, path[nearest]) + pathKm(path.slice(nearest));
+}

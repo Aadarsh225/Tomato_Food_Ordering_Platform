@@ -29,7 +29,7 @@ export const addEvent = (db, orderId, status, message) =>
 /** A paid order is marked refunded. Payment is simulated, so no money moves. */
 export async function cancelOrder(db, orderId, reason) {
   await db.query(
-    `UPDATE orders SET status = 'cancelled', cancel_reason = $1, offered_to = NULL,
+    `UPDATE orders SET status = 'cancelled', cancel_reason = $1, offered_to = NULL, agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL,
        payment_status = CASE WHEN payment_status = 'paid' THEN 'refunded' ELSE payment_status END
      WHERE id = $2`,
     [reason, orderId],
@@ -38,6 +38,9 @@ export async function cancelOrder(db, orderId, reason) {
 }
 
 export async function completeDelivery(db, orderId) {
-  await db.query("UPDATE orders SET status = 'delivered', payment_status = 'paid', delivered_at = now() WHERE id = $1", [orderId]);
+  await db.query(
+    `UPDATE orders SET status = 'delivered', payment_status = 'paid', delivered_at = now(), agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL WHERE id = $1`,
+    [orderId],
+  );
   await addEvent(db, orderId, 'delivered', 'Order delivered');
 }

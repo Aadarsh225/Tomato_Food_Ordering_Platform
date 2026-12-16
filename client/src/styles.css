@@ -348,3 +348,17 @@ p.map { display: grid; place-items: center; }
   .options li:has(.link + .link) { flex-wrap: wrap; gap: .2rem 1.2rem; }
   .options li:has(.link + .link) label { flex-basis: 100%; }
 }
+.map.track { height: 320px; }
+.map-frame + * { margin-top: .8rem; }
+.map-view .map-frame + * { margin-top: 0; }
+.arrival { margin-bottom: 1rem; font-size: 1.15rem; font-weight: 600; }
+.route-line { stroke: #1f5fbf; stroke-width: 5; stroke-opacity: .75; }
+.map-marker.rider { display: grid; place-items: center; background: var(--ink); }
+.map-marker.rider svg { width: 24px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sharing { margin-bottom: 1.5rem; }
+.sharing > p, .sharing .row p { color: var(--muted); }
+.sharing .row { margin-top: .8rem; }
+.sharing .actions { flex-wrap: wrap; justify-content: start; }
+.sharing .row .button { flex: none; }
+.order-map { grid-column: 1 / -1; }
+@media (max-width: 460px) { .map.track { height: 270px; } }

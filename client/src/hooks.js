@@ -37,3 +37,13 @@ export function useAction() {
   };
   return { busy, error, run };
 }
+
+/** The current time, updated often enough for "minutes left" messages. */
+export function useNow() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}

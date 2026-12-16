@@ -1,27 +1,6 @@
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
-import { useLeaflet } from './leaflet.js';
-
-/** A marker drawn with CSS. The name is added as text, never as HTML. */
-function createMarker({ lat, lng, name, kind }, onSelect) {
-  const label = document.createElement('span');
-  label.textContent = name;
-  const marker = L.marker([lat, lng], {
-    icon: L.divIcon({ className: `map-marker ${kind}`, iconSize: [26, 26] }),
-    keyboard: Boolean(onSelect), interactive: Boolean(onSelect), zIndexOffset: kind === 'home' ? 1000 : 0,
-  }).bindTooltip(label, kind === 'home' ? { direction: 'bottom', offset: [0, 14], permanent: true } : { direction: 'top', offset: [0, -14] });
-  return marker.on('add', () => {
-    const element = marker.getElement();
-    element.setAttribute('aria-label', name);
-    if (!onSelect) return;
-    element.addEventListener('click', onSelect);
-    element.addEventListener('keydown', (event) => {
-      if (!['Enter', ' '].includes(event.key)) return;
-      event.preventDefault();
-      onSelect();
-    });
-  });
-}
+import { createMarker, useLeaflet } from './leaflet.js';
 
 /** Shows restaurants, and `home` when there is one. */
 export default function CityMap({ restaurants, home, selectedId, onSelect }) {
