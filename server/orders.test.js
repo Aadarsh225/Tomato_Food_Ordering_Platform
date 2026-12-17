@@ -42,6 +42,24 @@ test('coupons explain why they do not apply', async () => {
   assert.match((await quote([{ id: lemonade, quantity: 1 }], 'FAKE')).coupon_error, /not valid/);
 });
 
+test('an offer for one restaurant works and is shown only there', async () => {
+  const all = (await customer('GET', '/restaurants')).data;
+  const smash = all.find((r) => r.name === 'Smash Street');
+  const forno = all.find((r) => r.id === restaurantId);
+  assert.deepEqual([forno.offer.code, forno.offer.percent_off, all.find((r) => r.name === 'Wok Junction').offer], ['FORNO30', 30, null]);
+  assert.equal((await quote([{ id: margherita, quantity: 1 }], 'FORNO30')).discount, 89);
+  const wrong = await quote([{ id: margherita, quantity: 1 }], 'smash40');
+  assert.deepEqual([wrong.coupon_error, wrong.discount], ['SMASH40 works only at Smash Street.', 0]);
+  assert.equal((await customer('POST', '/orders', orderBody({ couponCode: 'SMASH40' }))).status, 409);
+
+  const codes = async (query) => (await customer('GET', `/orders/coupons${query}`)).data.map((c) => c.code);
+  assert.deepEqual(await codes(`?restaurantId=${restaurantId}`), ['WELCOME50', 'TOMATO20', 'FORNO30']);
+  assert.ok((await codes('')).includes('SMASH40'));
+  await pool.query('UPDATE restaurants SET is_open = FALSE WHERE id = $1', [smash.id]);
+  assert.ok(!(await codes('')).includes('SMASH40'), 'not advertised while closed');
+  await pool.query('UPDATE restaurants SET is_open = TRUE WHERE id = $1', [smash.id]);
+});
+
 test('bad quantities and repeated dishes are refused', async () => {
   for (const items of [[], null, [{ id: margherita, quantity: 0 }], [{ id: margherita, quantity: -2 }], [{ id: margherita, quantity: 1.5 }],
     [{ id: margherita, quantity: 21 }], [{ id: margherita, quantity: 1 }, { id: margherita, quantity: 1 }]]) {

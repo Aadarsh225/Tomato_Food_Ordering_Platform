@@ -28,8 +28,16 @@ orderRoutes.post('/quote', async (req, res) => {
   res.json(await priceCart(pool, req.body, address));
 });
 
+/** Offers that work everywhere come first. With ?restaurantId=, only those that can be used there. */
 orderRoutes.get('/coupons', async (req, res) => {
-  const { rows } = await query('SELECT code, description FROM coupons WHERE is_active ORDER BY min_order, code');
+  const { restaurantId } = req.query;
+  const { rows } = await query(
+    `SELECT c.code, c.description, c.percent_off, c.max_discount, c.min_order, c.restaurant_id, r.name AS restaurant_name, r.image AS restaurant_image
+     FROM coupons c LEFT JOIN restaurants r ON r.id = c.restaurant_id
+     WHERE c.is_active AND (c.restaurant_id IS NULL OR ($1::int IS NULL AND r.is_open) OR c.restaurant_id = $1)
+     ORDER BY c.restaurant_id IS NOT NULL, c.min_order, c.code`,
+    [isId(restaurantId) ? restaurantId : null],
+  );
   res.json(rows);
 });
 

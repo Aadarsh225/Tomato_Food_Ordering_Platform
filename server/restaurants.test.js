@@ -45,3 +45,11 @@ test('a restaurant page includes its own menu only', async () => {
 test('unknown restaurants return 404', async () => {
   for (const id of ['99999', 'abc', '99999999999999']) assert.equal((await call('GET', `/restaurants/${id}`)).status, 404);
 });
+
+test('the home page lists real kinds of food, and each can be searched for', async () => {
+  const { data: foods } = await call('GET', '/restaurants/foods');
+  const names = foods.map((f) => f.name);
+  assert.ok(names.includes('Biryani') && names.includes('Pizza') && !names.includes('Mains'));
+  assert.equal(new Set(names.map((n) => n.toLowerCase())).size, names.length);
+  for (const { name, image } of foods) assert.ok(image && (await search(name)).length > 0, name);
+});

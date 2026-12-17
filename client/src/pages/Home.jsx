@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
 import { distanceKm, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
+import HomeShelves, { Shelf } from '../HomeShelves.jsx';
 import { PlaceSelect, usePlace } from '../place.jsx';
 import { Rating } from '../Ratings.jsx';
 
@@ -60,6 +61,7 @@ function RestaurantCard({ r, favourites, as: Tag = 'li' }) {
     <Tag className={r.is_open ? 'card' : 'card closed'}>
       <Link to={`/restaurants/${r.id}`}>
         <img src={r.image} alt="" width="640" height="480" />
+        {r.offer && <p className="offer-tag">{r.offer.percent_off}% off up to ₹{r.offer.max_discount}</p>}
         <h3>{r.name}</h3>
         <p>{r.cuisines}</p>
         {r.matched_dishes.length > 0 && <p className="match">Serves {r.matched_dishes.slice(0, 2).join(', ')}</p>}
@@ -126,6 +128,7 @@ export default function Home() {
     .filter((r) => (!cuisine || cuisinesOf(r).includes(cuisine)) && (!veg || r.pure_veg) && (!open || r.is_open) && (!onlyFavourites || favourites.ids.has(r.id)))
     .map((r) => ({ ...r, km: distanceKm(places.place, r) }))
     .sort(Object.hasOwn(sorts, sort) ? sorts[sort] : () => 0);
+  const topRated = shown.filter((r) => r.is_open && r.rating >= 4).sort(sorts.rating).slice(0, 8);
 
   return (
     <>
@@ -149,6 +152,13 @@ export default function Home() {
         {favourites.ids && <button className="chip" aria-pressed={onlyFavourites} onClick={() => setFilter('favourites', onlyFavourites ? '' : '1')}>Favourites</button>}
         {filtered && <button className="link" onClick={() => clearFilters(showMap)}>Clear all</button>}
       </div>
+
+      {!filtered && !showMap && (
+        <>
+          <HomeShelves />
+          <Shelf title="Top rated" className="top-rated">{topRated.map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} />)}</Shelf>
+        </>
+      )}
 
       {error && <p className="error" role="alert">{error}</p>}
       {!error && !restaurants && <p role="status">Loading restaurants…</p>}

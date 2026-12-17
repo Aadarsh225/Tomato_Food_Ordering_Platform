@@ -61,11 +61,14 @@ export async function availableDishes(db, restaurantId, ids) {
   return new Map(rows.map((dish) => [dish.id, dish]));
 }
 
-async function applyCoupon(db, code, subtotal) {
+async function applyCoupon(db, code, subtotal, restaurantId) {
   if (!code) return { coupon_code: null, discount: 0, coupon_error: null };
-  const { rows: [coupon] } = await db.query('SELECT * FROM coupons WHERE code = $1 AND is_active', [code]);
+  const { rows: [coupon] } = await db.query(
+    'SELECT c.*, r.name AS restaurant_name FROM coupons c LEFT JOIN restaurants r ON r.id = c.restaurant_id WHERE c.code = $1 AND c.is_active', [code],
+  );
   const rejected = (coupon_error) => ({ coupon_code: null, discount: 0, coupon_error });
   if (!coupon) return rejected(`Coupon ${code.slice(0, 30)} is not valid.`);
+  if (coupon.restaurant_id && coupon.restaurant_id !== restaurantId) return rejected(`${coupon.code} works only at ${coupon.restaurant_name}.`);
   if (subtotal < coupon.min_order) return rejected(`Add ₹${coupon.min_order - subtotal} more to use ${coupon.code}.`);
   const discount = Math.min(Math.floor((subtotal * coupon.percent_off) / 100), coupon.max_discount);
   return { coupon_code: coupon.code, discount, coupon_error: null };
@@ -98,7 +101,7 @@ export async function priceCart(db, body, address) {
   });
 
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
-  const coupon = await applyCoupon(db, text(body.couponCode).toUpperCase(), subtotal);
+  const coupon = await applyCoupon(db, text(body.couponCode).toUpperCase(), subtotal, restaurant.id);
   const delivery_fee = subtotal >= FREE_DELIVERY_FROM ? 0 : deliveryFee(distance_km);
   const tax = Math.round(((subtotal - coupon.discount) * TAX_PERCENT) / 100);
   return {

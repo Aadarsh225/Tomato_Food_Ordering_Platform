@@ -83,6 +83,10 @@ test('coupons can be created, changed and turned off', async () => {
   assert.equal(await status(admin, 'PUT', '/admin/coupons/DIWALI30', { ...coupon, min_order: 0 }), 204);
   const offers = async () => (await customer('GET', '/orders/coupons')).data;
   assert.equal((await offers()).find((c) => c.code === 'DIWALI30').description, '30% off up to ₹120');
+  for (const bad of [99999, 'x', {}]) assert.equal(await status(admin, 'PUT', '/admin/coupons/DIWALI30', { ...coupon, restaurant_id: bad }), 400);
+  const { id, name } = (await customer('GET', '/restaurants')).data[0];
+  assert.equal(await status(admin, 'PUT', '/admin/coupons/DIWALI30', { ...coupon, restaurant_id: id }), 204);
+  assert.equal((await offers()).find((c) => c.code === 'DIWALI30').restaurant_name, name);
   await admin('PATCH', '/admin/coupons/DIWALI30', { is_active: false });
   assert.ok(!(await offers()).some((c) => c.code === 'DIWALI30'));
 });

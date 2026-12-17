@@ -124,6 +124,7 @@ export default function Restaurant() {
             <span>₹{r.cost_for_two} for two</span>
             {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> Pure veg</span>}
           </p>
+          {r.offer && <p className="offer-line">{r.offer.description}. Use code <strong>{r.offer.code}</strong></p>}
           {!r.is_open && <p className="closed-note">Closed now. You can still look through the menu.</p>}
         </div>
         <img src={r.image} alt="" width="640" height="480" />

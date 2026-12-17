@@ -94,28 +94,33 @@ adminCatalogRoutes.delete('/items/:id', async (req, res) => {
 
 adminCatalogRoutes.get('/coupons', async (req, res) => {
   const { rows } = await query(
-    `SELECT c.*, (SELECT count(*)::int FROM orders o WHERE o.coupon_code = c.code AND o.status <> 'cancelled') AS uses
+    `SELECT c.*, (SELECT name FROM restaurants r WHERE r.id = c.restaurant_id) AS restaurant_name, (SELECT count(*)::int FROM orders o WHERE o.coupon_code = c.code AND o.status <> 'cancelled') AS uses
      FROM coupons c ORDER BY c.is_active DESC, c.code`,
   );
   res.json(rows);
 });
 
 /** The description is written from the numbers, so it always matches what the coupon does. */
-function readCoupon(body) {
+async function readCoupon(body) {
   const percent = readInt(body?.percent_off, 'The discount', 1, 100);
   const max = readInt(body.max_discount, 'The maximum discount', 1, 100_000);
   const min = readInt(body.min_order, 'The minimum order', 0, 100_000);
   const description = `${percent}% off up to ₹${max}${min ? ` on orders of ₹${min} or more` : ''}`;
-  return [percent, max, min, description];
+  const restaurantId = body.restaurant_id ?? null;
+  if (restaurantId !== null) {
+    const { rowCount } = isId(restaurantId) ? await query('SELECT 1 FROM restaurants WHERE id = $1', [restaurantId]) : { rowCount: 0 };
+    if (!rowCount) throw new HttpError(400, 'Choose a restaurant from the list.');
+  }
+  return [percent, max, min, description, restaurantId];
 }
 
 adminCatalogRoutes.post('/coupons', async (req, res) => {
   const code = readText(req.body?.code, 'a code', 3, 20).toUpperCase();
   if (!/^[A-Z0-9]+$/.test(code)) throw new HttpError(400, 'Use only letters and numbers in the code.');
   const { rowCount } = await query(
-    `INSERT INTO coupons (code, percent_off, max_discount, min_order, description)
-     VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
-    [code, ...readCoupon(req.body)],
+    `INSERT INTO coupons (code, percent_off, max_discount, min_order, description, restaurant_id)
+     VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+    [code, ...await readCoupon(req.body)],
   );
   if (!rowCount) throw new HttpError(409, `${code} already exists.`);
   res.status(201).json({ code });
@@ -123,8 +128,8 @@ adminCatalogRoutes.post('/coupons', async (req, res) => {
 
 adminCatalogRoutes.put('/coupons/:code', async (req, res) => {
   const { rowCount } = await query(
-    'UPDATE coupons SET percent_off = $1, max_discount = $2, min_order = $3, description = $4 WHERE code = $5',
-    [...readCoupon(req.body), req.params.code],
+    'UPDATE coupons SET percent_off = $1, max_discount = $2, min_order = $3, description = $4, restaurant_id = $5 WHERE code = $6',
+    [...await readCoupon(req.body), req.params.code],
   );
   if (!rowCount) throw new HttpError(404, 'Coupon not found.');
   res.status(204).end();

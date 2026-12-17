@@ -12,7 +12,7 @@ function Coupons({ bill }) {
   const [code, setCode] = useState('');
 
   // Offers are a convenience; a code can still be typed if they fail to load.
-  useEffect(() => { api('/orders/coupons').then(setOffers).catch(() => {}); }, []);
+  useEffect(() => { api(`/orders/coupons?restaurantId=${cart.restaurantId}`).then(setOffers).catch(() => {}); }, [cart.restaurantId]);
 
   if (cart.couponCode && !bill?.coupon_error) {
     return (

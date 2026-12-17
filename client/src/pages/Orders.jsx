@@ -14,7 +14,7 @@ import { useAgentPosition } from '../live.jsx';
 import { ReviewForm, Stars } from '../Ratings.jsx';
 
 /** Puts a past order's dishes back in the cart at today's prices. */
-function OrderAgain({ order }) {
+export function OrderAgain({ order }) {
   const { cart, replace } = useCart();
   const navigate = useNavigate();
   const { busy, error, run } = useAction();

@@ -7,6 +7,7 @@ Tomato is an online food ordering system with four logins. Customers order food,
 ## What it does
 
 **Customers**
+- Browse from the home page by kind of food, offers, top rated places and past orders
 - Search by restaurant, cuisine, area or dish, and filter by veg, open now or cuisine
 - See restaurants on a map, how far away each one is, and the nearest first
 - Put a pin on the map for each saved address
@@ -37,7 +38,8 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Give a restaurant its own login, or handle its orders for it
 - Confirm, prepare and cancel orders. Each one is offered to the nearest free agent automatically, or to an agent the admin chooses
 - See sales, top restaurants and top dishes
-- Manage restaurants, menus, photos, coupons, agents and customers
+- Create coupons for every restaurant or just one
+- Manage restaurants, menus, photos, agents and customers
 
 | Order tracking | Delivery agent |
 |---|---|

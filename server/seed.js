@@ -93,6 +93,14 @@ const coupons = [
   ['TOMATO20', '20% off up to ₹150 on orders above ₹399', 20, 150, 399],
 ];
 
+// Offers at one sample restaurant: [code, restaurant, percent off, most taken off, smallest order]
+const offers = [
+  ['FORNO30', 'Forno Rosso', 30, 120, 299],
+  ['SMASH40', 'Smash Street', 40, 100, 249],
+  ['BOWL25', 'Green Bowl Co.', 25, 100, 349],
+  ['SWEET20', 'Sugar Theory', 20, 80, 199],
+];
+
 const image = (name) => `/images/${name}.jpg`;
 
 /** Adds sample data to a new database. Coupons are checked too, so deleting every restaurant does not bring the samples back. */
@@ -140,6 +148,17 @@ export async function addSampleOptions() {
          sizes = (SELECT coalesce(json_agg(json_build_object('name', s->>0, 'price', m.price + (s->>1)::int)), '[]') FROM json_array_elements($2::json) s)
        FROM restaurants r WHERE r.id = m.restaurant_id AND r.name = $3 AND r.area = $4 AND m.name = $5 AND m.sizes IS NULL`,
       [JSON.stringify(addons.map(([option, price]) => ({ name: option, price }))), JSON.stringify(sizes), name, area, dish],
+    );
+  }
+}
+
+/** Adds each sample restaurant's offer once. An offer that was changed or turned off since is left alone. */
+export async function addSampleOffers() {
+  for (const [code, name, percent, max, min] of offers) {
+    await query(
+      `INSERT INTO coupons (code, description, percent_off, max_discount, min_order, restaurant_id)
+       SELECT $1, $2, $3, $4, $5, id FROM restaurants WHERE name = $6 AND area = $7 ON CONFLICT DO NOTHING`,
+      [code, `${percent}% off up to ₹${max} on orders of ₹${min} or more`, percent, max, min, name, restaurants.find((r) => r.name === name).area],
     );
   }
 }

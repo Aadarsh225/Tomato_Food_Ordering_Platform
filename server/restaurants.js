@@ -7,7 +7,9 @@ import { restaurantRating } from './reviews.js';
 
 export const restaurantRoutes = Router();
 
-const columns = `r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cost_for_two, r.pure_veg, r.is_open, r.lat, r.lng, ${restaurantRating}`;
+const columns = `r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cost_for_two, r.pure_veg, r.is_open, r.lat, r.lng, ${restaurantRating},
+  (SELECT json_build_object('code', c.code, 'description', c.description, 'percent_off', c.percent_off, 'max_discount', c.max_discount)
+   FROM coupons c WHERE c.restaurant_id = r.id AND c.is_active ORDER BY c.max_discount DESC, c.code LIMIT 1) AS offer`;
 
 /** SQL that is true when every word in $1 appears in the given text. */
 const hasAllWords = (text) => `NOT EXISTS (SELECT 1 FROM unnest($1::text[]) word WHERE position(word IN lower(${text})) = 0)`;
@@ -35,6 +37,23 @@ restaurantRoutes.get('/', async (req, res) => {
     [words],
   );
   res.json(rows.map(({ name_matches, ...restaurant }) => restaurant));
+});
+
+// Menu sections that do not say what the food is.
+const VAGUE = ['mains', 'main course', 'starters', 'sides', 'specials', 'combos', 'breakfast', 'drinks'];
+
+/** Kinds of food being served now, with a picture. Each name finds its dishes when searched for. */
+restaurantRoutes.get('/foods', async (req, res) => {
+  const { rows } = await query(
+    `SELECT name, image FROM (
+       SELECT DISTINCT ON (lower(m.category)) m.category AS name, m.image, count(*) OVER (PARTITION BY lower(m.category)) AS dishes
+       FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id
+       WHERE m.is_available AND r.is_open AND m.image IS NOT NULL AND lower(m.category) <> ALL($1)
+       ORDER BY lower(m.category), m.is_bestseller DESC, m.id
+     ) foods ORDER BY dishes DESC, name LIMIT 12`,
+    [VAGUE],
+  );
+  res.json(rows);
 });
 
 restaurantRoutes.get('/:id', async (req, res) => {

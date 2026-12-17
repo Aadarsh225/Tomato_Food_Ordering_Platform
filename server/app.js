@@ -14,7 +14,7 @@ import { orderRoutes } from './orders.js';
 import { passwordResetRoutes } from './password-reset.js';
 import { razorpayIsSetUp } from './payments.js';
 import { restaurantRoutes } from './restaurants.js';
-import { addSampleOptions, pinSamples, seedIfEmpty } from './seed.js';
+import { addSampleOffers, addSampleOptions, pinSamples, seedIfEmpty } from './seed.js';
 
 export async function prepareDatabase() {
   await ensureDatabase();
@@ -22,6 +22,7 @@ export async function prepareDatabase() {
   await seedIfEmpty();
   await pinSamples();
   await addSampleOptions();
+  await addSampleOffers();
   await ensureAdmin();
 }
 

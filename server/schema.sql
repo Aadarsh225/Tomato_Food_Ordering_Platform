@@ -218,3 +218,6 @@ CREATE TABLE IF NOT EXISTS password_resets (
   user_id    INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
   expires_at TIMESTAMPTZ NOT NULL
 );
+
+-- A coupon for one restaurant only. NULL works everywhere.
+ALTER TABLE coupons ADD COLUMN IF NOT EXISTS restaurant_id INTEGER REFERENCES restaurants ON DELETE CASCADE;

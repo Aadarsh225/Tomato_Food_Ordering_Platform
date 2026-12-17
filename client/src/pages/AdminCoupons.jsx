@@ -5,12 +5,14 @@ import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
 
 function CouponForm({ coupon, onSave, onClose }) {
+  const { data: restaurants, error: loadError } = useLoad('/restaurants');
   const { busy, error, run } = useAction();
   const save = (event) => {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
     run(() => onSave({
       code: f.get('code'), percent_off: Number(f.get('percent_off')), max_discount: Number(f.get('max_discount')), min_order: Number(f.get('min_order')),
+      restaurant_id: Number(f.get('restaurant_id')) || null,
     }));
   };
   return (
@@ -21,9 +23,18 @@ function CouponForm({ coupon, onSave, onClose }) {
         <Field label="Maximum discount (₹)" name="max_discount" type="number" min={1} max={100000} defaultValue={coupon?.max_discount} />
         <Field label="Minimum order (₹)" name="min_order" type="number" min={0} max={100000} defaultValue={coupon?.min_order ?? 0} />
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      <label className="field">
+        <span>Works at</span>
+        {/* The key sets the saved choice again once the list has loaded. */}
+        <select key={restaurants?.length} name="restaurant_id" defaultValue={coupon?.restaurant_id ?? ''}>
+          <option value="">Every restaurant</option>
+          {restaurants?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select>
+        <small>An offer for one restaurant is also shown on its card.</small>
+      </label>
+      {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
       <div className="row">
-        <button className="button" disabled={busy}>{coupon ? 'Save coupon' : 'Add coupon'}</button>
+        <button className="button" disabled={busy || !restaurants}>{coupon ? 'Save coupon' : 'Add coupon'}</button>
         <button type="button" className="link" onClick={onClose}>Cancel</button>
       </div>
     </form>
@@ -54,7 +65,7 @@ export default function AdminCoupons() {
           ? <li key={c.code}><CouponForm coupon={c} onSave={save(`/admin/coupons/${c.code}`, 'PUT')} onClose={close} /></li>
           : (
             <li key={c.code}>
-              <span className="grow"><strong>{c.code}</strong><br /><small>{c.description}. Used {c.uses} {c.uses === 1 ? 'time' : 'times'}.</small></span>
+              <span className="grow"><strong>{c.code}</strong><br /><small>{c.description}{c.restaurant_name && ` at ${c.restaurant_name}`}. Used {c.uses} {c.uses === 1 ? 'time' : 'times'}.</small></span>
               <span className={c.is_active ? 'status active' : 'status blocked'}>{c.is_active ? 'On' : 'Off'}</span>
               <span className="item-actions">
                 <button className="link" aria-label={`Edit ${c.code}`} onClick={() => setEditing(c.code)}>Edit</button>
