@@ -1,4 +1,5 @@
 import { Minus, Phone, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { formatKm } from './geo.js';
 import { MAX_QUANTITY, useCart } from './cart.jsx';
 
@@ -28,10 +29,14 @@ export function Bill({ bill }) {
     <dl className="bill">
       <dt>Item total</dt><dd>₹{bill.subtotal}</dd>
       {bill.discount > 0 && <><dt>Discount ({bill.coupon_code})</dt><dd className="saving">−₹{bill.discount}</dd></>}
+      {bill.gold_discount > 0 && <><dt>Tomato Gold</dt><dd className="saving">−₹{bill.gold_discount}</dd></>}
       <dt>Delivery{bill.distance_km != null && ` (${formatKm(bill.distance_km)})`}</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : 'Free'}</dd>
       <dt>Tax (5%)</dt><dd>₹{bill.tax}</dd>
       {bill.tip > 0 && <><dt>Tip for the delivery agent</dt><dd>₹{bill.tip}</dd></>}
-      <dt className="total">Total</dt><dd className="total">₹{bill.total}</dd>
+      <dt className="total">Total</dt><dd className="total">₹{bill.total + bill.wallet_used}</dd>
+      {bill.wallet_used > 0 && <><dt>From your wallet</dt><dd className="saving">−₹{bill.wallet_used}</dd><dt className="total">To pay</dt><dd className="total">₹{bill.total}</dd></>}
+      {bill.gold_saved > 0 && <dt className="gold-note">Gold saved you ₹{bill.gold_saved} on this order</dt>}
+      {bill.gold_could_save > 0 && <dt className="gold-note"><Link to="/gold">Tomato Gold</Link> would save you ₹{bill.gold_could_save} on this order</dt>}
     </dl>
   );
 }
@@ -50,7 +55,7 @@ export const clock = (value) => new Date(value).toLocaleTimeString('en-IN', { ti
 /** A booked delivery time, such as "Fri, 18 Dec, 7:30 pm". */
 export const formatSlot = (value) => new Date(value).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const formatTime = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-export const paymentMethod = (o) => (o.payment_method === 'cod' ? 'Cash on delivery' : o.gateway === 'razorpay' ? 'Online' : 'Online (demo)');
+export const paymentMethod = (o) => (o.payment_method === 'cod' ? 'Cash on delivery' : o.gateway === 'razorpay' ? 'Online' : o.gateway === 'wallet' ? 'Tomato wallet' : 'Online (demo)') + (o.wallet_used > 0 && o.total > 0 ? ' and wallet' : '');
 export const paymentState = { paid: 'paid', refund_due: 'refund on its way', refunded: 'refunded' };
 /** What an agent must do about payment. */
 export const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');

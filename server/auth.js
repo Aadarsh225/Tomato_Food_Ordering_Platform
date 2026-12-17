@@ -105,10 +105,13 @@ authRoutes.post('/signup', async (req, res) => {
   if (signups.isReached(req.ip)) throw new HttpError(429, 'Too many new accounts from this network. Try again in an hour.');
   signups.add(req.ip);
   const status = user.role === 'agent' ? 'pending' : 'active';
+  const invite = user.role === 'customer' ? text(req.body.invite).toUpperCase() : '';
+  const { rows: [inviter] } = invite ? await query('SELECT id FROM users WHERE invite_code = $1', [invite]) : { rows: [] };
+  if (invite && !inviter) throw new HttpError(400, 'This invite code is not valid. Check it, or leave it empty.');
   const { rows } = await query(
-    `INSERT INTO users (name, email, phone, password_hash, role, status, vehicle)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING *`,
-    [user.name, user.email, user.phone, await hashPassword(user.password), user.role, status, user.vehicle],
+    `INSERT INTO users (name, email, phone, password_hash, role, status, vehicle, invited_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING *`,
+    [user.name, user.email, user.phone, await hashPassword(user.password), user.role, status, user.vehicle, inviter?.id],
   );
   if (!rows[0]) throw new HttpError(409, 'An account with this email already exists. Log in instead.');
   await startSession(req, res, rows[0].id);

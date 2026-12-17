@@ -2,7 +2,7 @@ import { startTransition, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Addresses from '../Addresses.jsx';
 import { api } from '../api.js';
-import { Bill, clock } from '../Bits.jsx';
+import { Bill, Checkbox, clock } from '../Bits.jsx';
 import { choicesText, lineKey, toOrder, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
@@ -50,7 +50,8 @@ export default function Checkout() {
   const select = (id) => { setAddressId(id); if (id) choose({ addressId: id }); };
   const [tip, setTip] = useState(0);
   const [scheduledFor, setScheduledFor] = useState(null);
-  const { bill, lastBill, error: billError, reload } = useBill(cart, addressId, tip);
+  const [useWallet, setUseWallet] = useState(false);
+  const { bill, lastBill, error: billError, reload } = useBill(cart, addressId, tip, useWallet);
   const navigate = useNavigate();
   // Stays the same across retries, so a lost response cannot lead to two orders.
   const [requestId] = useState(newRequestId);
@@ -72,7 +73,7 @@ export default function Checkout() {
     try {
       const { id } = await api('/orders', {
         method: 'POST',
-        body: { ...toOrder(cart), addressId, paymentMethod, note, tip, scheduledFor, requestId, total: bill.total },
+        body: { ...toOrder(cart), addressId, paymentMethod, note, tip, scheduledFor, useWallet, requestId, total: bill.total },
       });
       // Together, so the empty cart is never shown before the order page.
       startTransition(() => {
@@ -108,10 +109,11 @@ export default function Checkout() {
           </section>
           <section className="step">
             <h2>Pay with</h2>
-            <ul className="options">
+            {lastBill?.wallet_balance > 0 && <Checkbox label={`Use my wallet (₹${lastBill.wallet_balance})`} checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />}
+            {lastBill?.wallet_used > 0 && lastBill.total === 0 ? <p role="status">Your wallet covers this order.</p> : <ul className="options">
               <li><label><input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} /><span><strong>Cash on delivery</strong><br />Pay the delivery agent when your food arrives</span></label></li>
               <li><label><input type="radio" name="payment" checked={paymentMethod === 'online'} onChange={() => setPaymentMethod('online')} /><span><strong>Pay online{options?.online === 'demo' && ' (demo)'}</strong><br />{options && (options.online === 'demo' ? 'No card is needed and no money is taken' : `UPI, card or net banking with Razorpay${options.isTest ? '. Test mode, so no money is taken' : ''}`)}</span></label></li>
-            </ul>
+            </ul>}
           </section>
           <section className="step">
             <label className="field">

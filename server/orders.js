@@ -14,6 +14,7 @@ import { availableDishes, priceCart, priceItem } from './pricing.js';
 import { requireRateable, saveReview } from './reviews.js';
 import { openSlots, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
+import { addEntry, lockCustomer } from './wallet.js';
 
 export const orderRoutes = Router();
 
@@ -26,8 +27,9 @@ async function findAddress(db, id, customerId) {
 
 // Open to visitors, so they can see the bill before logging in.
 orderRoutes.post('/quote', async (req, res) => {
-  const address = req.user?.role === 'customer' ? await findAddress(pool, req.body?.addressId, req.user.id) : null;
-  res.json(await priceCart(pool, req.body, address));
+  const customerId = req.user?.role === 'customer' ? req.user.id : null;
+  const address = customerId && await findAddress(pool, req.body?.addressId, customerId);
+  res.json(await priceCart(pool, req.body, address, customerId));
 });
 
 /** Offers that work everywhere come first. With ?restaurantId=, only those that can be used there. */
@@ -68,13 +70,15 @@ orderRoutes.post('/', async (req, res) => {
   };
 
   const id = await transaction(async (db) => {
+    // First, so a customer's orders are placed one at a time and cannot spend the same wallet money.
+    await lockCustomer(db, req.user.id);
     const existing = await findExisting(db);
     if (existing) return existing;
 
     const address = await findAddress(db, addressId, req.user.id);
     if (!address) throw new HttpError(400, 'Choose a delivery address.');
 
-    const bill = await priceCart(db, req.body, address);
+    const bill = await priceCart(db, req.body, address, req.user.id);
     if (!bill.restaurant.is_open) throw new HttpError(409, `${bill.restaurant.name} is closed right now.`);
     if (bill.unavailable.length) throw new HttpError(409, 'Some dishes are no longer available. Remove them from your cart to continue.');
     if (bill.coupon_error) throw new HttpError(409, bill.coupon_error);
@@ -83,15 +87,19 @@ orderRoutes.post('/', async (req, res) => {
     const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant.eta_minutes);
 
     // Paid online, the order waits for the payment before the restaurant sees it.
-    const gateway = paymentMethod === 'online' ? paymentOptions().online : null;
+    const isCovered = bill.total === 0;
+    const gateway = isCovered ? 'wallet' : paymentMethod === 'online' ? paymentOptions().online : null;
+    const mustPayFirst = gateway !== null && !isCovered;
     const { rows: [order] } = await db.query(
       `INSERT INTO orders (customer_id, restaurant_id, address, area, note, payment_method, payment_status,
-         subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km, tip, scheduled_for, starts_at, gateway, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+         subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km, tip, scheduled_for, starts_at, gateway, status,
+         wallet_used, gold_discount, gold_saved)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
        ON CONFLICT (customer_id, request_id) DO NOTHING RETURNING id`,
-      [req.user.id, bill.restaurant.id, address.line, address.area, note, paymentMethod, 'pending',
+      [req.user.id, bill.restaurant.id, address.line, address.area, note, isCovered ? 'online' : paymentMethod, isCovered ? 'paid' : 'pending',
         bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total, bill.coupon_code,
-        String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng, bill.distance_km, bill.tip, scheduledFor, startsAt, gateway, gateway ? 'awaiting_payment' : 'placed'],
+        String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng, bill.distance_km, bill.tip, scheduledFor, startsAt, gateway, mustPayFirst ? 'awaiting_payment' : 'placed',
+        bill.wallet_used, bill.gold_discount, bill.gold_saved],
     );
     if (!order) return findExisting(db);
 
@@ -101,7 +109,8 @@ orderRoutes.post('/', async (req, res) => {
         [order.id, line.id, line.name, line.price, line.quantity, line.is_veg, line.size, line.addons],
       );
     }
-    if (!gateway) await addEvent(db, order.id, 'placed', 'Order placed');
+    if (bill.wallet_used) await addEntry(db, req.user.id, -bill.wallet_used, 'order', order.id);
+    if (!mustPayFirst) await addEvent(db, order.id, 'placed', 'Order placed');
     return order.id;
   });
   notifyChange(req.user.id);
@@ -110,7 +119,7 @@ orderRoutes.post('/', async (req, res) => {
 });
 
 const orderSelect = `
-  SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.discount,
+  SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,
     o.distance_km, o.delivery_fee, o.tax, o.tip, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by, o.scheduled_for,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,

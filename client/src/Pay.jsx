@@ -31,6 +31,7 @@ export default function Pay({ order, startNow, reload }) {
     if (payment) await api(`/orders/${order.id}/payment/confirm`, { method: 'POST', body: { paymentId: payment.razorpay_payment_id, signature: payment.razorpay_signature } });
     await reload();
   });
+  const payDemo = async () => { await api(`/orders/${order.id}/payment/confirm`, { method: 'POST' }); await reload(); };
   const pay = () => (order.gateway === 'demo' ? setDemoOpen(true) : payRazorpay());
   useEffect(() => {
     if (!startNow || started.current) return;
@@ -43,7 +44,7 @@ export default function Pay({ order, startNow, reload }) {
       <p>Pay within 15 minutes, and the restaurant will get your order.</p>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button" disabled={busy} onClick={pay}>{busy ? 'Waiting for the payment…' : `Pay ₹${order.total}`}</button>
-      {demoOpen && <DemoPay order={order} reload={reload} onClose={() => setDemoOpen(false)} />}
+      {demoOpen && <DemoPay amount={order.total} what={`${order.restaurant_name}, order #${order.id}`} onPay={payDemo} onClose={() => setDemoOpen(false)} />}
     </div>
   );
 }

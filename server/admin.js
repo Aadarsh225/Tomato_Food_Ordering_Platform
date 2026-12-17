@@ -63,7 +63,7 @@ adminRoutes.get('/customers', async (req, res) => {
   const q = text(req.query.q).slice(0, 80).toLowerCase();
   const { rows } = await query(
     `SELECT u.id, u.name, u.email, u.phone, u.status, u.created_at, count(o.id)::int AS orders,
-       coalesce(sum(o.total) FILTER (WHERE o.status = 'delivered'), 0)::int AS spent
+       coalesce(sum(o.total + o.wallet_used) FILTER (WHERE o.status = 'delivered'), 0)::int AS spent
      FROM users u LEFT JOIN orders o ON o.customer_id = u.id
      WHERE u.role = 'customer' AND position($1 IN lower(concat_ws(' ', u.name, u.email, u.phone))) > 0
      GROUP BY u.id ORDER BY u.id DESC LIMIT 100`,

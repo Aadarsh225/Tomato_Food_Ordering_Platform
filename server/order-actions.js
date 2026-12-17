@@ -1,4 +1,5 @@
 import { HttpError } from './errors.js';
+import { addEntry, rewardInvite } from './wallet.js';
 
 export const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
 /** Stages at which a delivery agent can be found or changed. */
@@ -41,8 +42,14 @@ export async function lockAgent(db, id) {
 export const addEvent = (db, orderId, status, message) =>
   db.query('INSERT INTO order_events (order_id, status, message) VALUES ($1, $2, $3)', [orderId, status, message]);
 
-/** A Razorpay payment is refunded by payments.js. A demo payment is only marked, since no money moved. */
+/** A Razorpay payment is sent back by payments.js. Anything else that was paid goes to the customer's wallet. */
 export async function cancelOrder(db, orderId, reason) {
+  const { rows: [order] } = await db.query(
+    `SELECT customer_id, wallet_used + CASE WHEN payment_status = 'paid' AND gateway IS DISTINCT FROM 'razorpay' THEN total ELSE 0 END AS refund
+     FROM orders WHERE id = $1`,
+    [orderId],
+  );
+  if (order.refund) await addEntry(db, order.customer_id, order.refund, 'refund', orderId);
   await db.query(
     `UPDATE orders SET status = 'cancelled', cancel_reason = $1, offered_to = NULL, offer_expires_at = NULL, agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL,
        payment_status = CASE WHEN payment_status = 'paid' AND gateway = 'razorpay' THEN 'refund_due' WHEN payment_status = 'paid' THEN 'refunded' ELSE payment_status END
@@ -63,4 +70,5 @@ export async function completeDelivery(db, orderId) {
     [orderId],
   );
   await addEvent(db, orderId, 'delivered', 'Order delivered');
+  await rewardInvite(db, orderId);
 }

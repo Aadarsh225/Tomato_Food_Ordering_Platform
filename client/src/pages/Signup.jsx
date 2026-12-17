@@ -1,8 +1,9 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import AuthForm, { Field } from '../AuthForm.jsx';
 
 export default function Signup({ role }) {
   const { state } = useLocation();
+  const [params] = useSearchParams();
   const isAgent = role === 'agent';
   return (
     <AuthForm
@@ -33,6 +34,7 @@ export default function Signup({ role }) {
         </label>
       )}
       <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} hint="At least 8 characters" />
+      {!isAgent && <Field label="Invite code (optional)" name="invite" required={false} maxLength={20} autoComplete="off" defaultValue={params.get('invite') ?? ''} hint="From a friend who uses Tomato" />}
     </AuthForm>
   );
 }

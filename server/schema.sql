@@ -209,7 +209,7 @@ ALTER TABLE orders ADD CONSTRAINT orders_status_check CHECK (status IN
 -- 'refund_due' until Razorpay has accepted the refund.
 ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_payment_status_check;
 ALTER TABLE orders ADD CONSTRAINT orders_payment_status_check CHECK (payment_status IN ('pending', 'paid', 'refund_due', 'refunded'));
--- 'razorpay' or 'demo'. NULL for cash, and for demo payments made before they had a payment page.
+-- 'razorpay', 'demo', or 'wallet' when nothing else was left to pay. NULL for cash, and for demo payments made before they had a payment page.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS gateway TEXT, ADD COLUMN IF NOT EXISTS gateway_order_id TEXT, ADD COLUMN IF NOT EXISTS gateway_payment_id TEXT;
 
 -- Links sent by email to choose a new password. Only the hash is stored.
@@ -231,3 +231,21 @@ CREATE TABLE IF NOT EXISTS dish_ratings (
   rating       INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
   PRIMARY KEY (menu_item_id, order_id)
 );
+
+-- Money in (+) and out (-) of each customer's wallet. The balance is the sum.
+CREATE TABLE IF NOT EXISTS wallet_entries (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  amount     INTEGER NOT NULL CHECK (amount <> 0),
+  kind       TEXT NOT NULL CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite')),
+  order_id   INTEGER REFERENCES orders ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS wallet_entries_user_idx ON wallet_entries (user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS wallet_entries_once_idx ON wallet_entries (order_id, kind);
+CREATE UNIQUE INDEX IF NOT EXISTS wallet_entries_welcome_idx ON wallet_entries (user_id) WHERE kind = 'welcome';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS gold_until TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS invite_code TEXT UNIQUE,
+  ADD COLUMN IF NOT EXISTS invited_by INTEGER REFERENCES users ON DELETE SET NULL;
+-- orders.total is what is left to pay after wallet_used. gold_saved also counts the delivery fee.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS wallet_used INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS gold_discount INTEGER NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS gold_saved INTEGER NOT NULL DEFAULT 0;

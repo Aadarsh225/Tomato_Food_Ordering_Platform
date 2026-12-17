@@ -15,6 +15,7 @@ import { passwordResetRoutes } from './password-reset.js';
 import { razorpayIsSetUp } from './payments.js';
 import { restaurantRoutes } from './restaurants.js';
 import { addSampleOffers, addSampleOptions, pinSamples, seedIfEmpty } from './seed.js';
+import { walletRoutes } from './wallet-routes.js';
 
 export async function prepareDatabase() {
   await ensureDatabase();
@@ -70,6 +71,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/chat', chatRoutes);
   app.use('/api/favourites', favouriteRoutes);
   app.use('/api/orders', orderRoutes);
+  app.use('/api/wallet', walletRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   app.use('/uploads', express.static(uploadDir, { fallthrough: false, maxAge: '1y', immutable: true }));

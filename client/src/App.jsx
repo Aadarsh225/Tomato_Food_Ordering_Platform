@@ -27,6 +27,7 @@ import { OrderDetails, OrderList } from './pages/Orders.jsx';
 import { ForgotPassword, ResetPassword } from './pages/ResetPassword.jsx';
 import Restaurant from './pages/Restaurant.jsx';
 import Signup from './pages/Signup.jsx';
+import { Gold, Wallet } from './pages/Wallet.jsx';
 
 /** New pages start at the top. Going back keeps the browser's own scroll position. */
 function useScrollToTop() {
@@ -48,7 +49,7 @@ function Layout() {
         <Link className="brand" to={homeFor(user)}><img src="/tomato.svg" alt="" />tomato</Link>
         <nav aria-label="Account">
           {homeFor(user) === '/' && <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>}
-          {user?.role === 'customer' && <><Link to="/orders">Orders</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
+          {user?.role === 'customer' && <><Link className="wide-only" to="/gold">Gold</Link><Link className="wide-only" to="/wallet">Wallet</Link><Link to="/orders">Orders</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
           {user?.role === 'agent' && (user.status === 'active'
             ? <><NavLink to="/agent" end>Orders</NavLink><NavLink to="/agent/earnings">Earnings</NavLink></>
             : <span className="role">Delivery agent</span>)}
@@ -124,6 +125,8 @@ export default function App() {
             <Route path="reset-password" element={<ResetPassword />} />
             <Route element={<RequireRole role="customer" />}>
               <Route path="account" element={<Account />} />
+              <Route path="wallet" element={<Wallet />} />
+              <Route path="gold" element={<Gold />} />
               <Route path="checkout" element={<Checkout />} />
               <Route path="orders" element={<OrderList />} />
               <Route path="orders/:id" element={<OrderDetails />} />

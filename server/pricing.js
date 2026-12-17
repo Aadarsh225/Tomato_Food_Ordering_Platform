@@ -2,6 +2,7 @@ import { HttpError } from './errors.js';
 import { distanceKm } from './geo.js';
 import { isId, readInt, text } from './input.js';
 import { MENU_COLUMNS } from './menu.js';
+import { walletBalance } from './wallet.js';
 
 // For trips up to NEARBY_KM. Each further kilometre, or part of one, adds PER_KM to both.
 const DELIVERY_FEE = 35;
@@ -13,6 +14,8 @@ const TAX_PERCENT = 5;
 const MAX_QUANTITY = 20;
 const MAX_LINES = 30;
 const MAX_TIP = 500;
+/** What a Tomato Gold member pays and gets. The discount is on food, after any coupon. */
+export const GOLD = { price: 149, days: 90, free_delivery_from: 199, percent: 10, max_discount: 75 };
 
 /** Nothing extra when the distance is unknown, as with addresses saved before map pins existed. */
 const distanceCharge = (km) => Math.ceil(Math.max(0, (km ?? 0) - NEARBY_KM)) * PER_KM;
@@ -79,8 +82,9 @@ async function applyCoupon(db, code, subtotal, restaurantId) {
  * `address` sets the delivery distance; without its pin, the fee for a nearby trip is used.
  * Each line's `index` is its position in `body.items`. Positions that cannot be ordered are in
  * `unavailable` and left out of the totals. The tip is not taxed or discounted.
+ * `total` is what is left to pay after the wallet. Gold and the wallet need `customerId`.
  */
-export async function priceCart(db, body, address) {
+export async function priceCart(db, body, address, customerId = null) {
   const items = readItems(body?.items);
   const tip = readInt(body.tip ?? 0, 'The tip', 0, MAX_TIP);
   if (!isId(body.restaurantId)) throw new HttpError(404, 'Restaurant not found.');
@@ -102,10 +106,19 @@ export async function priceCart(db, body, address) {
 
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const coupon = await applyCoupon(db, text(body.couponCode).toUpperCase(), subtotal, restaurant.id);
-  const delivery_fee = subtotal >= FREE_DELIVERY_FROM ? 0 : deliveryFee(distance_km);
-  const tax = Math.round(((subtotal - coupon.discount) * TAX_PERCENT) / 100);
+  const { rows: [member] } = await db.query('SELECT 1 FROM users WHERE id = $1 AND gold_until > now()', [customerId]);
+  const usualFee = subtotal >= FREE_DELIVERY_FROM ? 0 : deliveryFee(distance_km);
+  const goldDiscount = Math.min(Math.floor(((subtotal - coupon.discount) * GOLD.percent) / 100), GOLD.max_discount);
+  const goldSaving = goldDiscount + (subtotal >= GOLD.free_delivery_from ? usualFee : 0);
+  const gold_discount = member ? goldDiscount : 0;
+  const delivery_fee = member && subtotal >= GOLD.free_delivery_from ? 0 : usualFee;
+  const food = subtotal - coupon.discount - gold_discount;
+  const tax = Math.round((food * TAX_PERCENT) / 100);
+  const full = food + delivery_fee + tax + tip;
+  const wallet_balance = customerId ? await walletBalance(db, customerId) : 0;
+  const wallet_used = body.useWallet === true ? Math.min(wallet_balance, full) : 0;
   return {
-    restaurant, lines, unavailable, subtotal, ...coupon, distance_km, delivery_fee, tax, tip,
-    total: subtotal - coupon.discount + delivery_fee + tax + tip,
+    restaurant, lines, unavailable, subtotal, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip,
+    gold_saved: member ? goldSaving : 0, gold_could_save: member ? 0 : goldSaving, wallet_balance, wallet_used, total: full - wallet_used,
   };
 }

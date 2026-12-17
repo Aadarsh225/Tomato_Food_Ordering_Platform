@@ -509,3 +509,18 @@ p.map { display: grid; place-items: center; }
 .reply-form .row { justify-content: start; }
 .review-form summary { cursor: pointer; font-weight: 600; }
 .review-form details .star-input { margin-top: .9rem; }
+
+.bill .gold-note { grid-column: 1 / -1; margin-top: .5rem; color: #8a5200; font-size: .92rem; font-weight: 600; }
+.balance strong { display: block; font-size: 2.6rem; line-height: 1.2; }
+.balance { margin-bottom: 2rem; }
+.amount.plus { color: var(--leaf); }
+.step .filters { margin-block: 0 1rem; }
+.step .checkbox { margin-bottom: 1rem; font-weight: 600; }
+.invite-link { margin-top: .7rem; padding: .7rem .9rem; border-radius: 10px; background: #fdf1ef; overflow-wrap: anywhere; user-select: all; }
+.gold-card { max-width: 620px; margin-bottom: 1.5rem; padding: 1.6rem; border-radius: 20px; background: #2a1a17; color: #fbeed3; }
+.gold-card ul { display: grid; gap: .9rem; margin-block: 1.2rem; padding: 0; list-style: none; }
+.gold-card li { display: flex; gap: .8rem; }
+.gold-card svg { flex: none; color: #f0c060; }
+.gold-status { display: flex; align-items: center; gap: .7rem; color: #f0c060; font-size: 1.25rem; font-weight: 700; }
+.account-links { display: flex; gap: 1.5rem; margin-top: 1.2rem; }
+@media (max-width: 560px) { .topbar nav .wide-only { display: none; } }

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import Addresses from '../Addresses.jsx';
 import { useAuth } from '../auth.jsx';
 import ChangePassword from '../ChangePassword.jsx';
@@ -13,6 +14,7 @@ export default function Account() {
         <dt>Email</dt><dd>{user.email}</dd>
         <dt>Mobile</dt><dd>{user.phone}</dd>
       </dl>
+      <p className="account-links"><Link to="/wallet">Wallet and invites</Link> <Link to="/gold">Tomato Gold</Link></p>
       <section className="saved">
         <h2>Saved addresses</h2>
         <Addresses />

@@ -52,7 +52,7 @@ export function OrderList() {
                 <p>{formatTime(o.created_at)}{o.scheduled_for && `, booked for ${formatSlot(o.scheduled_for)}`}</p>
               </div>
               <div className="order-side">
-                <strong>{statusLabels[o.status]}</strong><span>₹{o.total}</span>
+                <strong>{statusLabels[o.status]}</strong><span>₹{o.total + o.wallet_used}</span>
                 {o.status === 'delivered' && !o.review && <span className="nudge">Rate this order</span>}
               </div>
             </Link>
@@ -131,6 +131,7 @@ export function OrderDetails() {
   }
 
   const unpaid = o.status === 'awaiting_payment';
+  const toWallet = o.wallet_used + (o.payment_status === 'refunded' && o.gateway !== 'razorpay' ? o.total : 0);
   const active = !unpaid && !['delivered', 'cancelled'].includes(o.status);
   return (
     <>
@@ -141,7 +142,7 @@ export function OrderDetails() {
           {active && <p className="arrival">{arrivalText(o, agent, now)}</p>}
           {active && o.tracking && <TrackMap tracking={o.tracking} agent={agent} />}
           {o.status === 'cancelled'
-            ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && (o.gateway === 'razorpay' ? ' Your payment has been refunded. Banks can take 5 to 7 days to show it.' : ' Your payment has been refunded (demo).')}{o.payment_status === 'refund_due' && ' Your payment is being refunded.'}</p>
+            ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && o.gateway === 'razorpay' && ' Your payment has been refunded. Banks can take 5 to 7 days to show it.'}{o.payment_status === 'refund_due' && ' Your payment is being refunded.'}{toWallet > 0 && <> ₹{toWallet} is back in your <Link to="/wallet">wallet</Link>.</>}</p>
             : !unpaid && <Tracker order={o} />}
           {unpaid && <Pay key={o.id} order={o} startNow={justOrdered} reload={reload} />}
           {(o.status === 'placed' || unpaid) && <p><button className="button secondary" disabled={cancelling} onClick={cancel}>Cancel order</button></p>}
