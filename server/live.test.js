@@ -110,6 +110,57 @@ test('a delivered order can be rated once, by its customer', async () => {
   assert.equal((await admin('GET', '/admin/agents')).data[0].rating, 5);
 });
 
+test('a review can have dish ratings and photos, be answered, and be hidden', async () => {
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20)]);
+  const upload = (id, who = 'customer', body = png) => fetch(`${base}/api/orders/${id}/photos`, { method: 'POST', headers: { cookie: cookies[who], 'Content-Type': 'image/png' }, body });
+  const dish = cart.items[0].id;
+  const seen = async () => (await browser()('GET', `/restaurants/${restaurantId}`)).data;
+  const early = await place();
+  assert.equal((await upload(early)).status, 409, 'not delivered yet');
+  await customer('POST', `/orders/${early}/cancel`);
+  const id = await deliver();
+  assert.equal((await upload(id, 'stranger')).status, 404);
+  assert.equal((await upload(id, 'customer', Buffer.from('<svg/>'))).status, 400);
+  const { path } = await (await upload(id)).json();
+
+  const review = (body) => customer('POST', `/orders/${id}/review`, { rating: 5, ...body }).then((r) => r.status);
+  for (const bad of [{ photos: ['/images/pizza.jpg'] }, { photos: ['https://example.com/a.png'] }, { photos: [path, path, path, path] }, { photos: 'x' }, { dishes: [{ id: dish, rating: 6 }] }, { dishes: [null] }, { dishes: 'x' }]) {
+    assert.equal(await review(bad), 400, JSON.stringify(bad));
+  }
+  const other = (await seen()).menu[1].id;
+  assert.equal(await review({ photos: [path], dishes: [{ id: dish, rating: 4 }, { id: other, rating: 1 }] }), 204);
+  assert.equal((await upload(id)).status, 409, 'already rated');
+  const page = await seen();
+  assert.deepEqual([page.menu[0].rating, page.menu[0].rating_count, page.menu[1].rating], [4, 1, null], 'only ordered dishes are rated');
+  assert.deepEqual([page.reviews[0].id, page.reviews[0].photos, page.reviews[0].comment], [id, [path], '']);
+
+  const owners = {};
+  for (const [name, at] of [['mine', restaurantId], ['theirs', (await seen()).id === 1 ? 2 : 1]]) {
+    owners[name] = browser();
+    const login = { name: 'Kitchen', phone: '9876543210', password: 'password1', email: `${name}@example.com` };
+    assert.equal((await admin('POST', `/admin/restaurants/${at}/login`, login)).status, 201);
+    await owners[name]('POST', '/auth/login', login);
+  }
+  const reply = (who, text) => owners[who]('PUT', `/kitchen/reviews/${id}/reply`, { reply: text }).then((r) => r.status);
+  assert.equal(await reply('theirs', 'Hello'), 404);
+  assert.equal(await reply('mine', 'x'.repeat(501)), 400);
+  const told = next(await connect(cookies.customer), 'notify');
+  assert.equal(await reply('mine', 'Thank you!'), 204);
+  assert.match((await told)[0].title, /replied to your review/);
+  assert.equal((await seen()).reviews[0].reply, 'Thank you!');
+  assert.equal((await customer('GET', `/orders/${id}`)).data.review.reply, 'Thank you!');
+  assert.equal((await owners.mine('GET', '/kitchen/reviews')).data.length, 3, 'includes ratings without words');
+
+  assert.equal((await customer('PATCH', `/admin/reviews/${id}`, { is_hidden: true })).status, 403);
+  assert.equal((await admin('PATCH', `/admin/reviews/${id}`, { is_hidden: true })).status, 204);
+  const after = await seen();
+  assert.ok(!after.reviews.some((r) => r.id === id));
+  assert.equal(after.rating_count, 3, 'the stars still count');
+  assert.equal(await reply('mine', 'Again'), 404);
+  assert.equal((await admin('GET', `/admin/restaurants/${restaurantId}/reviews`)).data.find((r) => r.id === id).is_hidden, true);
+});
+
 test('blocking an agent closes their live connection', async () => {
   await pool.query("UPDATE orders SET status = 'cancelled' WHERE status NOT IN ('delivered', 'cancelled')");
   const socket = await connect(cookies.agent);

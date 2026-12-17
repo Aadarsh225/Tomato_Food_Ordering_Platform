@@ -3,10 +3,11 @@ import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
 import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
-import { isId, readInt } from './input.js';
-import { notifyChange } from './live.js';
+import { isId, readInt, readText } from './input.js';
+import { notifyChange, notifyUser } from './live.js';
 import { MENU_COLUMNS, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { ITEMS, KITCHEN_MESSAGES, REJECT_REASONS, addEvent, cancelOrder, lockOrder, requireDue } from './order-actions.js';
+import { reviewsOf } from './reviews.js';
 
 export const kitchenRoutes = Router();
 const KITCHEN = ['placed', 'confirmed', 'preparing', 'ready'];
@@ -101,6 +102,23 @@ kitchenRoutes.post('/orders/:id/ready', async (req, res) => {
     await db.query("UPDATE orders SET status = 'ready' WHERE id = $1", [order.id]);
     await addEvent(db, order.id, 'ready', KITCHEN_MESSAGES.ready);
   });
+});
+
+kitchenRoutes.get('/reviews', async (req, res) => res.json(await reviewsOf(req.restaurant.id, { withStarsOnly: true })));
+
+/** Adds or changes the public reply to a review. An empty one removes it. */
+kitchenRoutes.put('/reviews/:id/reply', async (req, res) => {
+  const reply = readText(req.body?.reply, 'a reply', 0, 500) || null;
+  const { rows: [review] } = isId(req.params.id) ? await query(
+    `UPDATE reviews v SET reply = $1 FROM orders o, reviews old
+     WHERE v.order_id = $2 AND v.restaurant_id = $3 AND NOT v.is_hidden AND o.id = v.order_id AND old.order_id = v.order_id
+     RETURNING o.customer_id, old.reply AS old_reply`,
+    [reply, req.params.id, req.restaurant.id],
+  ) : { rows: [] };
+  if (!review) throw new HttpError(404, 'Review not found.');
+  if (reply && !review.old_reply) notifyUser(review.customer_id, { title: `${req.restaurant.name} replied to your review`, body: reply.slice(0, 120), url: `/orders/${req.params.id}` });
+  notifyChange(review.customer_id);
+  res.status(204).end();
 });
 
 kitchenRoutes.get('/menu', async (req, res) => {

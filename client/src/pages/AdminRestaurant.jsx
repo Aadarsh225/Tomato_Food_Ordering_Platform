@@ -5,8 +5,36 @@ import { api } from '../api.js';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
 import MenuEditor from '../MenuEditor.jsx';
+import { Review } from '../Ratings.jsx';
 import RestaurantLogin from '../RestaurantLogin.jsx';
 import { RestaurantForm } from './AdminRestaurants.jsx';
+
+/** Lets an admin take down a review that should not be public. */
+function Reviews({ restaurant }) {
+  const { data: reviews, error, reload } = useLoad(`/admin/restaurants/${restaurant.id}/reviews`);
+  const action = useAction();
+  const setHidden = (v) => action.run(async () => {
+    await api(`/admin/reviews/${v.id}`, { method: 'PATCH', body: { is_hidden: !v.is_hidden } });
+    await reload();
+  });
+  return (
+    <section className="menu">
+      <div className="title-row menu-title"><h2>Reviews</h2></div>
+      {(action.error || error) && <p className="error" role="alert">{action.error || error}</p>}
+      {reviews?.length === 0 && <p>No written reviews yet.</p>}
+      <ul>
+        {reviews?.map((v) => (
+          <Review key={v.id} review={v} from={restaurant.name}>
+            <div className="row actions">
+              {v.is_hidden && <span className="status blocked">Hidden from customers</span>}
+              <button className="link" disabled={action.busy} aria-label={`${v.is_hidden ? 'Show' : 'Hide'} review by ${v.customer}, order ${v.id}`} onClick={() => setHidden(v)}>{v.is_hidden ? 'Show' : 'Hide'}</button>
+            </div>
+          </Review>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export default function AdminRestaurant() {
   const { id } = useParams();
@@ -45,6 +73,7 @@ export default function AdminRestaurant() {
       <RestaurantLogin restaurant={r} />
       <div className="title-row menu-title"><h2>Menu</h2></div>
       <MenuEditor restaurant={r} base="/admin" addTo={`/admin/restaurants/${r.id}/items`} reload={reload} />
+      <Reviews restaurant={r} />
     </>
   );
 }

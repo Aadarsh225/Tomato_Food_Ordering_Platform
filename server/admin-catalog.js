@@ -4,6 +4,7 @@ import { HttpError } from './errors.js';
 import { readPin } from './geo.js';
 import { isId, readInt, readText } from './input.js';
 import { addDish, flag, isPhoto, lockRestaurant, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
+import { reviewsOf } from './reviews.js';
 
 // Mounted inside the admin routes, which already require the admin role.
 export const adminCatalogRoutes = Router();
@@ -89,6 +90,14 @@ adminCatalogRoutes.patch('/items/:id', async (req, res) => {
 
 adminCatalogRoutes.delete('/items/:id', async (req, res) => {
   await removeDish(req.params.id);
+  res.status(204).end();
+});
+
+adminCatalogRoutes.get('/restaurants/:id/reviews', async (req, res) => res.json(await reviewsOf(req.params.id, { withHidden: true })));
+
+adminCatalogRoutes.patch('/reviews/:id', async (req, res) => {
+  const { rowCount } = await query('UPDATE reviews SET is_hidden = $1 WHERE order_id = $2', [flag(req.body?.is_hidden, 'hidden'), req.params.id]);
+  if (!rowCount) throw new HttpError(404, 'Review not found.');
   res.status(204).end();
 });
 

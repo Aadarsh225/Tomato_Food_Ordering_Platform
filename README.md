@@ -17,14 +17,15 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Print an invoice, and reset a forgotten password by email
 - Watch the delivery agent move on a map, with an updating arrival time
 - Chat with the delivery agent, and get a note when the order moves on
-- Follow the order live, cancel it before it is confirmed, and rate the food and delivery
+- Jump to a part of the menu or search inside it, and see how each dish is rated
+- Follow the order live, cancel it before it is confirmed, and rate the food, each dish and the delivery, with photos
 
 **Restaurants**
 - Accept an order with a cooking time, ask for more minutes, or reject it with a reason
 - Get a note for each new order
 - Mark food as ready, see which agent will collect it, and call them
 - Edit the menu with sizes and add-ons, mark dishes sold out, and stop or start taking orders
-- See today's sales and past orders
+- Reply to reviews, and see today's sales and past orders
 
 **Delivery agents**
 - Go online, set where they are waiting, and get the nearest orders first with a countdown to accept
@@ -39,6 +40,7 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Confirm, prepare and cancel orders. Each one is offered to the nearest free agent automatically, or to an agent the admin chooses
 - See sales, top restaurants and top dishes
 - Create coupons for every restaurant or just one
+- Hide a review that should not be public
 - Manage restaurants, menus, photos, agents and customers
 
 | Order tracking | Delivery agent |

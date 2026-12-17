@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, Leaf, MapPin } from 'lucide-react';
+import { ArrowLeft, Clock, Leaf, MapPin, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -8,7 +8,7 @@ import { FavouriteButton, useFavourites } from '../Favourites.jsx';
 import { distanceKm, formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
-import { Rating, Stars } from '../Ratings.jsx';
+import { Rating, Review } from '../Ratings.jsx';
 
 /** Asks for a size and add-ons before a dish goes into the cart. */
 function ChooseDish({ item, onAdd, onClose }) {
@@ -64,6 +64,7 @@ function MenuItem({ item, restaurant }) {
         </p>
         <h3>{item.name}</h3>
         <p className="price">{item.sizes.length > 0 && 'From '}₹{item.price}</p>
+        {item.rating !== null && <p><Rating value={item.rating} count={item.rating_count} /></p>}
         <p>{item.description}</p>
         {!item.is_available && <strong>Sold out</strong>}
         {canOrder && hasChoices && (
@@ -82,11 +83,27 @@ function MenuItem({ item, restaurant }) {
   );
 }
 
+/** Buttons that jump to each part of the menu. */
+function MenuSections({ categories }) {
+  const jump = (index) => {
+    const heading = document.getElementById(`section-${index}`);
+    heading.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    heading.focus({ preventScroll: true });
+  };
+  if (categories.length < 2) return null;
+  return (
+    <nav className="sections" aria-label="Menu sections">
+      {categories.map(({ name, items }, index) => <button key={name} className="chip" onClick={() => jump(index)}>{name} ({items.length})</button>)}
+    </nav>
+  );
+}
+
 export default function Restaurant() {
   const { id } = useParams();
   const [restaurant, setRestaurant] = useState(null);
   const [error, setError] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
+  const [search, setSearch] = useState('');
   const { cart, count } = useCart();
   const { place } = usePlace();
   const favourites = useFavourites();
@@ -94,6 +111,7 @@ export default function Restaurant() {
   useEffect(() => {
     let stale = false;
     setRestaurant(null);
+    setSearch('');
     setError('');
     api(`/restaurants/${encodeURIComponent(id)}`)
       .then((data) => { if (!stale) setRestaurant(data); })
@@ -107,8 +125,10 @@ export default function Restaurant() {
 
   const r = restaurant;
   const km = distanceKm(place, r);
-  const dishes = r.menu.filter((item) => !vegOnly || item.is_veg);
-  const categories = [...new Set(dishes.map((item) => item.category))];
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (item) => { const text = `${item.name} ${item.description} ${item.category}`.toLowerCase(); return words.every((word) => text.includes(word)); };
+  const dishes = r.menu.filter((item) => (!vegOnly || item.is_veg) && matches(item));
+  const categories = [...Map.groupBy(dishes, (item) => item.category)].map(([name, items]) => ({ name, items }));
 
   return (
     <>
@@ -130,28 +150,33 @@ export default function Restaurant() {
         <img src={r.image} alt="" width="640" height="480" />
       </section>
 
-      {!r.pure_veg && r.menu.length > 0 && (
-        <div className="filters">
-          <button className="chip" aria-pressed={vegOnly} onClick={() => setVegOnly(!vegOnly)}>Veg dishes only</button>
+      {r.menu.length > 0 && (
+        <div className="filters menu-tools">
+          <label className="search">
+            <Search size={18} aria-hidden />
+            <span className="sr-only">Search this menu</span>
+            <input type="search" value={search} maxLength={80} placeholder="Search this menu" onChange={(e) => setSearch(e.target.value)} />
+          </label>
+          {!r.pure_veg && <button className="chip" aria-pressed={vegOnly} onClick={() => setVegOnly(!vegOnly)}>Veg dishes only</button>}
         </div>
       )}
-      {categories.length === 0 && <p>{vegOnly ? 'This restaurant has no veg dishes.' : 'This restaurant has not added its menu yet.'}</p>}
-      {categories.map((category) => (
-        <section className="menu" key={category}>
-          <h2>{category}</h2>
-          <ul>{dishes.filter((item) => item.category === category).map((item) => <MenuItem key={item.id} item={item} restaurant={r} />)}</ul>
+      <MenuSections categories={categories} />
+      <p className={words.length && dishes.length ? 'sr-only' : ''} role="status">
+        {!r.menu.length ? 'This restaurant has not added its menu yet.'
+          : words.length ? (dishes.length ? `${dishes.length} ${dishes.length === 1 ? 'dish' : 'dishes'} found` : `No ${vegOnly ? 'veg ' : ''}dishes match “${search.trim()}”.`)
+            : !dishes.length && 'This restaurant has no veg dishes.'}
+      </p>
+      {categories.map(({ name, items }, index) => (
+        <section className="menu" key={name}>
+          <h2 id={`section-${index}`} tabIndex={-1}>{name}</h2>
+          <ul>{items.map((item) => <MenuItem key={item.id} item={item} restaurant={r} />)}</ul>
         </section>
       ))}
       {r.reviews.length > 0 && (
         <section className="menu">
           <h2>Reviews</h2>
           <ul>
-            {r.reviews.map((v) => (
-              <li className="review" key={v.id}>
-                <p><Stars value={v.rating} /> <strong>{v.customer}</strong>, {new Date(v.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p>
-                <p>{v.comment}</p>
-              </li>
-            ))}
+            {r.reviews.map((v) => <Review key={v.id} review={v} from={r.name} />)}
           </ul>
         </section>
       )}

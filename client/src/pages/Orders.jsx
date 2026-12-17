@@ -11,7 +11,7 @@ import Heading from '../Heading.jsx';
 import { useAction, useLoad, useNow } from '../hooks.js';
 import Pay from '../Pay.jsx';
 import { useAgentPosition } from '../live.jsx';
-import { ReviewForm, Stars } from '../Ratings.jsx';
+import { ReviewBody, ReviewForm, Stars } from '../Ratings.jsx';
 
 /** Puts a past order's dishes back in the cart at today's prices. */
 export function OrderAgain({ order }) {
@@ -161,7 +161,7 @@ export function OrderDetails() {
               <h2>Your rating</h2>
               <p><Stars value={o.review.rating} /> Food</p>
               {o.review.agent_rating && <p><Stars value={o.review.agent_rating} /> Delivery</p>}
-              {o.review.comment && <p>{o.review.comment}</p>}
+              <ReviewBody review={o.review} from={o.restaurant_name} />
             </div>
           )}
           <dl className="details">

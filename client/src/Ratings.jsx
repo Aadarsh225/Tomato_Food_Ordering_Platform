@@ -1,6 +1,11 @@
 import { Star } from 'lucide-react';
 import { useState } from 'react';
 import { api } from './api.js';
+import { useAction } from './hooks.js';
+import { uploadPhoto } from './PhotoInput.jsx';
+
+const MAX_PHOTOS = 3;
+const PHOTO_WIDTH = 1280;
 
 export function Rating({ value, count }) {
   if (value == null) return <span>New</span>;
@@ -16,6 +21,78 @@ export function Stars({ value }) {
     <span className="stars" role="img" aria-label={`${value} out of 5 stars`}>
       {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={18} aria-hidden fill={n <= value ? 'currentColor' : 'none'} />)}
     </span>
+  );
+}
+
+/** A customer's words and photos, and the restaurant's reply. */
+export function ReviewBody({ review: v, from }) {
+  return (
+    <>
+      {v.comment && <p>{v.comment}</p>}
+      {v.photos.length > 0 && (
+        <p className="review-photos">
+          {v.photos.map((src, i) => <a key={src} href={src} target="_blank" rel="noreferrer"><img src={src} alt={`Photo ${i + 1} from this review, opens full size`} width="96" height="96" loading="lazy" /></a>)}
+        </p>
+      )}
+      {v.reply && <blockquote className="reply"><strong>Reply from {from}</strong><p>{v.reply}</p></blockquote>}
+    </>
+  );
+}
+
+export function Review({ review: v, from, children }) {
+  return (
+    <li className="review">
+      <p><Stars value={v.rating} /> <strong>{v.customer}</strong>, {new Date(v.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p>
+      <ReviewBody review={v} from={from} />
+      {children}
+    </li>
+  );
+}
+
+/** Redraws a photo smaller. This also drops hidden details such as where it was taken, since reviews are public. */
+async function cleanPhoto(file) {
+  const picture = await createImageBitmap(file).catch(() => { throw new Error('Choose a JPG, PNG or WebP photo.'); });
+  const scale = Math.min(1, PHOTO_WIDTH / Math.max(picture.width, picture.height));
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(picture.width * scale), height: Math.round(picture.height * scale) });
+  canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('This photo could not be read.'))), 'image/jpeg', 0.85);
+  });
+}
+
+function ReviewPhotos({ uploadTo, photos, setPhotos, onBusy }) {
+  const { busy, error, run } = useAction();
+  async function upload(event) {
+    const files = [...event.target.files];
+    event.target.value = '';
+    onBusy(true);
+    await run(async () => {
+      if (files.length > MAX_PHOTOS - photos.length) throw new Error(`You can add up to ${MAX_PHOTOS} photos.`);
+      for (const file of files) {
+        const path = await uploadPhoto(uploadTo, await cleanPhoto(file));
+        setPhotos((list) => [...list, path]);
+      }
+    });
+    onBusy(false);
+  }
+  return (
+    <div>
+      {photos.length > 0 && (
+        <ul className="photo-list">
+          {photos.map((src, i) => (
+            <li key={src}><img src={src} alt={`Your photo ${i + 1}`} width="96" height="96" /><button type="button" className="link danger" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos(photos.filter((p) => p !== src))}>Remove</button></li>
+          ))}
+        </ul>
+      )}
+      {photos.length < MAX_PHOTOS && (
+        <label className="field">
+          <span>Photos (optional)</span>
+          <input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={upload} />
+          <small role="status">{busy ? 'Uploading…' : `Up to ${MAX_PHOTOS}. Anyone can see them.`}</small>
+        </label>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
   );
 }
 
@@ -38,6 +115,11 @@ export function ReviewForm({ order, onSaved }) {
   const [rating, setRating] = useState(0);
   const [agentRating, setAgentRating] = useState(0);
   const [comment, setComment] = useState('');
+  const [photos, setPhotos] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [dishStars, setDishStars] = useState({});
+  // The same dish in two sizes is rated once. Dishes no longer on the menu have no ID.
+  const dishes = [...new Map(order.items.filter((i) => i.dish_id).map((i) => [i.dish_id, i.dish]))];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -46,7 +128,7 @@ export function ReviewForm({ order, onSaved }) {
     setBusy(true);
     setError('');
     try {
-      await api(`/orders/${order.id}/review`, { method: 'POST', body: { rating, agentRating: agentRating || null, comment } });
+      await api(`/orders/${order.id}/review`, { method: 'POST', body: { rating, agentRating: agentRating || null, comment, photos, dishes: Object.entries(dishStars).map(([id, stars]) => ({ id: Number(id), rating: stars })) } });
       await onSaved();
     } catch (err) {
       setError(err.message);
@@ -59,13 +141,20 @@ export function ReviewForm({ order, onSaved }) {
       <h2>How was it?</h2>
       <StarInput legend={`Food from ${order.restaurant_name}`} name="rating" value={rating} onChange={setRating} />
       {order.agent_name && <StarInput legend={`Delivery by ${order.agent_name} (optional)`} name="agent-rating" value={agentRating} onChange={setAgentRating} />}
+      {dishes.length > 0 && (
+        <details>
+          <summary>Rate each dish (optional)</summary>
+          {dishes.map(([id, name]) => <StarInput key={id} legend={name} name={`dish-${id}`} value={dishStars[id] ?? 0} onChange={(stars) => setDishStars({ ...dishStars, [id]: stars })} />)}
+        </details>
+      )}
       <label className="field">
         <span>Review (optional)</span>
         <textarea rows="3" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
         <small>Shown on the restaurant’s page with your first name.</small>
       </label>
+      <ReviewPhotos uploadTo={`/orders/${order.id}/photos`} photos={photos} setPhotos={setPhotos} onBusy={setUploading} />
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="button" disabled={busy || !rating}>Send rating</button>
+      <button className="button" disabled={busy || uploading || !rating}>Send rating</button>
     </form>
   );
 }

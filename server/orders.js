@@ -5,11 +5,13 @@ import { unreadBy } from './chat.js';
 import { pool, query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
+import { createLimiter } from './limiter.js';
 import { notifyChange } from './live.js';
+import { receivePhoto } from './menu.js';
 import { ITEMS, addEvent, cancelOrder, lockOrder } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions } from './payments.js';
 import { availableDishes, priceCart, priceItem } from './pricing.js';
-import { saveReview } from './reviews.js';
+import { requireRateable, saveReview } from './reviews.js';
 import { openSlots, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
 
@@ -113,7 +115,7 @@ const orderSelect = `
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by, o.scheduled_for,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,
     ${ITEMS}, ${unreadBy('customer')},
-    (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment)
+    (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment, 'photos', v.photos, 'reply', v.reply)
      FROM reviews v WHERE v.order_id = o.id) AS review
   FROM orders o JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users a ON a.id = o.agent_id
   WHERE o.customer_id = $1`;
@@ -176,6 +178,15 @@ orderRoutes.post('/:id/cancel', async (req, res) => {
   notifyChange(req.user.id);
   res.status(204).end();
 });
+
+const photosSent = createLimiter(20, 60 * 60_000);
+
+orderRoutes.post('/:id/photos', async (req, res, next) => {
+  await requireRateable(await findMyOrder(req));
+  if (photosSent.isReached(req.user.id)) throw new HttpError(429, 'You have added many photos. Please try again in an hour.');
+  photosSent.add(req.user.id);
+  next();
+}, receivePhoto);
 
 orderRoutes.post('/:id/review', async (req, res) => {
   await transaction(async (db) => saveReview(db, await lockMyOrder(db, req), req.body));

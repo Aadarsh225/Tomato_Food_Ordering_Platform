@@ -3,7 +3,7 @@ import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId } from './input.js';
 import { MENU_COLUMNS } from './menu.js';
-import { restaurantRating } from './reviews.js';
+import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
 
 export const restaurantRoutes = Router();
 
@@ -61,16 +61,9 @@ restaurantRoutes.get('/:id', async (req, res) => {
   const { rows } = await query(`SELECT ${columns} FROM restaurants r WHERE r.id = $1`, [req.params.id]);
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
   const menu = await query(
-    `SELECT ${MENU_COLUMNS}
+    `SELECT ${MENU_COLUMNS}, ${dishRating}
      FROM menu_items WHERE restaurant_id = $1 ORDER BY id`,
     [req.params.id],
   );
-  // Only the first name is shown with a public review.
-  const reviews = await query(
-    `SELECT v.order_id AS id, v.rating, v.comment, v.created_at, split_part(u.name, ' ', 1) AS customer
-     FROM reviews v JOIN orders o ON o.id = v.order_id JOIN users u ON u.id = o.customer_id
-     WHERE v.restaurant_id = $1 AND v.comment <> '' ORDER BY v.created_at DESC LIMIT 10`,
-    [req.params.id],
-  );
-  res.json({ ...rows[0], menu: menu.rows, reviews: reviews.rows });
+  res.json({ ...rows[0], menu: menu.rows, reviews: await reviewsOf(rows[0].id, { limit: 10 }) });
 });

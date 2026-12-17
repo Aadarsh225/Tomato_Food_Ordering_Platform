@@ -221,3 +221,13 @@ CREATE TABLE IF NOT EXISTS password_resets (
 
 -- A coupon for one restaurant only. NULL works everywhere.
 ALTER TABLE coupons ADD COLUMN IF NOT EXISTS restaurant_id INTEGER REFERENCES restaurants ON DELETE CASCADE;
+
+-- A hidden review still counts in the rating, but its words, photos and reply are not public.
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS photos TEXT[] NOT NULL DEFAULT '{}', ADD COLUMN IF NOT EXISTS reply TEXT,
+  ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS dish_ratings (
+  menu_item_id INTEGER NOT NULL REFERENCES menu_items ON DELETE CASCADE,
+  order_id     INTEGER NOT NULL REFERENCES reviews ON DELETE CASCADE,
+  rating       INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  PRIMARY KEY (menu_item_id, order_id)
+);

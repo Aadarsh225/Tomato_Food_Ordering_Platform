@@ -1,5 +1,9 @@
+import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { text } from './input.js';
+import { isPhoto } from './menu.js';
+
+const MAX_PHOTOS = 3;
 
 /** Rating columns for a query whose restaurant table is aliased r. */
 export const restaurantRating = `
@@ -10,19 +14,54 @@ export const restaurantRating = `
 export const agentRating = (id) => `
   (SELECT round(avg(v.agent_rating), 1)::float FROM reviews v JOIN orders ro ON ro.id = v.order_id WHERE ro.agent_id = ${id})`;
 
+/** Rating columns for a query on menu_items. */
+export const dishRating = `
+  (SELECT round(avg(d.rating), 1)::float FROM dish_ratings d WHERE d.menu_item_id = menu_items.id) AS rating,
+  (SELECT count(*)::int FROM dish_ratings d WHERE d.menu_item_id = menu_items.id) AS rating_count`;
+
+/** A restaurant's latest reviews, with only the customer's first name. */
+export async function reviewsOf(restaurantId, { withHidden = false, withStarsOnly = false, limit = 100 }) {
+  const { rows } = await query(
+    `SELECT v.order_id AS id, v.rating, v.comment, v.photos, v.reply, v.is_hidden, v.created_at, split_part(u.name, ' ', 1) AS customer
+     FROM reviews v JOIN orders o ON o.id = v.order_id JOIN users u ON u.id = o.customer_id
+     WHERE v.restaurant_id = $1 AND ($2 OR NOT v.is_hidden) AND ($3 OR v.comment <> '' OR cardinality(v.photos) > 0)
+     ORDER BY v.created_at DESC LIMIT $4`,
+    [restaurantId, withHidden, withStarsOnly, limit],
+  );
+  return rows;
+}
+
+/** Only an order that can be rated may have photos added, so uploads cannot fill the disk unnoticed. */
+export async function requireRateable(order) {
+  if (order.status !== 'delivered') throw new HttpError(409, 'You can rate an order after it is delivered.');
+  const { rowCount } = await query('SELECT 1 FROM reviews WHERE order_id = $1', [order.id]);
+  if (rowCount) throw new HttpError(409, 'You have already rated this order.');
+}
+
 const isStars = (value) => Number.isInteger(value) && value >= 1 && value <= 5;
 
 export async function saveReview(db, order, body) {
   const { rating, agentRating: stars = null } = body ?? {};
+  const { photos = [], dishes = [] } = body ?? {};
   const comment = text(body?.comment);
   if (!isStars(rating)) throw new HttpError(400, 'Rate the food from 1 to 5 stars.');
   if (stars !== null && (!order.agent_id || !isStars(stars))) throw new HttpError(400, 'Rate the delivery from 1 to 5 stars.');
   if (comment.length > 500) throw new HttpError(400, 'Keep your review under 500 characters.');
+  if (!Array.isArray(photos) || photos.length > MAX_PHOTOS || !photos.every((p) => isPhoto(p) && p.startsWith('/uploads/'))) throw new HttpError(400, `Add up to ${MAX_PHOTOS} photos.`);
+  if (!Array.isArray(dishes) || !dishes.every((d) => Number.isInteger(d?.id) && isStars(d.rating))) throw new HttpError(400, 'Rate each dish from 1 to 5 stars.');
   if (order.status !== 'delivered') throw new HttpError(409, 'You can rate an order after it is delivered.');
   const { rowCount } = await db.query(
-    `INSERT INTO reviews (order_id, restaurant_id, rating, agent_rating, comment)
-     VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
-    [order.id, order.restaurant_id, rating, stars, comment],
+    `INSERT INTO reviews (order_id, restaurant_id, rating, agent_rating, comment, photos)
+     VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+    [order.id, order.restaurant_id, rating, stars, comment, photos],
   );
   if (!rowCount) throw new HttpError(409, 'You have already rated this order.');
+  // A dish that was not in the order, or has since left the menu, is ignored.
+  for (const { id, rating: dishStars } of dishes) {
+    await db.query(
+      `INSERT INTO dish_ratings (menu_item_id, order_id, rating)
+       SELECT DISTINCT menu_item_id, order_id, $3::int FROM order_items WHERE menu_item_id = $1 AND order_id = $2 ON CONFLICT DO NOTHING`,
+      [id, order.id, dishStars],
+    );
+  }
 }
