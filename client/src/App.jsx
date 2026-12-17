@@ -17,6 +17,8 @@ import AgentEarnings from './pages/AgentEarnings.jsx';
 import AgentHome from './pages/AgentHome.jsx';
 import Cart from './pages/Cart.jsx';
 import Checkout from './pages/Checkout.jsx';
+import { KitchenAccount, KitchenHistory, KitchenMenu } from './pages/KitchenPages.jsx';
+import KitchenOrders from './pages/KitchenOrders.jsx';
 import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
 import { OrderDetails, OrderList } from './pages/Orders.jsx';
@@ -47,6 +49,7 @@ function Layout() {
           {user?.role === 'agent' && (user.status === 'active'
             ? <><NavLink to="/agent" end>Orders</NavLink><NavLink to="/agent/earnings">Earnings</NavLink></>
             : <span className="role">Delivery agent</span>)}
+          {user?.role === 'restaurant' && <span className="role">Restaurant</span>}
           {user?.role === 'admin' && <span className="role">Admin</span>}
           {user
             ? <button className="link" onClick={onLogout}>Log out</button>
@@ -69,6 +72,20 @@ function AdminLayout() {
         <NavLink to="/admin/agents">Agents</NavLink>
         <NavLink to="/admin/customers">Customers</NavLink>
         <NavLink to="/admin/coupons">Coupons</NavLink>
+      </nav>
+      <Outlet />
+    </>
+  );
+}
+
+function KitchenLayout() {
+  return (
+    <>
+      <nav className="admin-nav" aria-label="Restaurant">
+        <NavLink to="/kitchen" end>Orders</NavLink>
+        <NavLink to="/kitchen/menu">Menu</NavLink>
+        <NavLink to="/kitchen/history">Past orders</NavLink>
+        <NavLink to="/kitchen/account">Account</NavLink>
       </nav>
       <Outlet />
     </>
@@ -105,6 +122,14 @@ export default function App() {
               <Route path="orders/:id" element={<OrderDetails />} />
             </Route>
             <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /><Route path="agent/earnings" element={<AgentEarnings />} /></Route>
+            <Route path="kitchen" element={<RequireRole role="restaurant" />}>
+              <Route element={<KitchenLayout />}>
+                <Route index element={<KitchenOrders />} />
+                <Route path="menu" element={<KitchenMenu />} />
+                <Route path="history" element={<KitchenHistory />} />
+                <Route path="account" element={<KitchenAccount />} />
+              </Route>
+            </Route>
             <Route path="admin" element={<RequireRole role="admin" />}>
               <Route element={<AdminLayout />}>
                 <Route index element={<AdminOrders />} />

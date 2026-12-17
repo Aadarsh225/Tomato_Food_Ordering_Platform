@@ -1,0 +1,129 @@
+import { Router } from 'express';
+import { requireRole } from './auth.js';
+import { query, transaction } from './db.js';
+import { offerToNearest } from './dispatch.js';
+import { HttpError } from './errors.js';
+import { isId, readInt } from './input.js';
+import { notifyChange } from './live.js';
+import { addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
+import { KITCHEN_MESSAGES, addEvent, cancelOrder, lockOrder } from './order-actions.js';
+
+export const kitchenRoutes = Router();
+const KITCHEN = ['placed', 'confirmed', 'preparing', 'ready'];
+const REJECT_REASONS = ['The kitchen is too busy', 'A dish has run out', 'The restaurant is closing'];
+const TODAY = "(o.delivered_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date";
+
+kitchenRoutes.use(requireRole('restaurant'));
+kitchenRoutes.use(async (req, res, next) => {
+  const { rows: [restaurant] } = await query('SELECT id, name, area, image, pure_veg, is_open FROM restaurants WHERE owner_id = $1', [req.user.id]);
+  if (!restaurant) throw new HttpError(403, 'Your account is not linked to a restaurant.');
+  req.restaurant = restaurant;
+  next();
+});
+
+const ITEMS = `(SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'quantity', i.quantity) ORDER BY i.id)
+  FROM order_items i WHERE i.order_id = o.id) AS items`;
+
+// The kitchen sees the customer's first name, never their phone number or address.
+kitchenRoutes.get('/', async (req, res) => {
+  const [orders, today] = await Promise.all([
+    query(
+      `SELECT o.id, o.status, o.note, o.subtotal, o.created_at, o.ready_by, split_part(c.name, ' ', 1) AS customer_name,
+         a.name AS agent_name, a.phone AS agent_phone, ${ITEMS}
+       FROM orders o JOIN users c ON c.id = o.customer_id LEFT JOIN users a ON a.id = o.agent_id
+       WHERE o.restaurant_id = $1 AND o.status = ANY($2) ORDER BY o.id`,
+      [req.restaurant.id, KITCHEN],
+    ),
+    query(
+      `SELECT count(*)::int AS orders, coalesce(sum(o.subtotal), 0)::int AS sales
+       FROM orders o WHERE o.restaurant_id = $1 AND o.status = 'delivered' AND ${TODAY}`,
+      [req.restaurant.id],
+    ),
+  ]);
+  res.json({ restaurant: req.restaurant, orders: orders.rows, today: today.rows[0], rejectReasons: REJECT_REASONS });
+});
+
+kitchenRoutes.get('/history', async (req, res) => {
+  const { rows } = await query(
+    `SELECT o.id, o.status, o.subtotal, o.cancel_reason, o.created_at, ${ITEMS}
+     FROM orders o WHERE o.restaurant_id = $1 AND NOT o.status = ANY($2) ORDER BY o.id DESC LIMIT 100`,
+    [req.restaurant.id, KITCHEN],
+  );
+  res.json(rows);
+});
+
+kitchenRoutes.put('/open', async (req, res) => {
+  await query('UPDATE restaurants SET is_open = $1 WHERE id = $2', [flag(req.body?.is_open, 'open'), req.restaurant.id]);
+  notifyChange();
+  res.status(204).end();
+});
+
+/** Changes one of this restaurant's orders while it is at one of the given stages. */
+async function changeOrder(req, res, stages, change) {
+  if (!isId(req.params.id)) throw new HttpError(404, 'Order not found.');
+  const customerId = await transaction(async (db) => {
+    const order = await lockOrder(db, req.params.id);
+    if (order.restaurant_id !== req.restaurant.id) throw new HttpError(404, 'Order not found.');
+    if (!stages.includes(order.status)) throw new HttpError(409, 'This order has already moved on. The list is now up to date.');
+    await change(db, order);
+    return order.customer_id;
+  });
+  notifyChange(customerId);
+  res.status(204).end();
+}
+
+/** Starts cooking. An admin may already have confirmed the order. */
+kitchenRoutes.post('/orders/:id/accept', async (req, res) => {
+  const minutes = readInt(req.body?.minutes, 'The cooking time', 5, 90);
+  await changeOrder(req, res, ['placed', 'confirmed'], async (db, order) => {
+    await db.query("UPDATE orders SET status = 'preparing', ready_by = now() + make_interval(mins => $1) WHERE id = $2", [minutes, order.id]);
+    if (order.status === 'placed') {
+      await addEvent(db, order.id, 'confirmed', KITCHEN_MESSAGES.confirmed);
+      await offerToNearest(db, order.id);
+    }
+    await addEvent(db, order.id, 'preparing', KITCHEN_MESSAGES.preparing);
+  });
+});
+
+kitchenRoutes.post('/orders/:id/reject', async (req, res) => {
+  const { reason } = req.body ?? {};
+  if (!REJECT_REASONS.includes(reason)) throw new HttpError(400, 'Choose a reason from the list.');
+  await changeOrder(req, res, ['placed'], (db, order) => cancelOrder(db, order.id, reason));
+});
+
+kitchenRoutes.post('/orders/:id/more-time', async (req, res) => {
+  const minutes = readInt(req.body?.minutes, 'The extra time', 5, 30);
+  await changeOrder(req, res, ['preparing'], (db, order) =>
+    db.query('UPDATE orders SET ready_by = greatest(ready_by, now()) + make_interval(mins => $1) WHERE id = $2', [minutes, order.id]));
+});
+
+kitchenRoutes.post('/orders/:id/ready', async (req, res) => {
+  await changeOrder(req, res, ['preparing'], async (db, order) => {
+    await db.query("UPDATE orders SET status = 'ready' WHERE id = $1", [order.id]);
+    await addEvent(db, order.id, 'ready', KITCHEN_MESSAGES.ready);
+  });
+});
+
+kitchenRoutes.get('/menu', async (req, res) => {
+  const { rows } = await query('SELECT * FROM menu_items WHERE restaurant_id = $1 ORDER BY id', [req.restaurant.id]);
+  res.json({ ...req.restaurant, menu: rows });
+});
+
+kitchenRoutes.post('/photos', receivePhoto);
+
+kitchenRoutes.post('/items', async (req, res) => res.status(201).json(await addDish(req.restaurant.id, req.body)));
+
+kitchenRoutes.put('/items/:id', async (req, res) => {
+  await saveDish(req.params.id, req.body, req.restaurant.id);
+  res.status(204).end();
+});
+
+kitchenRoutes.patch('/items/:id', async (req, res) => {
+  await setDishAvailable(req.params.id, req.body?.is_available, req.restaurant.id);
+  res.status(204).end();
+});
+
+kitchenRoutes.delete('/items/:id', async (req, res) => {
+  await removeDish(req.params.id, req.restaurant.id);
+  res.status(204).end();
+});

@@ -4,19 +4,15 @@ import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
-import { ACTIVE, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
+import { ACTIVE, KITCHEN_MESSAGES, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { trackingFor } from './tracking.js';
 
 // Mounted inside the admin routes, which already require the admin role.
 export const adminOrderRoutes = Router();
 
 const FINISHED = ['delivered', 'cancelled'];
-// The admin runs the kitchen stages; pickup and delivery belong to the agent.
-const STEPS = {
-  confirmed: { from: 'placed', message: 'Order confirmed' },
-  preparing: { from: 'confirmed', message: 'The kitchen is preparing your food' },
-  ready: { from: 'preparing', message: 'Your food is ready for pickup' },
-};
+// For restaurants without their own login, or when one needs help. Pickup and delivery belong to the agent.
+const PREVIOUS = { confirmed: 'placed', preparing: 'confirmed', ready: 'preparing' };
 
 adminOrderRoutes.param('id', (req, res, next, id) => next(isId(id) ? undefined : new HttpError(404, 'Order not found.')));
 
@@ -32,7 +28,7 @@ adminOrderRoutes.get('/', async (req, res) => {
       `SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.total, o.cancel_reason, o.created_at,
          o.code_attempts >= $2 AS code_locked,
          r.name AS restaurant_name, r.area AS restaurant_area, c.name AS customer_name, c.phone AS customer_phone,
-         a.name AS agent_name, a.phone AS agent_phone, f.name AS offered_name, o.offer_expires_at IS NOT NULL AS is_auto_offer, o.distance_km,
+         a.name AS agent_name, a.phone AS agent_phone, f.name AS offered_name, o.offer_expires_at IS NOT NULL AS is_auto_offer, o.distance_km, o.ready_by, r.owner_id IS NOT NULL AS has_kitchen_login,
          r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          (SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'quantity', i.quantity) ORDER BY i.id)
           FROM order_items i WHERE i.order_id = o.id) AS items,
@@ -57,12 +53,12 @@ adminOrderRoutes.get('/:id/tracking', async (req, res) => res.json(await trackin
 
 adminOrderRoutes.post('/:id/status', async (req, res) => {
   const { status } = req.body ?? {};
-  if (typeof status !== 'string' || !Object.hasOwn(STEPS, status)) throw new HttpError(400, 'Choose confirmed, preparing or ready.');
+  if (typeof status !== 'string' || !Object.hasOwn(PREVIOUS, status)) throw new HttpError(400, 'Choose confirmed, preparing or ready.');
   const customerId = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
-    if (order.status !== STEPS[status].from) throw new HttpError(409, 'This order has already moved on. The list is now up to date.');
+    if (order.status !== PREVIOUS[status]) throw new HttpError(409, 'This order has already moved on. The list is now up to date.');
     await db.query('UPDATE orders SET status = $1 WHERE id = $2', [status, order.id]);
-    await addEvent(db, order.id, status, STEPS[status].message);
+    await addEvent(db, order.id, status, KITCHEN_MESSAGES[status]);
     if (status === 'confirmed') await offerToNearest(db, order.id);
     return order.customer_id;
   });

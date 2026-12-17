@@ -1,6 +1,6 @@
 # Tomato
 
-Tomato is an online food ordering system with three logins. Customers order food, delivery agents accept and deliver it, and admins run everything.
+Tomato is an online food ordering system with four logins. Customers order food, restaurants cook it, delivery agents deliver it, and admins run everything.
 
 ![Home page with search, filters and restaurant cards](docs/home.png)
 
@@ -14,6 +14,12 @@ Tomato is an online food ordering system with three logins. Customers order food
 - Watch the delivery agent move on a map, with an updating arrival time
 - Follow the order live, cancel it before it is confirmed, and rate the food and delivery
 
+**Restaurants**
+- Accept an order with a cooking time, ask for more minutes, or reject it with a reason
+- Mark food as ready, see which agent will collect it, and call them
+- Edit the menu, mark dishes sold out, and stop or start taking orders
+- See today's sales and past orders
+
 **Delivery agents**
 - Go online, set where they are waiting, and get the nearest orders first with a countdown to accept
 - Share a live location during a delivery, or run a demo ride to try tracking on one computer
@@ -23,6 +29,7 @@ Tomato is an online food ordering system with three logins. Customers order food
 - See earnings by day and week, cash collected, ratings and past deliveries
 
 **Admins**
+- Give a restaurant its own login, or handle its orders for it
 - Confirm, prepare and cancel orders. Each one is offered to the nearest free agent automatically, or to an agent the admin chooses
 - See sales, top restaurants and top dishes
 - Manage restaurants, menus, photos, coupons, agents and customers
@@ -38,6 +45,8 @@ Tomato is an online food ordering system with three logins. Customers order food
 | Admin orders | Admin dashboard |
 |---|---|
 | ![Admin order list with actions for each order](docs/admin-orders.png) | ![Dashboard with totals and a daily sales chart](docs/dashboard.png) |
+
+![Restaurant screen with new, cooking and ready orders](docs/kitchen.png)
 
 ![Map of restaurants around the customer](docs/map.png)
 
@@ -77,6 +86,7 @@ Everyone logs in on the same page and is taken to their own area.
 |---|---|
 | Customer | Choose **Sign up** |
 | Delivery agent | Choose **Log in**, then **Apply as a delivery agent**. An admin has to approve the application. |
+| Restaurant | An admin opens **Restaurants**, chooses one, and chooses **Create login**. The restaurant can change its password under **Account**. |
 | Admin | Use `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env`. They are used only to create the account, so changing them later has no effect. |
 
 ## Try a full order
@@ -95,6 +105,8 @@ A browser holds one login at a time, so use three: for example a normal window, 
 10. **Customer:** rate the order.
 
 Each step appears on the other screens without refreshing.
+
+To try the restaurant's side, create a login for it first. It then does steps 5 and 7: it chooses **Accept**, and later **Food is ready**. The admin can still do these steps if the restaurant needs help.
 
 ## If it does not start
 
@@ -127,6 +139,7 @@ Each step appears on the other screens without refreshing.
 - **Photos:** uploads are saved in `server/uploads`, which Git ignores. Back up that folder together with the database.
 - **Maps:** the street map comes from [OpenStreetMap](https://www.openstreetmap.org/copyright) and needs an internet connection, but no account or key. Its free map server suits small projects; a busy site needs a paid map provider.
 - **Location:** browsers share a device's location only with `localhost` and HTTPS sites, so agents on phones need the app to be hosted with HTTPS.
+- **Restaurant access:** a restaurant sees only its own orders and menu. It sees the customer's first name, never their phone number or address.
 - **Privacy:** during a delivery, the agent's position goes only to admins and the customer of that order, and is erased when the delivery ends. While waiting for orders, only admins can see where an online agent is. That is their chosen place or their last delivery address, and it is erased when they go offline.
 - **Roads:** the server asks the public [OSRM](https://project-osrm.org) service for the road between the restaurant and the customer. For directions, it also sends where the agent is. Positions are rounded to about 10 metres, and nothing else about the order is sent. Set `ROUTING_URL` in `.env` to use your own service, or leave it empty to turn this off. Maps then show a straight line, and agents use Google Maps for directions. The public service is for light use only.
 - **Hosting:** the app accepts connections only from the same computer unless `HOST` is set, for example to `0.0.0.0`. Use HTTPS, and set `TRUST_PROXY=1` if the app runs behind one HTTPS proxy.
@@ -136,8 +149,8 @@ Each step appears on the other screens without refreshing.
 - Distances, and the fees based on them, are straight lines, not road distances. Delivery is limited to Bhubaneswar, set in `server/geo.js` and `client/src/geo.js`.
 - Online payment is a demo. No money moves.
 - Agents must keep the page open and the screen on to share their location. Arrival times assume about 20 km/h and do not know about traffic.
-- No emails or text messages are sent, so there is no password reset.
-- Restaurants have no login of their own; admins manage them.
+- No emails or text messages are sent, so nobody can reset a forgotten password by email. Customers and restaurants can change a password they know, and an admin can set a new one for a restaurant.
+- Each restaurant has one login, and its staff share it. Restaurants without one are run by the admins.
 - The security checks were done during development. Arrange an independent review before using it with real customers.
 
 The [build plan](PLAN.md) describes how the project was put together. Photos are from [Unsplash](https://unsplash.com/license), and the restaurants are fictional.

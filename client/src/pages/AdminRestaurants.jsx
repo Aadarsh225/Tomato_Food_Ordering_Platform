@@ -2,15 +2,12 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { Field } from '../AuthForm.jsx';
+import { Checkbox } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
 import { hasPin } from '../geo.js';
 import { useAction, useLoad } from '../hooks.js';
 import PhotoInput from '../PhotoInput.jsx';
 import PinPicker from '../PinPicker.jsx';
-
-export function Checkbox({ label, ...input }) {
-  return <label className="checkbox"><input type="checkbox" {...input} /> {label}</label>;
-}
 
 export function RestaurantForm({ restaurant: r, submit, onSave, onClose }) {
   const { busy, error, run } = useAction();
@@ -41,7 +38,7 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose }) {
       </div>
       <Checkbox label="Pure veg" name="pure_veg" defaultChecked={r?.pure_veg} />
       <Checkbox label="Open for orders" name="is_open" defaultChecked={r?.is_open ?? true} />
-      <PhotoInput initial={r?.image} required onBusy={setUploading} />
+      <PhotoInput uploadTo="/admin/photos" initial={r?.image} required onBusy={setUploading} />
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
         <button className="button" disabled={busy || uploading}>{submit}</button>

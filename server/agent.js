@@ -28,7 +28,7 @@ agentRoutes.get('/', async (req, res) => {
   const [agent, delivery, history, earnings] = await Promise.all([
     query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating FROM users WHERE id = $1`, [me]),
     query(
-      `SELECT o.id, o.status, o.address, o.area, o.lat, o.lng, o.note, o.payment_method, o.total, o.agent_earning, o.distance_km,
+      `SELECT o.id, o.status, o.address, o.area, o.lat, o.lng, o.note, o.payment_method, o.total, o.agent_earning, o.distance_km, o.ready_by,
          o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          c.name AS customer_name, c.phone AS customer_phone, ${itemsJson}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
@@ -55,7 +55,7 @@ agentRoutes.get('/', async (req, res) => {
   const offers = is_online && !delivery.rows.length
     ? await query(
       `SELECT o.id, o.status, o.area, o.payment_method, o.total, r.name AS restaurant_name, r.area AS restaurant_area,
-         o.offered_to IS NOT NULL AND o.offer_expires_at IS NULL AS is_direct, o.distance_km, r.lat, r.lng,
+         o.offered_to IS NOT NULL AND o.offer_expires_at IS NULL AS is_direct, o.distance_km, o.ready_by, r.lat, r.lng,
          CASE WHEN o.offer_expires_at IS NOT NULL THEN greatest(0, extract(epoch FROM o.offer_expires_at - now()))::float END AS seconds_left, ${itemsJson}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
        WHERE o.status = ANY($2) AND o.agent_id IS NULL AND (o.offered_to IS NULL OR o.offered_to = $1)

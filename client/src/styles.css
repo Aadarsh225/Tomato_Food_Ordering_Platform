@@ -399,3 +399,16 @@ p.map { display: grid; place-items: center; }
   .week-picker .button { padding-inline: .7rem; }
   .chart .day { font-size: .72rem; }
 }
+.menu-category { margin-top: 1.8rem; }
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 2rem; margin-block: 2rem 4rem; }
+.board h2 { margin-bottom: .8rem; }
+.board .empty { color: var(--muted); }
+.ticket { margin-block: .6rem; padding: 0; list-style: none; font-size: 1.1rem; }
+.job .ready-by { color: var(--leaf); font-weight: 600; }
+.job .late { color: #b3200f; font-weight: 600; }
+.job > p.error { color: #b3200f; }
+.accept-form { margin-top: .8rem; }
+.accept-form select { margin-left: .4rem; padding: .5rem .6rem; border: 1px solid #9c8a85; border-radius: 10px; background: #fff; }
+.history { max-width: 800px; padding-bottom: 3rem; }
+.board .button { padding-inline: .9rem; }
+.row.actions + [role='status']:not(:empty) { margin-top: .8rem; }

@@ -1,0 +1,129 @@
+import { useState } from 'react';
+import { api } from '../api.js';
+import { CallLink, clock } from '../Bits.jsx';
+import Heading from '../Heading.jsx';
+import { useAction, useLoad, useNow } from '../hooks.js';
+
+const COOKING_MINUTES = [10, 15, 20, 25, 30, 45, 60];
+const minutesBetween = (from, to) => Math.round((new Date(to) - new Date(from)) / 60_000);
+
+function CookingTime({ readyBy, now }) {
+  if (!readyBy) return null;
+  const left = minutesBetween(now, readyBy);
+  if (left < 0) return <p className="late">{-left} min late</p>;
+  return <p className="ready-by">{left ? `${left} min left` : 'Due now'}, ready by {clock(readyBy)}</p>;
+}
+
+function NewOrderActions({ order: o, reasons, busy, act }) {
+  const [rejecting, setRejecting] = useState(false);
+  const submit = (action, read) => (event) => {
+    event.preventDefault();
+    act(action, read(new FormData(event.currentTarget)));
+  };
+  if (rejecting) {
+    return (
+      <form className="cancel-form" onSubmit={submit('reject', (f) => ({ reason: f.get('reason') }))}>
+        <label className="field">
+          <span>Why are you rejecting it?</span>
+          <select name="reason" required autoFocus defaultValue="">
+            <option value="" disabled>Choose a reason</option>
+            {reasons.map((reason) => <option key={reason}>{reason}</option>)}
+          </select>
+          <small>The customer will see this, and the order will be cancelled.</small>
+        </label>
+        <div className="row">
+          <button className="button" disabled={busy}>Reject order</button>
+          <button type="button" className="link" onClick={() => setRejecting(false)}>Go back</button>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <form className="accept-form" onSubmit={submit('accept', (f) => ({ minutes: Number(f.get('minutes')) }))}>
+      <label>Cooking time{' '}
+        <select name="minutes" defaultValue={20}>{COOKING_MINUTES.map((m) => <option key={m} value={m}>{m} min</option>)}</select>
+      </label>
+      <div className="row actions">
+        <button className="button" disabled={busy} aria-label={`Accept order ${o.id}`}>Accept</button>
+        {o.status === 'placed' && <button type="button" className="button secondary" disabled={busy} aria-label={`Reject order ${o.id}`} onClick={() => setRejecting(true)}>Reject</button>}
+      </div>
+    </form>
+  );
+}
+
+function Order({ order: o, reasons, now, reload }) {
+  const { busy, error, run } = useAction();
+  const act = async (action, body) => {
+    await run(() => api(`/kitchen/orders/${o.id}/${action}`, { method: 'POST', body }));
+    // Also after a failure: it usually means the order has changed.
+    await reload();
+  };
+  const age = Math.max(0, minutesBetween(o.created_at, now));
+  const isNew = ['placed', 'confirmed'].includes(o.status);
+  return (
+    <li className="job">
+      <div className="job-head"><h3>#{o.id} for {o.customer_name}</h3><strong>₹{o.subtotal}</strong></div>
+      {isNew && <p>{age ? `Ordered ${age} min ago` : 'Ordered just now'}</p>}
+      {o.status === 'preparing' && <CookingTime readyBy={o.ready_by} now={now} />}
+      <ul className="ticket">{o.items.map((i) => <li key={i.id}><strong>{i.quantity} ×</strong> {i.name}</li>)}</ul>
+      {o.note && <p className="note">Note: {o.note}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {isNew && <NewOrderActions order={o} reasons={reasons} busy={busy} act={act} />}
+      {!isNew && <p>{o.agent_name ? `${o.agent_name} will collect this order.` : 'Finding a delivery agent.'}</p>}
+      {o.status === 'preparing' && (
+        <div className="row actions">
+          <button className="button" disabled={busy} aria-label={`Food is ready for order ${o.id}`} onClick={() => act('ready')}>Food is ready</button>
+          {[5, 10].map((minutes) => (
+            <button key={minutes} className="button secondary" disabled={busy} aria-label={`Add ${minutes} minutes to order ${o.id}`} onClick={() => act('more-time', { minutes })}>+{minutes} min</button>
+          ))}
+        </div>
+      )}
+      {!isNew && o.agent_name && <div className="row actions"><CallLink who={o.agent_name} phone={o.agent_phone} /></div>}
+    </li>
+  );
+}
+
+const columns = [
+  ['New', ['placed', 'confirmed'], 'New orders appear here on their own.'],
+  ['Cooking', ['preparing'], 'Orders you accept move here.'],
+  ['Ready for pickup', ['ready'], 'Finished orders wait here for the delivery agent.'],
+];
+
+export default function KitchenOrders() {
+  const { data, error, reload } = useLoad('/kitchen');
+  const now = useNow();
+  const opening = useAction();
+  if (!data) return <><Heading>Orders</Heading>{error ? <p className="error" role="alert">{error}</p> : <p role="status">Loading orders…</p>}</>;
+
+  const { restaurant: r, orders, today, rejectReasons } = data;
+  const toggle = () => opening.run(async () => {
+    await api('/kitchen/open', { method: 'PUT', body: { is_open: !r.is_open } });
+    await reload();
+  });
+  return (
+    <>
+      <div className="title-row">
+        <Heading>{r.name}</Heading>
+        <button className={r.is_open ? 'button secondary' : 'button'} disabled={opening.busy} onClick={toggle}>{r.is_open ? 'Stop taking orders' : 'Start taking orders'}</button>
+      </div>
+      <p className="earnings">
+        <span className={r.is_open ? 'status active' : 'status blocked'}>{r.is_open ? 'Open for orders' : 'Closed. Customers cannot order'}</span>
+        <span>Delivered today <strong>{today.orders}</strong></span>
+        <span>Food sales today <strong>₹{today.sales}</strong></span>
+      </p>
+      {(opening.error || error) && <p className="error" role="alert">{opening.error || error}</p>}
+      <div className="board">
+        {columns.map(([title, statuses, empty]) => {
+          const list = orders.filter((o) => statuses.includes(o.status));
+          return (
+            <section key={title}>
+              <h2>{title}{list.length > 0 && ` (${list.length})`}</h2>
+              {list.length === 0 && <p className="empty">{empty}</p>}
+              <ul className="jobs">{list.map((o) => <Order key={o.id} order={o} reasons={rejectReasons} now={now} reload={reload} />)}</ul>
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}

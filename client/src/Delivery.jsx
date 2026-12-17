@@ -1,7 +1,7 @@
 import { Navigation } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
-import { CallLink, paymentText } from './Bits.jsx';
+import { CallLink, clock, paymentText } from './Bits.jsx';
 import { MINUTES_PER_KM, formatKm, hasPin, progressAlong } from './geo.js';
 import { useSharing } from './sharing.js';
 import TrackMap from './TrackMap.jsx';
@@ -111,7 +111,7 @@ export default function Delivery({ delivery: d, busy, act }) {
         <CallLink who={d.customer_name} phone={d.customer_phone} />
       </div>
       {d.tracking && <Guide key={d.id} delivery={d} />}
-      {['confirmed', 'preparing'].includes(d.status) && <p role="status">The kitchen is still working on this order. You can pick it up once it is ready.</p>}
+      {['confirmed', 'preparing'].includes(d.status) && <p role="status">The kitchen is still working on this order. {d.ready_by ? `The food should be ready around ${clock(d.ready_by)}.` : 'You can pick it up once it is ready.'}</p>}
       {d.status === 'ready' && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/pickup`)}>I have picked it up</button>}
       {pickedUp && <p className="collect">{paymentText(d)}</p>}
       {pickedUp && (d.code_locked

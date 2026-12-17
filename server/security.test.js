@@ -19,6 +19,7 @@ test('every protected route refuses visitors and other roles', async () => {
     admin: ['/admin/orders', '/admin/agents', '/admin/customers', '/admin/coupons', '/admin/dashboard'],
     customer: ['/orders', '/orders/1', '/addresses'],
     agent: ['/agent'],
+    restaurant: ['/kitchen', '/kitchen/menu', '/kitchen/history'],
   };
   const people = { admin, customer, agent };
   for (const [owner, paths] of Object.entries(routes)) {

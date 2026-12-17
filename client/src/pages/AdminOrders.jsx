@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { formatTime, statusLabels } from '../Bits.jsx';
+import { clock, formatTime, statusLabels } from '../Bits.jsx';
 import { distanceKm, formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
@@ -121,6 +121,7 @@ function OrderCard({ order: o, agents, onAction }) {
       </div>
       <div>
         <p><span className={`status ${o.status}`}>{statusLabels[o.status]}</span></p>
+        {o.has_kitchen_login && step && <p>The restaurant handles this order.{o.ready_by && ` Ready by ${clock(o.ready_by)}.`}</p>}
         {o.cancel_reason && <p>{o.cancel_reason}</p>}
         {['picked_up', 'delivered'].includes(o.status) && o.agent_name && <p>{o.agent_name}, {o.agent_phone}</p>}
         {['confirmed', 'preparing', 'ready'].includes(o.status) && (
@@ -132,7 +133,7 @@ function OrderCard({ order: o, agents, onAction }) {
           ? <CancelForm order={o} busy={busy} onCancel={(reason) => run('cancel', { reason })} onClose={() => setCancelling(false)} />
           : activeStatuses.includes(o.status) && (
             <div className="row actions">
-              {step && <button className="button" disabled={busy} onClick={() => run('status', { status: step[0] })}>{step[1]}</button>}
+              {step && <button className={o.has_kitchen_login ? 'button secondary' : 'button'} disabled={busy} onClick={() => run('status', { status: step[0] })}>{step[1]}</button>}
               {o.status === 'picked_up' && (
                 <button className="button secondary" disabled={busy} onClick={() => confirm(`Mark order #${o.id} as delivered without the customer’s code?`) && run('complete')}>Mark as delivered</button>
               )}

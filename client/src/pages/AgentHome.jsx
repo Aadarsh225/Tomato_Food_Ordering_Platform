@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { formatTime, paymentText, statusLabels } from '../Bits.jsx';
+import { clock, formatTime, paymentText, statusLabels } from '../Bits.jsx';
 import { formatKm } from '../geo.js';
 import Delivery from '../Delivery.jsx';
 import Heading from '../Heading.jsx';
@@ -76,7 +76,7 @@ function Offer({ offer: o, busy, act }) {
       <p>{o.restaurant_area} to {o.area}{o.distance_km !== null && `, ${formatKm(o.distance_km)} trip`}</p>
       {o.pickup_km !== null && <p>The restaurant is {formatKm(o.pickup_km)} from you</p>}
       <p>{o.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</p>
-      <p>{paymentText(o)} · {statusLabels[o.status]}</p>
+      <p>{paymentText(o)} · {statusLabels[o.status]}{o.status === 'preparing' && o.ready_by && `, ready around ${clock(o.ready_by)}`}</p>
       <div className="row actions">
         <button className="button" disabled={busy} aria-label={`Accept order from ${o.restaurant_name}`} onClick={() => act(`/agent/orders/${o.id}/accept`)}>Accept</button>
         <button className="button secondary" disabled={busy} aria-label={`Reject order from ${o.restaurant_name}`} onClick={() => act(`/agent/orders/${o.id}/reject`)}>Reject</button>

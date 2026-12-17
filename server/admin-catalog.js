@@ -1,41 +1,16 @@
-import { randomBytes } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import express, { Router } from 'express';
+import { Router } from 'express';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { readPin } from './geo.js';
 import { isId, readInt, readText } from './input.js';
+import { addDish, flag, isPhoto, lockRestaurant, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 
 // Mounted inside the admin routes, which already require the admin role.
 export const adminCatalogRoutes = Router();
-export const uploadDir = process.env.UPLOAD_DIR || fileURLToPath(new URL('./uploads', import.meta.url));
 
 adminCatalogRoutes.param('id', (req, res, next, id) => next(isId(id) ? undefined : new HttpError(404, 'Not found.')));
 
-const isPhoto = (value) => typeof value === 'string' && /^\/(images|uploads)\/[\w-]+\.(jpg|png|webp)$/.test(value);
-
-/** The file type by its first bytes; the name and type sent by the browser are not trusted. */
-function imageType(bytes) {
-  if (bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'jpg';
-  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
-  if (bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP') return 'webp';
-  return null;
-}
-
-adminCatalogRoutes.post('/photos', express.raw({ type: 'image/*', limit: '5mb' }), async (req, res) => {
-  const type = Buffer.isBuffer(req.body) ? imageType(req.body) : null;
-  if (!type) throw new HttpError(400, 'Choose a JPG, PNG or WebP photo.');
-  const name = `${randomBytes(12).toString('hex')}.${type}`;
-  await mkdir(uploadDir, { recursive: true });
-  await writeFile(`${uploadDir}/${name}`, req.body);
-  res.status(201).json({ path: `/uploads/${name}` });
-});
-
-const flag = (value, label) => {
-  if (typeof value !== 'boolean') throw new HttpError(400, `Choose yes or no for ${label}.`);
-  return value;
-};
+adminCatalogRoutes.post('/photos', receivePhoto);
 
 function readRestaurant(body) {
   if (!isPhoto(body?.image)) throw new HttpError(400, 'Add a photo of the restaurant.');
@@ -63,13 +38,6 @@ adminCatalogRoutes.post('/restaurants', async (req, res) => {
   if (!rows[0]) throw nameTaken();
   res.status(201).json(rows[0]);
 });
-
-/** Locks a restaurant so its pure-veg setting and menu cannot disagree after simultaneous edits. */
-async function lockRestaurant(db, id) {
-  const { rows } = await db.query('SELECT id, pure_veg FROM restaurants WHERE id = $1 FOR UPDATE', [id]);
-  if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
-  return rows[0];
-}
 
 adminCatalogRoutes.put('/restaurants/:id', async (req, res) => {
   const values = readRestaurant(req.body);
@@ -101,65 +69,26 @@ adminCatalogRoutes.delete('/restaurants/:id', async (req, res) => {
     await lockRestaurant(db, req.params.id);
     const { rowCount } = await db.query('SELECT 1 FROM orders WHERE restaurant_id = $1 LIMIT 1', [req.params.id]);
     if (rowCount) throw new HttpError(409, 'This restaurant has orders, so it cannot be deleted. Close it instead.');
-    await db.query('DELETE FROM restaurants WHERE id = $1', [req.params.id]);
+    const { rows: [restaurant] } = await db.query('DELETE FROM restaurants WHERE id = $1 RETURNING owner_id', [req.params.id]);
+    if (restaurant.owner_id) await db.query('DELETE FROM users WHERE id = $1', [restaurant.owner_id]);
   });
   res.status(204).end();
 });
 
-function readItem(body, restaurant) {
-  const image = body?.image || null;
-  if (image && !isPhoto(image)) throw new HttpError(400, 'Choose the photo again.');
-  if (restaurant.pure_veg && body.is_veg === false) throw new HttpError(400, 'This is a pure veg restaurant, so every dish must be veg.');
-  return [
-    readText(body?.category, 'a category', 2, 40),
-    readText(body.name, 'the dish name', 2, 80),
-    readText(body.description, 'a description', 0, 200),
-    readInt(body.price, 'The price', 1, 100_000),
-    image,
-    flag(body.is_veg, 'veg'),
-    flag(body.is_bestseller, 'bestseller'),
-    flag(body.is_available, 'available'),
-  ];
-}
-
-adminCatalogRoutes.post('/restaurants/:id/items', async (req, res) => {
-  const item = await transaction(async (db) => {
-    const restaurant = await lockRestaurant(db, req.params.id);
-    const { rows } = await db.query(
-      `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, restaurant_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-      [...readItem(req.body, restaurant), restaurant.id],
-    );
-    return rows[0];
-  });
-  res.status(201).json(item);
-});
-
-const dishNotFound = () => new HttpError(404, 'Dish not found.');
+adminCatalogRoutes.post('/restaurants/:id/items', async (req, res) => res.status(201).json(await addDish(req.params.id, req.body)));
 
 adminCatalogRoutes.put('/items/:id', async (req, res) => {
-  await transaction(async (db) => {
-    const { rows: [item] } = await db.query('SELECT restaurant_id FROM menu_items WHERE id = $1', [req.params.id]);
-    if (!item) throw dishNotFound();
-    const restaurant = await lockRestaurant(db, item.restaurant_id);
-    await db.query(
-      `UPDATE menu_items SET category = $1, name = $2, description = $3, price = $4, image = $5,
-         is_veg = $6, is_bestseller = $7, is_available = $8 WHERE id = $9`,
-      [...readItem(req.body, restaurant), req.params.id],
-    );
-  });
+  await saveDish(req.params.id, req.body);
   res.status(204).end();
 });
 
 adminCatalogRoutes.patch('/items/:id', async (req, res) => {
-  const { rowCount } = await query('UPDATE menu_items SET is_available = $1 WHERE id = $2', [flag(req.body?.is_available, 'available'), req.params.id]);
-  if (!rowCount) throw dishNotFound();
+  await setDishAvailable(req.params.id, req.body?.is_available);
   res.status(204).end();
 });
 
 adminCatalogRoutes.delete('/items/:id', async (req, res) => {
-  const { rowCount } = await query('DELETE FROM menu_items WHERE id = $1', [req.params.id]);
-  if (!rowCount) throw dishNotFound();
+  await removeDish(req.params.id);
   res.status(204).end();
 });
 

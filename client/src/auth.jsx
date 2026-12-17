@@ -5,7 +5,7 @@ import { SESSION_ENDED, api } from './api.js';
 const AuthContext = createContext(null);
 export const useAuth = () => use(AuthContext);
 
-export const homeFor = (user) => ({ admin: '/admin', agent: '/agent' })[user?.role] ?? '/';
+export const homeFor = (user) => ({ admin: '/admin', agent: '/agent', restaurant: '/kitchen' })[user?.role] ?? '/';
 
 export function AuthProvider({ children }) {
   // undefined while the session is being checked, null when logged out
@@ -40,7 +40,7 @@ export function RequireRole({ role }) {
   return <Outlet />;
 }
 
-/** Pages for visitors and customers; agents and admins go to their own home. */
+/** Pages for visitors and customers; everyone else goes to their own home. */
 export function CustomerArea() {
   const { user } = useAuth();
   return homeFor(user) === '/' ? <Outlet /> : <Navigate to={homeFor(user)} replace />;

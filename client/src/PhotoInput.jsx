@@ -4,7 +4,7 @@ import { useAction } from './hooks.js';
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /** Uploads as soon as a photo is chosen. The form submits the saved path in a hidden field called "image". */
-export default function PhotoInput({ initial, required, onBusy }) {
+export default function PhotoInput({ uploadTo, initial, required, onBusy }) {
   const [path, setPath] = useState(initial ?? '');
   const { busy, error, run } = useAction();
 
@@ -14,7 +14,7 @@ export default function PhotoInput({ initial, required, onBusy }) {
     onBusy?.(true);
     await run(async () => {
       if (file.size > MAX_BYTES) throw new Error('Choose a photo smaller than 5 MB.');
-      const res = await fetch('/api/admin/photos', { method: 'POST', headers: { 'Content-Type': file.type || 'image/unknown' }, body: file })
+      const res = await fetch(`/api${uploadTo}`, { method: 'POST', headers: { 'Content-Type': file.type || 'image/unknown' }, body: file })
         .catch(() => { throw new Error('The photo could not be uploaded. Check your connection and try again.'); });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error ?? 'The photo could not be uploaded.');

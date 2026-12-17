@@ -25,7 +25,7 @@ export function startLive(httpServer) {
   return io;
 }
 
-/** Tells admins and agents, plus one customer if given, to reload. Call after the change is saved. */
+/** Tells admins, agents and restaurants, plus one customer if given, to reload. Call after the change is saved. */
 export function notifyChange(customerId) {
   io?.to(customerId ? ['staff', userRoom(customerId)] : 'staff').emit('changed');
 }

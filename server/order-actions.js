@@ -4,6 +4,11 @@ export const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up']
 /** Stages at which a delivery agent can be found or changed. */
 export const OFFERABLE = ['confirmed', 'preparing', 'ready'];
 export const MAX_CODE_ATTEMPTS = 5;
+export const KITCHEN_MESSAGES = {
+  confirmed: 'Order confirmed',
+  preparing: 'The kitchen is preparing your food',
+  ready: 'Your food is ready for pickup',
+};
 
 // Always lock the order before the agent, so two transactions cannot wait on each other.
 

@@ -6,13 +6,13 @@ import { goOffline } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { text } from './input.js';
 import { createLimiter } from './limiter.js';
-import { notifyChange } from './live.js';
+import { notifyAccount, notifyChange } from './live.js';
 
 const scryptAsync = promisify(scrypt);
 const COOKIE = 'tomato_session';
 const SESSION_DAYS = 14;
 
-async function hashPassword(password) {
+export async function hashPassword(password) {
   const salt = randomBytes(16);
   const key = await scryptAsync(password, salt, 64);
   return `${salt.toString('hex')}:${key.toString('hex')}`;
@@ -68,21 +68,25 @@ export const requireRole = (role) => (req, res, next) => {
   next();
 };
 
-function readSignup(body) {
-  const user = {
-    name: text(body.name),
-    email: text(body.email).toLowerCase(),
-    phone: text(body.phone),
-    password: typeof body.password === 'string' ? body.password : '',
-    role: body.role,
-    vehicle: text(body.vehicle) || null,
-  };
-  // Admin accounts cannot be created through sign-up.
-  if (!['customer', 'agent'].includes(user.role)) throw new HttpError(400, 'Choose a customer or delivery agent account.');
-  if (user.name.length < 2 || user.name.length > 80) throw new HttpError(400, 'Enter your full name.');
+export function readPassword(value) {
+  const password = typeof value === 'string' ? value : '';
+  if (password.length < 8 || password.length > 128) throw new HttpError(400, 'Use a password of 8 to 128 characters.');
+  return password;
+}
+
+/** The details every new account needs. */
+export function readAccount(body) {
+  const user = { name: text(body?.name), email: text(body?.email).toLowerCase(), phone: text(body?.phone) };
+  if (user.name.length < 2 || user.name.length > 80) throw new HttpError(400, 'Enter a full name.');
   if (user.email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) throw new HttpError(400, 'Enter a valid email address.');
   if (!/^[6-9]\d{9}$/.test(user.phone)) throw new HttpError(400, 'Enter a 10-digit Indian mobile number.');
-  if (user.password.length < 8 || user.password.length > 128) throw new HttpError(400, 'Use a password of 8 to 128 characters.');
+  return { ...user, password: readPassword(body.password) };
+}
+
+function readSignup(body) {
+  // Admin and restaurant accounts cannot be created through sign-up.
+  if (!['customer', 'agent'].includes(body.role)) throw new HttpError(400, 'Choose a customer or delivery agent account.');
+  const user = { ...readAccount(body), role: body.role, vehicle: text(body.vehicle) || null };
   if (user.role === 'customer') user.vehicle = null;
   else if (!['Bicycle', 'Scooter', 'Motorcycle'].includes(user.vehicle)) throw new HttpError(400, 'Choose your vehicle.');
   return user;
@@ -140,6 +144,23 @@ authRoutes.post('/logout', async (req, res) => {
     notifyChange();
   }
   res.clearCookie(COOKIE, cookieOptions(req));
+  res.status(204).end();
+});
+
+/** Changes the password and logs out every other device. */
+authRoutes.post('/password', async (req, res) => {
+  if (!req.user) throw new HttpError(401, 'Please log in to continue.');
+  const password = readPassword(req.body?.password);
+  const current = typeof req.body.current === 'string' ? req.body.current.slice(0, 129) : '';
+  const key = `password ${req.user.id}`;
+  if (accountFailures.isReached(key)) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes.');
+  accountFailures.add(key);
+  const { rows: [user] } = await query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
+  if (!await passwordMatches(current, user.password_hash)) throw new HttpError(400, 'Your current password is incorrect.');
+  accountFailures.clear(key);
+  await query('UPDATE users SET password_hash = $1 WHERE id = $2', [await hashPassword(password), req.user.id]);
+  await query('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2', [req.user.id, hashToken(readToken(req))]);
+  notifyAccount(req.user.id);
   res.status(204).end();
 });
 

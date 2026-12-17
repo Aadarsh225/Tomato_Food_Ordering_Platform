@@ -1,5 +1,6 @@
 import Addresses from '../Addresses.jsx';
 import { useAuth } from '../auth.jsx';
+import ChangePassword from '../ChangePassword.jsx';
 import Heading from '../Heading.jsx';
 
 export default function Account() {
@@ -16,6 +17,7 @@ export default function Account() {
         <h2>Saved addresses</h2>
         <Addresses />
       </section>
+      <ChangePassword />
     </>
   );
 }

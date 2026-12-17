@@ -157,3 +157,11 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS distance_km DOUBLE PRECISION;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS offer_expires_at TIMESTAMPTZ;
 -- TRUE when the agent did not answer in time. They can still take the order once it is open to everyone.
 ALTER TABLE order_rejections ADD COLUMN IF NOT EXISTS missed BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Restaurants can have one login of their own, created by an admin.
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('customer', 'agent', 'admin', 'restaurant'));
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS owner_id INTEGER UNIQUE REFERENCES users ON DELETE SET NULL;
+-- When the kitchen expects the food to be ready.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS ready_by TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS orders_restaurant_idx ON orders (restaurant_id);

@@ -7,12 +7,14 @@ import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { disconnectUser, notifyAccount, notifyChange } from './live.js';
+import { restaurantLoginRoutes } from './restaurant-logins.js';
 import { agentRating } from './reviews.js';
 
 export const adminRoutes = Router();
 adminRoutes.use(requireRole('admin'));
 adminRoutes.use('/orders', adminOrderRoutes);
 adminRoutes.use('/dashboard', adminDashboardRoutes);
+adminRoutes.use('/restaurants/:id/login', restaurantLoginRoutes);
 adminRoutes.use(adminCatalogRoutes);
 
 const agentColumns = `id, name, email, phone, vehicle, status, is_online, lat, lng, created_at,

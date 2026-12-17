@@ -7,6 +7,10 @@ export function VegMark({ isVeg }) {
   return <span className={isVeg ? 'diet' : 'diet nonveg'} role="img" aria-label={label} title={label} />;
 }
 
+export function Checkbox({ label, ...input }) {
+  return <label className="checkbox"><input type="checkbox" {...input} /> {label}</label>;
+}
+
 export function QuantityControl({ id, name }) {
   const { quantityOf, setQuantity } = useCart();
   const quantity = quantityOf(id);
@@ -40,6 +44,7 @@ export const statusLabels = {
   placed: 'Order placed', confirmed: 'Confirmed', preparing: 'Being prepared', ready: 'Ready for pickup',
   picked_up: 'On the way', delivered: 'Delivered', cancelled: 'Cancelled',
 };
+export const clock = (value) => new Date(value).toLocaleTimeString('en-IN', { timeStyle: 'short' });
 export const formatTime = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 /** What an agent must do about payment. */
 export const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');
