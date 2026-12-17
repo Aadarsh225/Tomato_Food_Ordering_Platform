@@ -155,7 +155,7 @@ export function OrderDetails() {
             </div>
           )}
           {['delivered', 'cancelled'].includes(o.status) && <p><OrderAgain order={o} /></p>}
-          {o.status === 'delivered' && <p><Link to={`/orders/${o.id}/invoice`}>See the invoice</Link></p>}
+          {!unpaid && <p className="order-links">{o.status === 'delivered' && <Link to={`/orders/${o.id}/invoice`}>See the invoice</Link>}<Link to={`/orders/${o.id}/help`}>Get help with this order</Link></p>}
           {o.status === 'delivered' && !o.review && <ReviewForm order={o} onSaved={reload} />}
           {o.review && (
             <div className="your-review">

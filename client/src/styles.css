@@ -524,3 +524,16 @@ p.map { display: grid; place-items: center; }
 .gold-status { display: flex; align-items: center; gap: .7rem; color: #f0c060; font-size: 1.25rem; font-weight: 700; }
 .account-links { display: flex; gap: 1.5rem; margin-top: 1.2rem; }
 @media (max-width: 560px) { .topbar nav .wide-only { display: none; } }
+
+.order-links { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin-block: .8rem; }
+.plain { padding: 0; border: 0; }
+.plain legend { padding: 0; font-weight: 600; }
+.plain .checkbox { width: auto; padding-block: .45rem; }
+.request-card { max-width: 720px; padding-block: 1.5rem; border-top: 1px solid #eadfdc; overflow-wrap: anywhere; }
+.request-card > p { color: var(--muted); }
+.request-card > .error { color: #b3200f; }
+.request-card .summary { margin-block: .5rem; color: var(--ink); }
+.support-actions { display: flex; flex-wrap: wrap; align-items: start; gap: 1rem 2rem; margin-top: 1rem; }
+.support-actions .field { width: 170px; }
+.support-actions .row { align-items: start; justify-content: start; }
+.support-actions .row + .button, .support-actions .row .button { margin-top: 1.75rem; }

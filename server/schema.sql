@@ -249,3 +249,26 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS gold_until TIMESTAMPTZ, ADD COLUMN IF
 -- orders.total is what is left to pay after wallet_used. gold_saved also counts the delivery fee.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS wallet_used INTEGER NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS gold_discount INTEGER NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS gold_saved INTEGER NOT NULL DEFAULT 0;
+
+-- A customer's request for help with an order. item_ids are rows of order_items.
+CREATE TABLE IF NOT EXISTS support_requests (
+  id         SERIAL PRIMARY KEY,
+  order_id   INTEGER NOT NULL REFERENCES orders ON DELETE CASCADE,
+  problem    TEXT NOT NULL CHECK (problem IN ('missing', 'wrong', 'quality', 'late', 'other')),
+  item_ids   INTEGER[] NOT NULL DEFAULT '{}',
+  photos     TEXT[] NOT NULL DEFAULT '{}',
+  is_open    BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS support_requests_open_idx ON support_requests (order_id) WHERE is_open;
+CREATE INDEX IF NOT EXISTS support_requests_order_idx ON support_requests (order_id);
+CREATE TABLE IF NOT EXISTS support_messages (
+  id         SERIAL PRIMARY KEY,
+  request_id INTEGER NOT NULL REFERENCES support_requests ON DELETE CASCADE,
+  from_admin BOOLEAN NOT NULL,
+  text       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS support_messages_request_idx ON support_messages (request_id);
+ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
+ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support'));

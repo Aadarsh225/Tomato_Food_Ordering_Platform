@@ -8,11 +8,15 @@ const customerTitles = {
   delivered: 'Your order was delivered', cancelled: 'Your order was cancelled',
 };
 
+export async function tellAdmins(note) {
+  const { rows } = await query("SELECT id FROM users WHERE role = 'admin'");
+  for (const admin of rows) notifyUser(admin.id, note);
+}
+
 /** The restaurant's login, or every admin when it has none. */
 async function tellKitchen(order, title, body) {
   if (order.owner_id) return notifyUser(order.owner_id, { title, body, url: '/kitchen' });
-  const { rows } = await query("SELECT id FROM users WHERE role = 'admin'");
-  for (const admin of rows) notifyUser(admin.id, { title, body, url: '/admin' });
+  return tellAdmins({ title, body, url: '/admin' });
 }
 
 const findOrders = async (ids) => {

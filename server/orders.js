@@ -5,9 +5,8 @@ import { unreadBy } from './chat.js';
 import { pool, query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
-import { createLimiter } from './limiter.js';
 import { notifyChange } from './live.js';
-import { receivePhoto } from './menu.js';
+import { receiveCustomerPhoto } from './menu.js';
 import { ITEMS, addEvent, cancelOrder, lockOrder } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions } from './payments.js';
 import { availableDishes, priceCart, priceItem } from './pricing.js';
@@ -188,14 +187,10 @@ orderRoutes.post('/:id/cancel', async (req, res) => {
   res.status(204).end();
 });
 
-const photosSent = createLimiter(20, 60 * 60_000);
-
 orderRoutes.post('/:id/photos', async (req, res, next) => {
   await requireRateable(await findMyOrder(req));
-  if (photosSent.isReached(req.user.id)) throw new HttpError(429, 'You have added many photos. Please try again in an hour.');
-  photosSent.add(req.user.id);
   next();
-}, receivePhoto);
+}, receiveCustomerPhoto);
 
 orderRoutes.post('/:id/review', async (req, res) => {
   await transaction(async (db) => saveReview(db, await lockMyOrder(db, req), req.body));

@@ -15,6 +15,7 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Get food as soon as possible or at a chosen time in the next three days, and tip the delivery agent
 - Order with a cart, coupons, saved addresses, and cash on delivery or online payment with Razorpay
 - Join Tomato Gold for free delivery and extra discounts, pay from a wallet, and earn credit by inviting friends
+- Get help with an order: say what was missing or wrong, add photos, and talk to support
 - Print an invoice, and reset a forgotten password by email
 - Watch the delivery agent move on a map, with an updating arrival time
 - Chat with the delivery agent, and get a note when the order moves on
@@ -41,6 +42,7 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Confirm, prepare and cancel orders. Each one is offered to the nearest free agent automatically, or to an agent the admin chooses
 - See sales, top restaurants and top dishes
 - Create coupons for every restaurant or just one
+- Answer help requests and refund a customer's wallet
 - Hide a review that should not be public
 - Manage restaurants, menus, photos, agents and customers
 
@@ -156,6 +158,7 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 - **Fees:** delivery charges, agent pay and tax are at the top of `server/pricing.js`. Up to 3 km, delivery costs ₹35 and the agent earns ₹40. Each further kilometre adds ₹6 to both. Delivery is free to the customer from ₹499, and the agent is still paid.
 - **Payments:** `server/payments.js` creates, checks and refunds Razorpay payments. Without keys, `client/src/DemoPay.jsx` stands in for Razorpay's window. An order stays hidden from the restaurant until it is paid, and is cancelled after 15 minutes without a payment. Razorpay receives the amount, the order number, and the customer's name, email and phone number.
 - **Wallet and Gold:** `server/wallet.js` keeps a list of money in and out; the balance is its sum. Gold's price and benefits are `GOLD` in `server/pricing.js`. A cancelled order's wallet and demo payments go back to the wallet, and Razorpay payments go back to the bank. An order's `total` is what is left to pay after the wallet.
+- **Help requests:** `server/support.js`. Customers can ask for 7 days after an order. Each delivered order can be refunded once, up to what it cost without the tip. Sales figures do not subtract these refunds.
 - **Notifications:** `server/notify.js` decides who is told what. Orders for a restaurant without a login go to the admins. They reach only open Tomato tabs.
 - **Chat:** only the customer and their current agent can read it, and it closes when the order ends. The messages stay in the `messages` table.
 - **Tips:** the whole tip goes to the agent and counts in their earnings. It is not taxed, discounted or counted as sales.

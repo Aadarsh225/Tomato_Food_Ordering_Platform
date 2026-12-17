@@ -1,9 +1,7 @@
 import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { text } from './input.js';
-import { isPhoto } from './menu.js';
-
-const MAX_PHOTOS = 3;
+import { readPhotos } from './menu.js';
 
 /** Rating columns for a query whose restaurant table is aliased r. */
 export const restaurantRating = `
@@ -42,12 +40,12 @@ const isStars = (value) => Number.isInteger(value) && value >= 1 && value <= 5;
 
 export async function saveReview(db, order, body) {
   const { rating, agentRating: stars = null } = body ?? {};
-  const { photos = [], dishes = [] } = body ?? {};
+  const { dishes = [] } = body ?? {};
   const comment = text(body?.comment);
   if (!isStars(rating)) throw new HttpError(400, 'Rate the food from 1 to 5 stars.');
   if (stars !== null && (!order.agent_id || !isStars(stars))) throw new HttpError(400, 'Rate the delivery from 1 to 5 stars.');
   if (comment.length > 500) throw new HttpError(400, 'Keep your review under 500 characters.');
-  if (!Array.isArray(photos) || photos.length > MAX_PHOTOS || !photos.every((p) => isPhoto(p) && p.startsWith('/uploads/'))) throw new HttpError(400, `Add up to ${MAX_PHOTOS} photos.`);
+  const photos = readPhotos(body.photos);
   if (!Array.isArray(dishes) || !dishes.every((d) => Number.isInteger(d?.id) && isStars(d.rating))) throw new HttpError(400, 'Rate each dish from 1 to 5 stars.');
   if (order.status !== 'delivered') throw new HttpError(409, 'You can rate an order after it is delivered.');
   const { rowCount } = await db.query(

@@ -5,6 +5,7 @@ import express from 'express';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, readInt, readText } from './input.js';
+import { createLimiter } from './limiter.js';
 
 // Menu changes shared by admins and restaurants. A restaurant passes its own ID as `onlyIn`,
 // so it can never reach another restaurant's dishes.
@@ -30,6 +31,21 @@ export const receivePhoto = [express.raw({ type: 'image/*', limit: '5mb' }), asy
   await writeFile(`${uploadDir}/${name}`, req.body);
   res.status(201).json({ path: `/uploads/${name}` });
 }];
+
+const photosSent = createLimiter(20, 60 * 60_000);
+/** The same for customers, with a limit so they cannot fill the disk. */
+export const receiveCustomerPhoto = [(req, res, next) => {
+  if (photosSent.isReached(req.user.id)) throw new HttpError(429, 'You have added many photos. Please try again in an hour.');
+  photosSent.add(req.user.id);
+  next();
+}, ...receivePhoto];
+
+const MAX_PHOTOS = 3;
+/** The uploaded photos a customer attached. */
+export function readPhotos(photos = []) {
+  if (!Array.isArray(photos) || photos.length > MAX_PHOTOS || !photos.every((p) => isPhoto(p) && p.startsWith('/uploads/'))) throw new HttpError(400, `Add up to ${MAX_PHOTOS} photos.`);
+  return photos;
+}
 
 export const flag = (value, label) => {
   if (typeof value !== 'boolean') throw new HttpError(400, `Choose yes or no for ${label}.`);

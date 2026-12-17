@@ -24,16 +24,21 @@ export function Stars({ value }) {
   );
 }
 
+export function PhotoRow({ photos }) {
+  if (!photos.length) return null;
+  return (
+    <p className="review-photos">
+      {photos.map((src, i) => <a key={src} href={src} target="_blank" rel="noreferrer"><img src={src} alt={`Photo ${i + 1} from the customer, opens full size`} width="96" height="96" loading="lazy" /></a>)}
+    </p>
+  );
+}
+
 /** A customer's words and photos, and the restaurant's reply. */
 export function ReviewBody({ review: v, from }) {
   return (
     <>
       {v.comment && <p>{v.comment}</p>}
-      {v.photos.length > 0 && (
-        <p className="review-photos">
-          {v.photos.map((src, i) => <a key={src} href={src} target="_blank" rel="noreferrer"><img src={src} alt={`Photo ${i + 1} from this review, opens full size`} width="96" height="96" loading="lazy" /></a>)}
-        </p>
-      )}
+      <PhotoRow photos={v.photos} />
       {v.reply && <blockquote className="reply"><strong>Reply from {from}</strong><p>{v.reply}</p></blockquote>}
     </>
   );
@@ -49,7 +54,7 @@ export function Review({ review: v, from, children }) {
   );
 }
 
-/** Redraws a photo smaller. This also drops hidden details such as where it was taken, since reviews are public. */
+/** Redraws a photo smaller. This also drops hidden details such as where it was taken, since others will see it. */
 async function cleanPhoto(file) {
   const picture = await createImageBitmap(file).catch(() => { throw new Error('Choose a JPG, PNG or WebP photo.'); });
   const scale = Math.min(1, PHOTO_WIDTH / Math.max(picture.width, picture.height));
@@ -60,7 +65,7 @@ async function cleanPhoto(file) {
   });
 }
 
-function ReviewPhotos({ uploadTo, photos, setPhotos, onBusy }) {
+export function PhotoPicker({ uploadTo, photos, setPhotos, onBusy, note }) {
   const { busy, error, run } = useAction();
   async function upload(event) {
     const files = [...event.target.files];
@@ -88,7 +93,7 @@ function ReviewPhotos({ uploadTo, photos, setPhotos, onBusy }) {
         <label className="field">
           <span>Photos (optional)</span>
           <input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={upload} />
-          <small role="status">{busy ? 'Uploading…' : `Up to ${MAX_PHOTOS}. Anyone can see them.`}</small>
+          <small role="status">{busy ? 'Uploading…' : `Up to ${MAX_PHOTOS}. ${note}`}</small>
         </label>
       )}
       {error && <p className="error" role="alert">{error}</p>}
@@ -152,7 +157,7 @@ export function ReviewForm({ order, onSaved }) {
         <textarea rows="3" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
         <small>Shown on the restaurant’s page with your first name.</small>
       </label>
-      <ReviewPhotos uploadTo={`/orders/${order.id}/photos`} photos={photos} setPhotos={setPhotos} onBusy={setUploading} />
+      <PhotoPicker note="Anyone can see them." uploadTo={`/orders/${order.id}/photos`} photos={photos} setPhotos={setPhotos} onBusy={setUploading} />
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button" disabled={busy || uploading || !rating}>Send rating</button>
     </form>

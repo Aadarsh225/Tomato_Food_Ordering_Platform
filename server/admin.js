@@ -9,11 +9,13 @@ import { isId, text } from './input.js';
 import { disconnectUser, notifyAccount, notifyChange } from './live.js';
 import { restaurantLoginRoutes } from './restaurant-logins.js';
 import { agentRating } from './reviews.js';
+import { adminSupportRoutes } from './support.js';
 
 export const adminRoutes = Router();
 adminRoutes.use(requireRole('admin'));
 adminRoutes.use('/orders', adminOrderRoutes);
 adminRoutes.use('/dashboard', adminDashboardRoutes);
+adminRoutes.use('/support', adminSupportRoutes);
 adminRoutes.use('/restaurants/:id/login', restaurantLoginRoutes);
 adminRoutes.use(adminCatalogRoutes);
 

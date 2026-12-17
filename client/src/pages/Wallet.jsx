@@ -9,7 +9,7 @@ import { useAction, useLoad } from '../hooks.js';
 
 const AMOUNTS = [100, 200, 500, 1000];
 const kinds = {
-  added: 'Money added', order: 'Paid for an order', refund: 'Refund', gold: 'Tomato Gold',
+  added: 'Money added', order: 'Paid for an order', refund: 'Refund', support: 'Refund from support', gold: 'Tomato Gold',
   welcome: 'Welcome reward', invite: 'A friend you invited ordered',
 };
 const longDate = (value) => new Date(value).toLocaleDateString('en-IN', { dateStyle: 'long' });
@@ -70,7 +70,7 @@ export function Wallet() {
             {w.entries.map((e) => (
               <li key={e.id}>
                 <span className="grow">
-                  {kinds[e.kind]}{e.order_id && ['order', 'refund'].includes(e.kind) && <>, <Link to={`/orders/${e.order_id}`}>order #{e.order_id}</Link></>}<br />
+                  {kinds[e.kind]}{e.order_id && ['order', 'refund', 'support'].includes(e.kind) && <>, <Link to={`/orders/${e.order_id}`}>order #{e.order_id}</Link></>}<br />
                   <small>{formatTime(e.created_at)}</small>
                 </span>
                 <span className={e.amount > 0 ? 'amount plus' : 'amount'}>{e.amount > 0 ? '+' : '−'}₹{Math.abs(e.amount)}</span>

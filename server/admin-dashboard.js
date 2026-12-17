@@ -27,6 +27,7 @@ adminDashboardRoutes.get('/', async (req, res) => {
          (SELECT count(*)::int FROM orders WHERE status = ANY($1)) AS active_orders,
          (SELECT count(*)::int FROM orders WHERE status = 'placed') AS new_orders,
          (SELECT count(*)::int FROM users WHERE role = 'agent' AND status = 'active' AND is_online) AS online_agents,
+         (SELECT count(*)::int FROM support_requests WHERE is_open) AS open_requests,
          (SELECT count(*)::int FROM users WHERE role = 'agent' AND status = 'pending') AS pending_agents`,
       [ACTIVE],
     ),

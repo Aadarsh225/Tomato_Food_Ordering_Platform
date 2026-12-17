@@ -21,6 +21,7 @@ export default function AdminDashboard() {
         <p className="now">
           <Link to="/admin">{ordersText(data.active_orders)} in progress{data.new_orders > 0 && `, ${data.new_orders} to confirm`}</Link>
           <Link to="/admin/agents">{data.online_agents} {data.online_agents === 1 ? 'agent' : 'agents'} online{data.pending_agents > 0 && `, ${data.pending_agents} to approve`}</Link>
+          {data.open_requests > 0 && <Link to="/admin/support">{data.open_requests} {data.open_requests === 1 ? 'customer needs' : 'customers need'} help</Link>}
         </p>
       )}
       <div className="filters" role="group" aria-label="Period">

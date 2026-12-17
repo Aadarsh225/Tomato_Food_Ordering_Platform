@@ -27,6 +27,7 @@ import { OrderDetails, OrderList } from './pages/Orders.jsx';
 import { ForgotPassword, ResetPassword } from './pages/ResetPassword.jsx';
 import Restaurant from './pages/Restaurant.jsx';
 import Signup from './pages/Signup.jsx';
+import { AdminSupport, OrderHelp } from './pages/Support.jsx';
 import { Gold, Wallet } from './pages/Wallet.jsx';
 
 /** New pages start at the top. Going back keeps the browser's own scroll position. */
@@ -73,6 +74,7 @@ function AdminLayout() {
       <nav className="admin-nav" aria-label="Admin">
         <NavLink to="/admin" end>Orders</NavLink>
         <NavLink to="/admin/dashboard">Dashboard</NavLink>
+        <NavLink to="/admin/support">Help requests</NavLink>
         <NavLink to="/admin/restaurants">Restaurants</NavLink>
         <NavLink to="/admin/agents">Agents</NavLink>
         <NavLink to="/admin/customers">Customers</NavLink>
@@ -131,6 +133,7 @@ export default function App() {
               <Route path="orders" element={<OrderList />} />
               <Route path="orders/:id" element={<OrderDetails />} />
               <Route path="orders/:id/invoice" element={<Invoice />} />
+              <Route path="orders/:id/help" element={<OrderHelp />} />
             </Route>
             <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /><Route path="agent/earnings" element={<AgentEarnings />} /></Route>
             <Route path="kitchen" element={<RequireRole role="restaurant" />}>
@@ -146,6 +149,7 @@ export default function App() {
               <Route element={<AdminLayout />}>
                 <Route index element={<AdminOrders />} />
                 <Route path="dashboard" element={<AdminDashboard />} />
+                <Route path="support" element={<AdminSupport />} />
                 <Route path="restaurants" element={<AdminRestaurants />} />
                 <Route path="restaurants/:id" element={<AdminRestaurant />} />
                 <Route path="agents" element={<AdminAgents />} />
