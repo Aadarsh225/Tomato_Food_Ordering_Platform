@@ -1,14 +1,15 @@
 import { Check } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import TrackMap from '../TrackMap.jsx';
-import { Bill, CallLink, VegMark, clock, formatSlot, formatTime, statusLabels } from '../Bits.jsx';
+import { Bill, CallLink, VegMark, clock, formatSlot, formatTime, paymentMethod, paymentState, statusLabels } from '../Bits.jsx';
 import Chat from '../Chat.jsx';
 import { useCart } from '../cart.jsx';
 import { MINUTES_PER_KM, kmLeft } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad, useNow } from '../hooks.js';
+import Pay from '../Pay.jsx';
 import { useAgentPosition } from '../live.jsx';
 import { ReviewForm, Stars } from '../Ratings.jsx';
 
@@ -107,6 +108,7 @@ function arrivalText(order, agent, now) {
 
 export function OrderDetails() {
   const { id } = useParams();
+  const justOrdered = Boolean(useLocation().state?.ordered);
   const { data: o, error, reload } = useLoad(`/orders/${encodeURIComponent(id)}`);
   const agent = useAgentPosition(o?.id, o?.agent_name, o?.tracking?.agent);
   const now = useNow();
@@ -128,8 +130,8 @@ export function OrderDetails() {
     setCancelling(false);
   }
 
-  const active = !['delivered', 'cancelled'].includes(o.status);
-  const payment = o.payment_method === 'cod' ? 'Cash on delivery' : 'Online (demo)';
+  const unpaid = o.status === 'awaiting_payment';
+  const active = !unpaid && !['delivered', 'cancelled'].includes(o.status);
   return (
     <>
       <Heading aria-live="polite">{statusLabels[o.status]}</Heading>
@@ -139,9 +141,10 @@ export function OrderDetails() {
           {active && <p className="arrival">{arrivalText(o, agent, now)}</p>}
           {active && o.tracking && <TrackMap tracking={o.tracking} agent={agent} />}
           {o.status === 'cancelled'
-            ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && ' Your payment has been refunded (demo).'}</p>
-            : <Tracker order={o} />}
-          {o.status === 'placed' && <p><button className="button secondary" disabled={cancelling} onClick={cancel}>Cancel order</button></p>}
+            ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && (o.gateway ? ' Your payment has been refunded. Banks can take 5 to 7 days to show it.' : ' Your payment has been refunded (demo).')}{o.payment_status === 'refund_due' && ' Your payment is being refunded.'}</p>
+            : !unpaid && <Tracker order={o} />}
+          {unpaid && <Pay key={o.id} order={o} startNow={justOrdered} reload={reload} />}
+          {(o.status === 'placed' || unpaid) && <p><button className="button secondary" disabled={cancelling} onClick={cancel}>Cancel order</button></p>}
           {active && o.agent_name && <Chat key={o.agent_name} orderId={o.id} name={o.agent_name} unread={o.unread} />}
           {active && (
             <div className="code">
@@ -150,7 +153,8 @@ export function OrderDetails() {
               <p>Give this code to the delivery agent only when you have your food.</p>
             </div>
           )}
-          {!active && <p><OrderAgain order={o} /></p>}
+          {['delivered', 'cancelled'].includes(o.status) && <p><OrderAgain order={o} /></p>}
+          {o.status === 'delivered' && <p><Link to={`/orders/${o.id}/invoice`}>See the invoice</Link></p>}
           {o.status === 'delivered' && !o.review && <ReviewForm order={o} onSaved={reload} />}
           {o.review && (
             <div className="your-review">
@@ -164,7 +168,7 @@ export function OrderDetails() {
             <dt>Order</dt><dd>#{o.id}, {formatTime(o.created_at)}</dd>
             {o.scheduled_for && <><dt>Booked for</dt><dd>{formatSlot(o.scheduled_for)}</dd></>}
             <dt>Deliver to</dt><dd>{o.address}, {o.area}</dd>
-            <dt>Payment</dt><dd>{payment}{o.payment_status !== 'pending' && `, ${o.payment_status}`}</dd>
+            <dt>Payment</dt><dd>{paymentMethod(o)}{paymentState[o.payment_status] && `, ${paymentState[o.payment_status]}`}</dd>
             {o.agent_name && <><dt>Delivery agent</dt><dd>{o.agent_name}{o.agent_phone && <><br /><CallLink who={o.agent_name} phone={o.agent_phone} /></>}</dd></>}
             {o.note && <><dt>Note</dt><dd>{o.note}</dd></>}
           </dl>

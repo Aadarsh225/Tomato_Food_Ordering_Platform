@@ -11,6 +11,8 @@ import { favouriteRoutes } from './favourites.js';
 import { kitchenRoutes } from './kitchen.js';
 import { uploadDir } from './menu.js';
 import { orderRoutes } from './orders.js';
+import { passwordResetRoutes } from './password-reset.js';
+import { razorpayIsSetUp } from './payments.js';
 import { restaurantRoutes } from './restaurants.js';
 import { addSampleOptions, pinSamples, seedIfEmpty } from './seed.js';
 
@@ -30,6 +32,9 @@ const securityHeaders = {
 };
 // Not used in development, where Vite needs inline scripts.
 const contentPolicy = "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+// Razorpay's payment window needs its own script, frame and styles.
+const paymentPolicy = contentPolicy.replace('https://tile.openstreetmap.org', '$& https://*.razorpay.com')
+  + "; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; frame-src https://*.razorpay.com; connect-src 'self' https://*.razorpay.com";
 
 function errorResponse(err) {
   if (err instanceof HttpError) return [err.status, err.message];
@@ -49,12 +54,13 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
   app.use((req, res, next) => {
     res.set(securityHeaders);
-    if (!isDev) res.set('Content-Security-Policy', contentPolicy);
+    if (!isDev) res.set('Content-Security-Policy', razorpayIsSetUp() ? paymentPolicy : contentPolicy);
     next();
   });
   app.use('/api', express.json({ limit: '100kb' }), loadUser);
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/auth', passwordResetRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/agent', agentRoutes);
   app.use('/api/kitchen', kitchenRoutes);

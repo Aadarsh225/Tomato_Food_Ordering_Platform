@@ -43,7 +43,8 @@ kitchenRoutes.get('/', async (req, res) => {
 kitchenRoutes.get('/history', async (req, res) => {
   const { rows } = await query(
     `SELECT o.id, o.status, o.subtotal, o.cancel_reason, o.created_at, ${ITEMS}
-     FROM orders o WHERE o.restaurant_id = $1 AND NOT o.status = ANY($2) ORDER BY o.id DESC LIMIT 100`,
+     FROM orders o WHERE o.restaurant_id = $1 AND NOT o.status = ANY($2)
+       AND EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.status = 'placed') ORDER BY o.id DESC LIMIT 100`,
     [req.restaurant.id, KITCHEN],
   );
   res.json(rows);

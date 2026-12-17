@@ -17,7 +17,8 @@ async function tellKitchen(order, title, body) {
 
 const findOrders = async (ids) => {
   const { rows } = await query(
-    `SELECT o.id, o.customer_id, o.agent_id, o.offered_to, o.scheduled_for, o.subtotal, o.cancel_reason, r.name AS restaurant_name, r.owner_id
+    `SELECT o.id, o.customer_id, o.agent_id, o.offered_to, o.scheduled_for, o.subtotal, o.cancel_reason, r.name AS restaurant_name, r.owner_id,
+       EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.status = 'placed') AS was_placed
      FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = ANY($1)`,
     [ids],
   );
@@ -41,7 +42,7 @@ export async function sendNotifications() {
     if (!order) continue;
     const byCustomer = order.cancel_reason === 'Cancelled by the customer';
     if (status === 'placed') await tellKitchen(order, `New order #${id}`, `${order.restaurant_name}, ₹${order.subtotal}${order.scheduled_for ? bookedFor(order.scheduled_for) : ''}`);
-    if (status === 'cancelled' && !REJECT_REASONS.includes(order.cancel_reason)) await tellKitchen(order, `Order #${id} was cancelled`, order.cancel_reason);
+    if (status === 'cancelled' && order.was_placed && !REJECT_REASONS.includes(order.cancel_reason)) await tellKitchen(order, `Order #${id} was cancelled`, order.cancel_reason);
     if (order.agent_id && ['ready', 'cancelled'].includes(status)) {
       notifyUser(order.agent_id, { title: status === 'ready' ? 'The food is ready to pick up' : 'Your delivery was cancelled', body: `${order.restaurant_name}, order #${id}`, url: '/agent' });
     }

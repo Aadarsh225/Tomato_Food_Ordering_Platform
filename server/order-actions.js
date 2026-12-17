@@ -41,11 +41,11 @@ export async function lockAgent(db, id) {
 export const addEvent = (db, orderId, status, message) =>
   db.query('INSERT INTO order_events (order_id, status, message) VALUES ($1, $2, $3)', [orderId, status, message]);
 
-/** A paid order is marked refunded. Payment is simulated, so no money moves. */
+/** A Razorpay payment is refunded by payments.js. A demo payment is only marked, since no money moved. */
 export async function cancelOrder(db, orderId, reason) {
   await db.query(
     `UPDATE orders SET status = 'cancelled', cancel_reason = $1, offered_to = NULL, offer_expires_at = NULL, agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL,
-       payment_status = CASE WHEN payment_status = 'paid' THEN 'refunded' ELSE payment_status END
+       payment_status = CASE WHEN payment_status = 'paid' AND gateway IS NOT NULL THEN 'refund_due' WHEN payment_status = 'paid' THEN 'refunded' ELSE payment_status END
      WHERE id = $2`,
     [reason, orderId],
   );

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { clock, formatSlot, formatTime, statusLabels } from '../Bits.jsx';
+import { clock, formatSlot, formatTime, paymentMethod, paymentState, statusLabels } from '../Bits.jsx';
 import { distanceKm, formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
@@ -76,7 +76,7 @@ function CancelForm({ order, busy, onCancel, onClose }) {
       <label className="field">
         <span>Why are you cancelling?</span>
         <input name="reason" required autoFocus minLength={3} maxLength={200} />
-        <small>The customer will see this.{order.payment_status === 'paid' && ' Their demo payment will be marked as refunded.'}</small>
+        <small>The customer will see this.{order.payment_status === 'paid' && (order.gateway ? ' Their payment will be refunded.' : ' Their demo payment will be marked as refunded.')}</small>
       </label>
       <div className="row">
         <button className="button" disabled={busy}>Cancel order</button>
@@ -110,7 +110,7 @@ function OrderCard({ order: o, agents, onAction }) {
     <li className="order-card">
       <div>
         <h2>#{o.id} · {o.restaurant_name}</h2>
-        <p>{formatTime(o.created_at)} · ₹{o.total} · {o.payment_method === 'cod' ? 'Cash on delivery' : `Online (demo), ${o.payment_status}`}{o.tip > 0 && ` · includes ₹${o.tip} tip`}</p>
+        <p>{formatTime(o.created_at)} · ₹{o.total} · {paymentMethod(o)}{o.payment_method === 'online' && paymentState[o.payment_status] && `, ${paymentState[o.payment_status]}`}{o.tip > 0 && ` · includes ₹${o.tip} tip`}</p>
         {o.scheduled_for && <p className="booked">Booked for {formatSlot(o.scheduled_for)}</p>}
         <ul className="summary">{o.items.map((i) => <li key={i.id}>{i.quantity} × {i.name}</li>)}</ul>
         {o.note && <p>Note: {o.note}</p>}

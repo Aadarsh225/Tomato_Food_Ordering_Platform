@@ -6,7 +6,8 @@ import { pool, query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
-import { ITEMS, cancelOrder, lockOrder } from './order-actions.js';
+import { ITEMS, addEvent, cancelOrder, lockOrder } from './order-actions.js';
+import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
 import { availableDishes, priceCart, priceItem } from './pricing.js';
 import { saveReview } from './reviews.js';
 import { openSlots, readSlot } from './schedule.js';
@@ -40,6 +41,8 @@ orderRoutes.get('/slots', async (req, res) => {
   res.json(openSlots(rows[0].eta_minutes));
 });
 
+orderRoutes.get('/payment-options', (req, res) => res.json(paymentOptions()));
+
 orderRoutes.use(requireRole('customer'));
 
 orderRoutes.post('/', async (req, res) => {
@@ -69,15 +72,16 @@ orderRoutes.post('/', async (req, res) => {
 
     const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant.eta_minutes);
 
-    // Online payment is simulated: no money moves, and the order is simply marked paid.
+    // With Razorpay, the order waits for the payment. A demo payment is simply marked paid.
+    const gateway = paymentMethod === 'online' && razorpayIsSetUp() ? 'razorpay' : null;
     const { rows: [order] } = await db.query(
       `INSERT INTO orders (customer_id, restaurant_id, address, area, note, payment_method, payment_status,
-         subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km, tip, scheduled_for, starts_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+         subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km, tip, scheduled_for, starts_at, gateway, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
        ON CONFLICT (customer_id, request_id) DO NOTHING RETURNING id`,
-      [req.user.id, bill.restaurant.id, address.line, address.area, note, paymentMethod, paymentMethod === 'online' ? 'paid' : 'pending',
+      [req.user.id, bill.restaurant.id, address.line, address.area, note, paymentMethod, paymentMethod === 'online' && !gateway ? 'paid' : 'pending',
         bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total, bill.coupon_code,
-        String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng, bill.distance_km, bill.tip, scheduledFor, startsAt],
+        String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng, bill.distance_km, bill.tip, scheduledFor, startsAt, gateway, gateway ? 'awaiting_payment' : 'placed'],
     );
     if (!order) return findExisting(db);
 
@@ -87,7 +91,7 @@ orderRoutes.post('/', async (req, res) => {
         [order.id, line.id, line.name, line.price, line.quantity, line.is_veg, line.size, line.addons],
       );
     }
-    await db.query("INSERT INTO order_events (order_id, status, message) VALUES ($1, 'placed', 'Order placed')", [order.id]);
+    if (!gateway) await addEvent(db, order.id, 'placed', 'Order placed');
     return order.id;
   });
   notifyChange(req.user.id);
@@ -96,10 +100,10 @@ orderRoutes.post('/', async (req, res) => {
 });
 
 const orderSelect = `
-  SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.subtotal, o.discount,
+  SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.discount,
     o.distance_km, o.delivery_fee, o.tax, o.tip, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by, o.scheduled_for,
-    a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone,
+    a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,
     ${ITEMS}, ${unreadBy('customer')},
     (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment)
      FROM reviews v WHERE v.order_id = o.id) AS review
@@ -142,10 +146,23 @@ async function lockMyOrder(db, req) {
   return order;
 }
 
+async function findMyOrder(req) {
+  const { rows } = isId(req.params.id) ? await query('SELECT * FROM orders WHERE id = $1 AND customer_id = $2', [req.params.id, req.user.id]) : { rows: [] };
+  if (!rows[0]) throw new HttpError(404, 'Order not found.');
+  return rows[0];
+}
+
+orderRoutes.post('/:id/payment', async (req, res) => res.json(await openPayment(await findMyOrder(req), req.user)));
+
+orderRoutes.post('/:id/payment/confirm', async (req, res) => {
+  await confirmPayment(await findMyOrder(req), req.body);
+  res.status(204).end();
+});
+
 orderRoutes.post('/:id/cancel', async (req, res) => {
   await transaction(async (db) => {
     const order = await lockMyOrder(db, req);
-    if (order.status !== 'placed') throw new HttpError(409, 'This order has been confirmed, so it can no longer be cancelled here.');
+    if (!['awaiting_payment', 'placed'].includes(order.status)) throw new HttpError(409, 'This order has been confirmed, so it can no longer be cancelled here.');
     await cancelOrder(db, order.id, 'Cancelled by the customer');
   });
   notifyChange(req.user.id);

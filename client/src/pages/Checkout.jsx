@@ -1,4 +1,4 @@
-import { startTransition, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Addresses from '../Addresses.jsx';
 import { api } from '../api.js';
@@ -56,6 +56,9 @@ export default function Checkout() {
   const [requestId] = useState(newRequestId);
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [note, setNote] = useState('');
+  const [options, setOptions] = useState(null);
+  // If this fails, ordering still works; only the description of online payment is missing.
+  useEffect(() => { api('/orders/payment-options').then(setOptions).catch(() => {}); }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -73,7 +76,7 @@ export default function Checkout() {
       });
       // Together, so the empty cart is never shown before the order page.
       startTransition(() => {
-        navigate(`/orders/${id}`, { replace: true });
+        navigate(`/orders/${id}`, { replace: true, state: { ordered: true } });
         clear();
       });
     } catch (err) {
@@ -107,7 +110,7 @@ export default function Checkout() {
             <h2>Pay with</h2>
             <ul className="options">
               <li><label><input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} /><span><strong>Cash on delivery</strong><br />Pay the delivery agent when your food arrives</span></label></li>
-              <li><label><input type="radio" name="payment" checked={paymentMethod === 'online'} onChange={() => setPaymentMethod('online')} /><span><strong>Pay online (demo)</strong><br />No card is needed and no money is taken</span></label></li>
+              <li><label><input type="radio" name="payment" checked={paymentMethod === 'online'} onChange={() => setPaymentMethod('online')} /><span><strong>Pay online{options?.online === 'demo' && ' (demo)'}</strong><br />{options && (options.online === 'demo' ? 'No card is needed and no money is taken' : `UPI, card or net banking with Razorpay${options.isTest ? '. Test mode, so no money is taken' : ''}`)}</span></label></li>
             </ul>
           </section>
           <section className="step">

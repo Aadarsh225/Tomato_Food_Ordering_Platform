@@ -21,8 +21,10 @@ import Checkout from './pages/Checkout.jsx';
 import { KitchenAccount, KitchenHistory, KitchenMenu } from './pages/KitchenPages.jsx';
 import KitchenOrders from './pages/KitchenOrders.jsx';
 import Home from './pages/Home.jsx';
+import Invoice from './pages/Invoice.jsx';
 import Login from './pages/Login.jsx';
 import { OrderDetails, OrderList } from './pages/Orders.jsx';
+import { ForgotPassword, ResetPassword } from './pages/ResetPassword.jsx';
 import Restaurant from './pages/Restaurant.jsx';
 import Signup from './pages/Signup.jsx';
 
@@ -114,14 +116,17 @@ export default function App() {
             </Route>
             <Route element={<GuestOnly />}>
               <Route path="login" element={<Login />} />
+              <Route path="forgot-password" element={<ForgotPassword />} />
               <Route path="signup" element={<Signup key="customer" role="customer" />} />
               <Route path="signup/agent" element={<Signup key="agent" role="agent" />} />
             </Route>
+            <Route path="reset-password" element={<ResetPassword />} />
             <Route element={<RequireRole role="customer" />}>
               <Route path="account" element={<Account />} />
               <Route path="checkout" element={<Checkout />} />
               <Route path="orders" element={<OrderList />} />
               <Route path="orders/:id" element={<OrderDetails />} />
+              <Route path="orders/:id/invoice" element={<Invoice />} />
             </Route>
             <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /><Route path="agent/earnings" element={<AgentEarnings />} /></Route>
             <Route path="kitchen" element={<RequireRole role="restaurant" />}>

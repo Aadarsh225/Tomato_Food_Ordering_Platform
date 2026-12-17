@@ -12,7 +12,8 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Put a pin on the map for each saved address
 - Keep favourite restaurants, choose sizes and add-ons, and order a past meal again
 - Get food as soon as possible or at a chosen time in the next three days, and tip the delivery agent
-- Order with a cart, coupons, saved addresses, and cash on delivery or a demo online payment
+- Order with a cart, coupons, saved addresses, and cash on delivery or online payment with Razorpay
+- Print an invoice, and reset a forgotten password by email
 - Watch the delivery agent move on a map, with an updating arrival time
 - Chat with the delivery agent, and get a note when the order moves on
 - Follow the order live, cancel it before it is confirmed, and rate the food and delivery
@@ -84,6 +85,14 @@ You need [Node.js](https://nodejs.org) 22.13 or newer and a running [PostgreSQL]
 
 The first start creates the `tomato` database, its tables, the admin account and eight sample restaurants. Later starts keep your data.
 
+## Online payment and email
+
+The app works without these. Paying online is then a demo that moves no money, and passwords cannot be reset by email. Add the details to `.env`, then restart.
+
+- **Razorpay:** create a free account at [razorpay.com](https://razorpay.com) and switch its dashboard to **Test Mode**. Generate an API key and copy its two parts into `RAZORPAY_KEY_ID` (it starts with `rzp_test_`) and `RAZORPAY_KEY_SECRET`. Razorpay's documentation lists [test cards and UPI IDs](https://razorpay.com/docs/payments/payments/test-card-details/).
+- **Email:** for Gmail, turn on 2-Step Verification, then create an [app password](https://myaccount.google.com/apppasswords). Put the address in `EMAIL_USER` and the app password in `EMAIL_PASSWORD`. For another mail service, also set `EMAIL_HOST` and `EMAIL_PORT`.
+- **Address:** links in emails lead to `http://localhost:5000` unless `APP_URL` is set.
+
 ## Log in
 
 Everyone logs in on the same page and is taken to their own area.
@@ -140,6 +149,7 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 | `npm run build`, then `npm start` | Builds the pages and runs the production version |
 
 - **Fees:** delivery charges, agent pay and tax are at the top of `server/pricing.js`. Up to 3 km, delivery costs ₹35 and the agent earns ₹40. Each further kilometre adds ₹6 to both. Delivery is free to the customer from ₹499, and the agent is still paid.
+- **Payments:** `server/payments.js` creates, checks and refunds Razorpay payments. An order stays hidden from the restaurant until it is paid, and is cancelled after 15 minutes without a payment. Razorpay receives the amount, the order number, and the customer's name, email and phone number.
 - **Notifications:** `server/notify.js` decides who is told what. Orders for a restaurant without a login go to the admins. They reach only open Tomato tabs.
 - **Chat:** only the customer and their current agent can read it, and it closes when the order ends. The messages stay in the `messages` table.
 - **Tips:** the whole tip goes to the agent and counts in their earnings. It is not taxed, discounted or counted as sales.
@@ -158,10 +168,12 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 
 - Distances, and the fees based on them, are straight lines, not road distances. Delivery is limited to Bhubaneswar, set in `server/geo.js` and `client/src/geo.js`.
 - Restaurants have no opening hours, only an open or closed switch. Booking needs the restaurant to be open when the order is placed.
-- Online payment is a demo. No money moves.
+- Online payment has been built for Razorpay's Test Mode. Have the payment code reviewed before using live keys.
+- Razorpay cannot call the app, so it asks Razorpay instead. A payment that a bank approves more than 15 minutes after ordering is not noticed and has to be refunded from the Razorpay dashboard.
+- Invoices are simple receipts without a GST number.
 - Agents must keep the page open and the screen on to share their location. Arrival times assume about 20 km/h and do not know about traffic.
 - Notifications stop when the browser or every Tomato tab is closed. On phones they appear only inside the page.
-- No emails or text messages are sent, so nobody can reset a forgotten password by email. Customers and restaurants can change a password they know, and an admin can set a new one for a restaurant.
+- The only emails are password reset links. No text messages are sent. An admin can also set a new password for a restaurant.
 - Each restaurant has one login, and its staff share it. Restaurants without one are run by the admins.
 - The security checks were done during development. Arrange an independent review before using it with real customers.
 

@@ -4,6 +4,7 @@ import express from 'express';
 import { createApp, prepareDatabase } from './app.js';
 import { startDispatch } from './dispatch.js';
 import { startLive } from './live.js';
+import { startPayments } from './payments.js';
 
 const isDev = process.argv.includes('--dev');
 const port = Number(process.env.PORT) || 5000;
@@ -45,4 +46,5 @@ const server = createServer(createApp({ mountFrontend, isDev }));
 server.on('error', explainAndExit);
 startLive(server);
 startDispatch();
+startPayments();
 server.listen(port, host, () => console.log(`Tomato is running at http://localhost:${port}`));

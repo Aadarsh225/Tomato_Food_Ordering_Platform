@@ -6,11 +6,12 @@ export default function Login() {
   return (
     <AuthForm
       title="Log in"
-      intro="Customers, delivery agents and admins all log in here."
+      intro="Customers, restaurants, delivery agents and admins all log in here."
       image="/images/pizza.jpg"
       endpoint="/auth/login"
       submit="Log in"
       footer={<>
+        <p><Link to="/forgot-password">Forgot your password?</Link></p>
         <p>New to Tomato? <Link to="/signup" state={state}>Create an account</Link></p>
         <p>Want to deliver? <Link to="/signup/agent">Apply as a delivery agent</Link></p>
       </>}

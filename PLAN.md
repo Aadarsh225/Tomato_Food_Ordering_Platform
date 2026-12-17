@@ -2,13 +2,13 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-Days 1 to 17 are complete. See the [README](README.md) to run the app.
+All 18 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
 ## How an order moves
 
-Placed → Confirmed → Preparing → Ready → Picked up → Delivered
+(Waiting for payment →) Placed → Confirmed → Preparing → Ready → Picked up → Delivered
 
 - The restaurant accepts the order with a cooking time, then marks it ready. The admin does this for restaurants without a login.
 - Once confirmed, the order is offered to the nearest online agent who is free, for 45 seconds.
@@ -49,5 +49,5 @@ Placed → Confirmed → Preparing → Ready → Picked up → Delivered
 
 ## Not included
 
-- Real payments: "pay online" is simulated. Cash on delivery works as a normal order.
-- SMS or email notifications.
+- Live payments: Razorpay is used in Test Mode. Without keys, "pay online" is simulated.
+- Order updates by SMS or email. Notifications appear in the app and the browser.
