@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { Router } from 'express';
 import { requireRole } from './auth.js';
+import { unreadBy } from './chat.js';
 import { pool, query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
@@ -99,7 +100,7 @@ const orderSelect = `
     o.distance_km, o.delivery_fee, o.tax, o.tip, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by, o.scheduled_for,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone,
-    ${ITEMS},
+    ${ITEMS}, ${unreadBy('customer')},
     (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment)
      FROM reviews v WHERE v.order_id = o.id) AS review
   FROM orders o JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users a ON a.id = o.agent_id

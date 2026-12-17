@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import TrackMap from '../TrackMap.jsx';
 import { Bill, CallLink, VegMark, clock, formatSlot, formatTime, statusLabels } from '../Bits.jsx';
+import Chat from '../Chat.jsx';
 import { useCart } from '../cart.jsx';
 import { MINUTES_PER_KM, kmLeft } from '../geo.js';
 import Heading from '../Heading.jsx';
@@ -141,6 +142,7 @@ export function OrderDetails() {
             ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && ' Your payment has been refunded (demo).'}</p>
             : <Tracker order={o} />}
           {o.status === 'placed' && <p><button className="button secondary" disabled={cancelling} onClick={cancel}>Cancel order</button></p>}
+          {active && o.agent_name && <Chat key={o.agent_name} orderId={o.id} name={o.agent_name} unread={o.unread} />}
           {active && (
             <div className="code">
               <p>Delivery code</p>

@@ -6,7 +6,8 @@ const userRoom = (id) => `user:${id}`;
 
 /**
  * Live messages only tell a page to reload through the API, so access rules stay in one
- * place. The exception is an agent's position, which changes too often to reload for.
+ * place. The exceptions are an agent's position, which changes too often to reload for, and
+ * notifications, which go to one person.
  */
 export function startLive(httpServer) {
   io = new Server(httpServer, { serveClient: false, maxHttpBufferSize: 10_000 });
@@ -33,5 +34,9 @@ export function notifyChange(customerId) {
 /** Sends an agent's position to admins and to the customer waiting for them, and to nobody else. */
 export const sendLocation = (customerId, location) => io?.to(['admins', userRoom(customerId)]).emit('location', location);
 
+/** Shows one person a notification: { title, body, url }, with `chat` set to the order ID for a chat message. */
+export const notifyUser = (userId, note) => io?.to(userRoom(userId)).emit('notify', note);
+/** Tells one person's own pages to reload. */
+export const notifyOwnPages = (userId) => io?.to(userRoom(userId)).emit('changed');
 export const notifyAccount = (userId) => io?.to(userRoom(userId)).emit('account');
 export const disconnectUser = (userId) => io?.in(userRoom(userId)).disconnectSockets(true);

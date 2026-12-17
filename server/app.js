@@ -4,6 +4,7 @@ import { addressRoutes } from './addresses.js';
 import { adminRoutes } from './admin.js';
 import { agentRoutes } from './agent.js';
 import { authRoutes, ensureAdmin, loadUser } from './auth.js';
+import { chatRoutes } from './chat.js';
 import { ensureDatabase, query } from './db.js';
 import { HttpError } from './errors.js';
 import { favouriteRoutes } from './favourites.js';
@@ -59,6 +60,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/kitchen', kitchenRoutes);
   app.use('/api/restaurants', restaurantRoutes);
   app.use('/api/addresses', addressRoutes);
+  app.use('/api/chat', chatRoutes);
   app.use('/api/favourites', favouriteRoutes);
   app.use('/api/orders', orderRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

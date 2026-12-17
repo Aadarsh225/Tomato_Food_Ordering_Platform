@@ -4,6 +4,7 @@ export const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up']
 /** Stages at which a delivery agent can be found or changed. */
 export const OFFERABLE = ['confirmed', 'preparing', 'ready'];
 export const MAX_CODE_ATTEMPTS = 5;
+export const REJECT_REASONS = ['The kitchen is too busy', 'A dish has run out', 'The restaurant is closing'];
 export const KITCHEN_MESSAGES = {
   confirmed: 'Order confirmed',
   preparing: 'The kitchen is preparing your food',

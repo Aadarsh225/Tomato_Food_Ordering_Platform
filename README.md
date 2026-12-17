@@ -14,10 +14,12 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Get food as soon as possible or at a chosen time in the next three days, and tip the delivery agent
 - Order with a cart, coupons, saved addresses, and cash on delivery or a demo online payment
 - Watch the delivery agent move on a map, with an updating arrival time
+- Chat with the delivery agent, and get a note when the order moves on
 - Follow the order live, cancel it before it is confirmed, and rate the food and delivery
 
 **Restaurants**
 - Accept an order with a cooking time, ask for more minutes, or reject it with a reason
+- Get a note for each new order
 - Mark food as ready, see which agent will collect it, and call them
 - Edit the menu with sizes and add-ons, mark dishes sold out, and stop or start taking orders
 - See today's sales and past orders
@@ -27,7 +29,7 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Share a live location during a delivery, or run a demo ride to try tracking on one computer
 - Complete a delivery with the 4-digit code the customer gives them
 - Follow turn-by-turn directions to the restaurant and then the customer, or open them in Google Maps
-- Call the customer with one tap
+- Call or message the customer, and get a note about offers, messages and food that is ready
 - See earnings by day and week, cash collected, ratings and past deliveries
 
 **Admins**
@@ -138,6 +140,8 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 | `npm run build`, then `npm start` | Builds the pages and runs the production version |
 
 - **Fees:** delivery charges, agent pay and tax are at the top of `server/pricing.js`. Up to 3 km, delivery costs ₹35 and the agent earns ₹40. Each further kilometre adds ₹6 to both. Delivery is free to the customer from ₹499, and the agent is still paid.
+- **Notifications:** `server/notify.js` decides who is told what. Orders for a restaurant without a login go to the admins. They reach only open Tomato tabs.
+- **Chat:** only the customer and their current agent can read it, and it closes when the order ends. The messages stay in the `messages` table.
 - **Tips:** the whole tip goes to the agent and counts in their earnings. It is not taxed, discounted or counted as sales.
 - **Booked orders:** delivery times and notice are in `server/schedule.js`. A booked order can be started once the restaurant's usual delivery time is all that is left.
 - **Offers:** `server/dispatch.js` decides who is asked. `OFFER_SECONDS` is the time to answer. Once every free agent has been asked, the order opens to all online agents.
@@ -156,6 +160,7 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 - Restaurants have no opening hours, only an open or closed switch. Booking needs the restaurant to be open when the order is placed.
 - Online payment is a demo. No money moves.
 - Agents must keep the page open and the screen on to share their location. Arrival times assume about 20 km/h and do not know about traffic.
+- Notifications stop when the browser or every Tomato tab is closed. On phones they appear only inside the page.
 - No emails or text messages are sent, so nobody can reset a forgotten password by email. Customers and restaurants can change a password they know, and an admin can set a new one for a restaurant.
 - Each restaurant has one login, and its staff share it. Restaurants without one are run by the admins.
 - The security checks were done during development. Arrange an independent review before using it with real customers.

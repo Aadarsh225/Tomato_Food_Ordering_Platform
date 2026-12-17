@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { weekOfEarnings } from './agent-earnings.js';
 import { requireRole } from './auth.js';
+import { unreadBy } from './chat.js';
 import { query, transaction } from './db.js';
 import { OFFER_SECONDS, goOffline, offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
@@ -28,7 +29,7 @@ agentRoutes.get('/', async (req, res) => {
     query(
       `SELECT o.id, o.status, o.address, o.area, o.lat, o.lng, o.note, o.payment_method, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by,
          o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
-         c.name AS customer_name, c.phone AS customer_phone, ${ITEMS}
+         c.name AS customer_name, c.phone AS customer_phone, ${ITEMS}, ${unreadBy('agent')}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
        WHERE o.agent_id = $1 AND o.status = ANY($2)`,
       [me, ACTIVE, MAX_CODE_ATTEMPTS],

@@ -437,3 +437,20 @@ p.map { display: grid; place-items: center; }
 .option-rows small { color: var(--muted); }
 .order-card .booked, .job .booked { color: #8a5200; font-weight: 600; }
 .edit-form { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 3000; display: grid; gap: .6rem; width: min(340px, 100vw - 2rem); padding: 0; list-style: none; }
+.toasts li { display: flex; border-radius: 12px; background: var(--ink); color: #fff; box-shadow: 0 4px 18px #2a1a1755; }
+.toast, .toast-close { border: 0; background: none; color: inherit; cursor: pointer; }
+.toast { display: grid; flex: 1; min-width: 0; padding: .8rem 0 .8rem 1rem; text-align: left; }
+.toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast-close { display: grid; place-items: center; width: 44px; }
+.toasts :focus-visible { outline-color: #fff; outline-offset: -4px; }
+.ask { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; padding: .7rem 1rem; border: 1px solid #eadfdc; border-radius: 12px; }
+.ask p { flex: 1 1 14rem; }
+.chat-box { margin-top: .8rem; }
+.chat { max-width: 480px; margin-top: .8rem; padding: 1rem; border: 1px solid #cdbfbb; border-radius: 16px; }
+.chat ul { display: grid; align-content: start; gap: .5rem; max-height: 300px; margin-bottom: .8rem; padding: 0; overflow-y: auto; list-style: none; }
+.chat li { justify-self: start; max-width: 85%; padding: .5rem .8rem; border-radius: 12px; background: #f6efed; overflow-wrap: anywhere; }
+.chat li.mine { justify-self: end; background: #fbd9d3; }
+.chat li.chat-empty { padding: 0; background: none; color: var(--muted); }
+.chat time { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.chat input { flex: 1; min-width: 0; padding: .6rem .8rem; border: 1px solid #9c8a85; border-radius: 10px; }

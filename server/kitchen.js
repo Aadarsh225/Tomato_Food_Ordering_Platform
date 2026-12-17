@@ -6,11 +6,10 @@ import { HttpError } from './errors.js';
 import { isId, readInt } from './input.js';
 import { notifyChange } from './live.js';
 import { MENU_COLUMNS, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
-import { ITEMS, KITCHEN_MESSAGES, addEvent, cancelOrder, lockOrder, requireDue } from './order-actions.js';
+import { ITEMS, KITCHEN_MESSAGES, REJECT_REASONS, addEvent, cancelOrder, lockOrder, requireDue } from './order-actions.js';
 
 export const kitchenRoutes = Router();
 const KITCHEN = ['placed', 'confirmed', 'preparing', 'ready'];
-const REJECT_REASONS = ['The kitchen is too busy', 'A dish has run out', 'The restaurant is closing'];
 const TODAY = "(o.delivered_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date";
 
 kitchenRoutes.use(requireRole('restaurant'));

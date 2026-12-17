@@ -182,3 +182,22 @@ CREATE TABLE IF NOT EXISTS favourites (
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS tip INTEGER NOT NULL DEFAULT 0;
 -- For orders booked ahead: when the customer wants the food, and when the kitchen can start.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS scheduled_for TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ;
+
+-- FALSE until the people concerned have been told. Events from before notifications existed count as told.
+ALTER TABLE order_events ADD COLUMN IF NOT EXISTS notified BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE order_events ALTER COLUMN notified SET DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS order_events_new_idx ON order_events (id) WHERE NOT notified;
+-- The agent last told about this order's offer.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS offer_told INTEGER;
+
+-- Chat between a customer and the agent on their order. A new agent does not see the previous one's messages.
+CREATE TABLE IF NOT EXISTS messages (
+  id         SERIAL PRIMARY KEY,
+  order_id   INTEGER NOT NULL REFERENCES orders ON DELETE CASCADE,
+  agent_id   INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  from_agent BOOLEAN NOT NULL,
+  text       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  read_at    TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS messages_order_idx ON messages (order_id);

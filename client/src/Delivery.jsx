@@ -1,6 +1,7 @@
 import { Navigation } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
+import Chat from './Chat.jsx';
 import { CallLink, clock, formatSlot, paymentText } from './Bits.jsx';
 import { MINUTES_PER_KM, formatKm, hasPin, progressAlong } from './geo.js';
 import { useSharing } from './sharing.js';
@@ -112,6 +113,7 @@ export default function Delivery({ delivery: d, busy, act }) {
         <a className="button secondary call" href={googleMaps(stop)} target="_blank" rel="noreferrer"><Navigation size={17} aria-hidden /> Open in Google Maps</a>
         <CallLink who={d.customer_name} phone={d.customer_phone} />
       </div>
+      <Chat key={`chat ${d.id}`} orderId={d.id} name={d.customer_name} unread={d.unread} />
       {d.tracking && <Guide key={d.id} delivery={d} />}
       {['confirmed', 'preparing'].includes(d.status) && <p role="status">The kitchen is still working on this order. {d.ready_by ? `The food should be ready around ${clock(d.ready_by)}.` : 'You can pick it up once it is ready.'}</p>}
       {d.status === 'ready' && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/pickup`)}>I have picked it up</button>}

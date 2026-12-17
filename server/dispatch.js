@@ -1,6 +1,7 @@
 import { query, transaction } from './db.js';
 import { distanceKm } from './geo.js';
 import { notifyChange } from './live.js';
+import { sendNotifications, tellOrdersDue } from './notify.js';
 import { OFFERABLE } from './order-actions.js';
 
 export const OFFER_SECONDS = 45;
@@ -61,18 +62,22 @@ let checkedUntil = null;
 /** Tells everyone when an order booked for later can be started. */
 export async function announceDueOrders() {
   const { rows: [{ now, due }] } = await query(
-    "SELECT now(), EXISTS (SELECT 1 FROM orders WHERE status = 'placed' AND starts_at > $1 AND starts_at <= now()) AS due", [checkedUntil],
+    "SELECT now(), ARRAY(SELECT id FROM orders WHERE status = 'placed' AND starts_at > $1 AND starts_at <= now()) AS due", [checkedUntil],
   );
   checkedUntil = now;
-  if (due) notifyChange();
-  return due;
+  if (due.length) {
+    notifyChange();
+    await tellOrdersDue(due);
+  }
+  return due.length > 0;
 }
 
-/** Checks for expired offers and booked orders until the app stops. Offers are timed in the database, so a restart loses nothing. */
+/** Checks for expired offers, booked orders and new notifications until the app stops. Offers are timed in the database, so a restart loses nothing. */
 export function startDispatch() {
   const check = async () => {
     try { await passOnExpiredOffers(); } catch (err) { console.error('Could not pass on expired offers:', err.message); }
     try { await announceDueOrders(); } catch (err) { console.error('Could not check booked orders:', err.message); }
+    try { await sendNotifications(); } catch (err) { console.error('Could not send notifications:', err.message); }
     setTimeout(check, CHECK_EVERY_MS).unref();
   };
   check();

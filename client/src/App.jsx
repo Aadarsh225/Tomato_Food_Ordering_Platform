@@ -4,6 +4,7 @@ import { AuthProvider, CustomerArea, GuestOnly, RequireRole, homeFor, useAuth } 
 import { CartProvider, useCart } from './cart.jsx';
 import Heading from './Heading.jsx';
 import { LiveConnection } from './live.jsx';
+import Notifications from './Notifications.jsx';
 import { PlaceProvider } from './place.jsx';
 import Account from './pages/Account.jsx';
 import AdminOrders from './pages/AdminOrders.jsx';
@@ -57,6 +58,7 @@ function Layout() {
         </nav>
       </header>
       {error && <p className="wrap error" role="alert">{error}</p>}
+      <Notifications />
       <main className="wrap" id="content" tabIndex={-1}><Outlet /></main>
     </>
   );
