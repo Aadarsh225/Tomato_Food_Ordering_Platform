@@ -5,6 +5,10 @@ const STORAGE_KEY = 'tomato-cart';
 export const MAX_QUANTITY = 20;
 const emptyCart = { restaurantId: null, restaurantName: '', items: [], couponCode: '' };
 
+/** Tells cart lines apart: the same dish with other choices is a separate line. */
+export const lineKey = ({ id, size = null, addons = [] }) => JSON.stringify([id, size, [...addons].sort()]);
+export const choicesText = ({ size, addons = [] }) => [size, ...addons].filter(Boolean).join(', ');
+
 const CartContext = createContext(null);
 export const useCart = () => use(CartContext);
 
@@ -34,21 +38,24 @@ export function CartProvider({ children }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  const quantityOf = (id) => cart.items.find((item) => item.id === id)?.quantity ?? 0;
+  const quantityOf = (key) => cart.items.find((item) => lineKey(item) === key)?.quantity ?? 0;
 
-  function setQuantity(id, quantity) {
+  function setQuantity(key, quantity) {
     setCart((current) => {
       const items = current.items
-        .map((item) => (item.id === id ? { ...item, quantity: Math.min(quantity, MAX_QUANTITY) } : item))
+        .map((item) => (lineKey(item) === key ? { ...item, quantity: Math.min(quantity, MAX_QUANTITY) } : item))
         .filter((item) => item.quantity > 0);
       return items.length ? { ...current, items } : emptyCart;
     });
   }
 
-  function add(restaurant, { id, name, price, is_veg }) {
-    const item = { id, name, price, is_veg, quantity: 1 };
+  /** Adds one of a dish. `price` includes its choices. */
+  function add(restaurant, { id, name, price, is_veg, size = null, addons = [] }) {
+    const item = { id, name, price, is_veg, size, addons, quantity: 1 };
+    const key = lineKey(item);
     const fresh = { ...emptyCart, restaurantId: restaurant.id, restaurantName: restaurant.name, items: [item] };
     if (!cart.items.length) setCart(fresh);
+    else if (cart.restaurantId === restaurant.id && quantityOf(key)) setQuantity(key, quantityOf(key) + 1);
     else if (cart.restaurantId === restaurant.id) setCart({ ...cart, items: [...cart.items, item] });
     else if (confirm(`Your cart has dishes from ${cart.restaurantName}. Replace them with this dish from ${restaurant.name}?`)) setCart(fresh);
   }
@@ -59,6 +66,7 @@ export function CartProvider({ children }) {
     quantityOf,
     setQuantity,
     add,
+    replace: (restaurant, items) => setCart({ ...emptyCart, restaurantId: restaurant.id, restaurantName: restaurant.name, items }),
     setCoupon: (couponCode) => setCart((current) => ({ ...current, couponCode })),
     clear: () => setCart(emptyCart),
   };
@@ -67,15 +75,15 @@ export function CartProvider({ children }) {
 
 export const toOrder = (cart) => ({
   restaurantId: cart.restaurantId,
-  items: cart.items.map(({ id, quantity }) => ({ id, quantity })),
+  items: cart.items.map(({ id, size, addons, quantity }) => ({ id, size, addons, quantity })),
   couponCode: cart.couponCode,
 });
 
 /** The server's bill for the cart, with the delivery fee for one saved address when its ID is given. `bill` is null whenever it does not match the current cart. */
-export function useBill(cart, addressId) {
+export function useBill(cart, addressId, tip = 0) {
   const [result, setResult] = useState({});
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify({ ...toOrder(cart), addressId });
+  const key = JSON.stringify({ ...toOrder(cart), addressId, tip });
 
   useEffect(() => {
     if (!cart.items.length) return;

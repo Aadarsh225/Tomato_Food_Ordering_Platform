@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { clock, formatTime, paymentText, statusLabels } from '../Bits.jsx';
+import { clock, formatSlot, formatTime, paymentText, statusLabels } from '../Bits.jsx';
 import { formatKm } from '../geo.js';
 import Delivery from '../Delivery.jsx';
 import Heading from '../Heading.jsx';
@@ -71,6 +71,8 @@ function Offer({ offer: o, busy, act }) {
   return (
     <li className="job">
       <div className="job-head"><h3>{o.restaurant_name}</h3><strong>Earn ₹{o.earning}</strong></div>
+      {o.tip > 0 && <p>Includes a ₹{o.tip} tip</p>}
+      {o.scheduled_for && <p className="booked">Deliver at {formatSlot(o.scheduled_for)}</p>}
       {o.is_direct && <p className="direct">Offered to you by the admin</p>}
       {o.seconds_left !== null && <Countdown seconds={o.seconds_left} total={o.seconds_total} />}
       <p>{o.restaurant_area} to {o.area}{o.distance_km !== null && `, ${formatKm(o.distance_km)} trip`}</p>

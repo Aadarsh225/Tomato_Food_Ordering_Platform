@@ -412,3 +412,28 @@ p.map { display: grid; place-items: center; }
 .history { max-width: 800px; padding-bottom: 3rem; }
 .board .button { padding-inline: .9rem; }
 .row.actions + [role='status']:not(:empty) { margin-top: .8rem; }
+.card { position: relative; }
+.favourite { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 1px solid #cdbfbb; border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer; }
+.favourite[aria-pressed='true'] { color: var(--tomato); }
+.favourite[aria-pressed='true'] svg { fill: currentColor; }
+.card .favourite { position: absolute; top: .7rem; right: .7rem; }
+.name-row { display: flex; align-items: center; gap: 1rem; margin-bottom: .6rem; }
+.restaurant-head .name-row h1 { margin: 0; }
+.in-cart { margin-left: .8rem; color: var(--leaf); font-weight: 600; }
+.choose { width: min(420px, 100vw - 2rem); max-height: calc(100vh - 2rem); margin: auto; padding: 1.5rem; border: 0; border-radius: 16px; color: var(--ink); }
+.choose::backdrop { background: #2a1a1799; }
+.choose fieldset { margin-bottom: 1.2rem; padding: 0; border: 0; }
+.choose legend, .option-rows legend { padding: 0; font-weight: 600; }
+.choose label { display: flex; align-items: center; gap: .8rem; padding-block: .6rem; border-bottom: 1px solid #eadfdc; cursor: pointer; }
+.choose input { width: 18px; height: 18px; accent-color: var(--tomato); }
+.orders li { border-top: 1px solid #eadfdc; }
+.orders li > a { border: 0; }
+.orders li > .button { margin-bottom: 1.1rem; }
+.step .filters { margin: 0; }
+.option-rows { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: .6rem; min-width: 0; padding: 0; border: 0; }
+.option-rows .row { width: 100%; }
+.option-rows input { min-width: 0; flex: 1; padding: .6rem .7rem; border: 1px solid #9c8a85; border-radius: 10px; }
+.option-rows input[type='number'] { flex: 0 1 6.5rem; }
+.option-rows small { color: var(--muted); }
+.order-card .booked, .job .booked { color: #8a5200; font-weight: 600; }
+.edit-form { grid-template-columns: minmax(0, 1fr); min-width: 0; }

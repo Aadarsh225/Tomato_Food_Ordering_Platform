@@ -6,17 +6,19 @@ import { agentRoutes } from './agent.js';
 import { authRoutes, ensureAdmin, loadUser } from './auth.js';
 import { ensureDatabase, query } from './db.js';
 import { HttpError } from './errors.js';
+import { favouriteRoutes } from './favourites.js';
 import { kitchenRoutes } from './kitchen.js';
 import { uploadDir } from './menu.js';
 import { orderRoutes } from './orders.js';
 import { restaurantRoutes } from './restaurants.js';
-import { pinSamples, seedIfEmpty } from './seed.js';
+import { addSampleOptions, pinSamples, seedIfEmpty } from './seed.js';
 
 export async function prepareDatabase() {
   await ensureDatabase();
   await query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
   await seedIfEmpty();
   await pinSamples();
+  await addSampleOptions();
   await ensureAdmin();
 }
 
@@ -57,6 +59,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/kitchen', kitchenRoutes);
   app.use('/api/restaurants', restaurantRoutes);
   app.use('/api/addresses', addressRoutes);
+  app.use('/api/favourites', favouriteRoutes);
   app.use('/api/orders', orderRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 

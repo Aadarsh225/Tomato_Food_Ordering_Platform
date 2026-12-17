@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
-import { CallLink, clock } from '../Bits.jsx';
+import { CallLink, clock, formatSlot } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad, useNow } from '../hooks.js';
 
@@ -38,6 +38,9 @@ function NewOrderActions({ order: o, reasons, busy, act }) {
       </form>
     );
   }
+  if (!o.is_due) {
+    return <div className="row actions"><button className="button secondary" disabled={busy} aria-label={`Reject order ${o.id}`} onClick={() => setRejecting(true)}>Reject</button></div>;
+  }
   return (
     <form className="accept-form" onSubmit={submit('accept', (f) => ({ minutes: Number(f.get('minutes')) }))}>
       <label>Cooking time{' '}
@@ -63,7 +66,9 @@ function Order({ order: o, reasons, now, reload }) {
   return (
     <li className="job">
       <div className="job-head"><h3>#{o.id} for {o.customer_name}</h3><strong>₹{o.subtotal}</strong></div>
-      {isNew && <p>{age ? `Ordered ${age} min ago` : 'Ordered just now'}</p>}
+      {o.scheduled_for && <p className="booked">Deliver at {formatSlot(o.scheduled_for)}</p>}
+      {!o.is_due && <p>You can start it from {formatSlot(o.starts_at)}.</p>}
+      {isNew && o.is_due && !o.scheduled_for && <p>{age ? `Ordered ${age} min ago` : 'Ordered just now'}</p>}
       {o.status === 'preparing' && <CookingTime readyBy={o.ready_by} now={now} />}
       <ul className="ticket">{o.items.map((i) => <li key={i.id}><strong>{i.quantity} ×</strong> {i.name}</li>)}</ul>
       {o.note && <p className="note">Note: {o.note}</p>}
@@ -84,9 +89,11 @@ function Order({ order: o, reasons, now, reload }) {
 }
 
 const columns = [
-  ['New', ['placed', 'confirmed'], 'New orders appear here on their own.'],
-  ['Cooking', ['preparing'], 'Orders you accept move here.'],
-  ['Ready for pickup', ['ready'], 'Finished orders wait here for the delivery agent.'],
+  ['New', (o) => ['placed', 'confirmed'].includes(o.status) && o.is_due, 'New orders appear here on their own.'],
+  ['Cooking', (o) => o.status === 'preparing', 'Orders you accept move here.'],
+  ['Ready for pickup', (o) => o.status === 'ready', 'Finished orders wait here for the delivery agent.'],
+  // Shown only when there are some.
+  ['Booked for later', (o) => !o.is_due],
 ];
 
 export default function KitchenOrders() {
@@ -113,8 +120,9 @@ export default function KitchenOrders() {
       </p>
       {(opening.error || error) && <p className="error" role="alert">{opening.error || error}</p>}
       <div className="board">
-        {columns.map(([title, statuses, empty]) => {
-          const list = orders.filter((o) => statuses.includes(o.status));
+        {columns.map(([title, belongs, empty]) => {
+          const list = orders.filter(belongs);
+          if (!list.length && !empty) return null;
           return (
             <section key={title}>
               <h2>{title}{list.length > 0 && ` (${list.length})`}</h2>

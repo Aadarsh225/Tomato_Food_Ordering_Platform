@@ -4,7 +4,7 @@ import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
-import { ACTIVE, KITCHEN_MESSAGES, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
+import { ACTIVE, ITEMS, KITCHEN_MESSAGES, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder, requireDue } from './order-actions.js';
 import { trackingFor } from './tracking.js';
 
 // Mounted inside the admin routes, which already require the admin role.
@@ -28,10 +28,9 @@ adminOrderRoutes.get('/', async (req, res) => {
       `SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.total, o.cancel_reason, o.created_at,
          o.code_attempts >= $2 AS code_locked,
          r.name AS restaurant_name, r.area AS restaurant_area, c.name AS customer_name, c.phone AS customer_phone,
-         a.name AS agent_name, a.phone AS agent_phone, f.name AS offered_name, o.offer_expires_at IS NOT NULL AS is_auto_offer, o.distance_km, o.ready_by, r.owner_id IS NOT NULL AS has_kitchen_login,
+         a.name AS agent_name, a.phone AS agent_phone, f.name AS offered_name, o.offer_expires_at IS NOT NULL AS is_auto_offer, o.distance_km, o.ready_by, o.tip, o.scheduled_for, o.starts_at, coalesce(o.starts_at <= now(), TRUE) AS is_due, r.owner_id IS NOT NULL AS has_kitchen_login,
          r.lat AS restaurant_lat, r.lng AS restaurant_lng,
-         (SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'quantity', i.quantity) ORDER BY i.id)
-          FROM order_items i WHERE i.order_id = o.id) AS items,
+         ${ITEMS},
          ARRAY(SELECT u.name FROM order_rejections j JOIN users u ON u.id = j.agent_id
                WHERE j.order_id = o.id AND NOT j.missed ORDER BY j.created_at) AS rejected_by,
          ARRAY(SELECT u.name FROM order_rejections j JOIN users u ON u.id = j.agent_id
@@ -57,6 +56,7 @@ adminOrderRoutes.post('/:id/status', async (req, res) => {
   const customerId = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
     if (order.status !== PREVIOUS[status]) throw new HttpError(409, 'This order has already moved on. The list is now up to date.');
+    requireDue(order);
     await db.query('UPDATE orders SET status = $1 WHERE id = $2', [status, order.id]);
     await addEvent(db, order.id, status, KITCHEN_MESSAGES[status]);
     if (status === 'confirmed') await offerToNearest(db, order.id);

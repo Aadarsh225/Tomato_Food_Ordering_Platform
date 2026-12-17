@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { Bill, QuantityControl, VegMark } from '../Bits.jsx';
-import { useBill, useCart } from '../cart.jsx';
+import { choicesText, lineKey, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
 
@@ -44,6 +44,8 @@ function Coupons({ bill }) {
 export default function Cart() {
   const { cart, setQuantity } = useCart();
   const { address } = usePlace();
+  // Set when this cart was filled from a past order.
+  const missing = useLocation().state?.missing;
   const { bill, lastBill, error, reload } = useBill(cart, address?.id);
 
   if (!cart.items.length) {
@@ -51,7 +53,7 @@ export default function Cart() {
   }
 
   const soldOut = new Set(bill?.unavailable);
-  const currentPrice = new Map(lastBill?.lines.map((line) => [line.id, line.price]));
+  const currentPrice = new Map(bill?.lines.map((line) => [line.index, line.price]));
   const closed = bill && !bill.restaurant.is_open;
   const ready = bill && !closed && !soldOut.size && !bill.coupon_error;
   return (
@@ -60,15 +62,16 @@ export default function Cart() {
       <div className="split">
         <section>
           <h2>From <Link to={`/restaurants/${cart.restaurantId}`}>{cart.restaurantName}</Link></h2>
+          {missing?.length > 0 && <p role="status">No longer available, so not added: {missing.join(', ')}.</p>}
           {closed && <p className="error" role="alert">This restaurant is closed right now.</p>}
           <ul className="lines">
-            {cart.items.map((item) => (
-              <li key={item.id}>
+            {cart.items.map((item, index) => (
+              <li key={lineKey(item)}>
                 <VegMark isVeg={item.is_veg} />
-                <span className="grow">{item.name}{soldOut.has(item.id) && <><br /><strong className="error">Sold out</strong></>}</span>
-                {soldOut.has(item.id)
-                  ? <button className="link danger" onClick={() => setQuantity(item.id, 0)}>Remove</button>
-                  : <><QuantityControl id={item.id} name={item.name} /><span className="amount">₹{(currentPrice.get(item.id) ?? item.price) * item.quantity}</span></>}
+                <span className="grow">{item.name}{choicesText(item) && <><br /><small>{choicesText(item)}</small></>}{soldOut.has(index) && <><br /><strong className="error">Not available now</strong></>}</span>
+                {soldOut.has(index)
+                  ? <button className="link danger" onClick={() => setQuantity(lineKey(item), 0)}>Remove</button>
+                  : <><QuantityControl lineKey={lineKey(item)} name={item.name} /><span className="amount">₹{(currentPrice.get(index) ?? item.price) * item.quantity}</span></>}
               </li>
             ))}
           </ul>

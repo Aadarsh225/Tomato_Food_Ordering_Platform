@@ -1,6 +1,7 @@
 import { HttpError } from './errors.js';
 import { distanceKm } from './geo.js';
-import { isId, text } from './input.js';
+import { isId, readInt, text } from './input.js';
+import { MENU_COLUMNS } from './menu.js';
 
 // For trips up to NEARBY_KM. Each further kilometre, or part of one, adds PER_KM to both.
 const DELIVERY_FEE = 35;
@@ -11,24 +12,53 @@ const FREE_DELIVERY_FROM = 499;
 const TAX_PERCENT = 5;
 const MAX_QUANTITY = 20;
 const MAX_LINES = 30;
+const MAX_TIP = 500;
 
 /** Nothing extra when the distance is unknown, as with addresses saved before map pins existed. */
 const distanceCharge = (km) => Math.ceil(Math.max(0, (km ?? 0) - NEARBY_KM)) * PER_KM;
 export const deliveryFee = (km) => DELIVERY_FEE + distanceCharge(km);
 export const agentEarning = (km) => AGENT_EARNING + distanceCharge(km);
 
+const isOption = (value) => typeof value === 'string' && value.length > 0 && value.length <= 40;
+
+/** The ordered dishes with their choices. The same dish can appear again with other choices. */
 function readItems(items) {
   if (!Array.isArray(items) || !items.length) throw new HttpError(400, 'Your cart is empty.');
   if (items.length > MAX_LINES) throw new HttpError(400, `An order can have up to ${MAX_LINES} different dishes.`);
-  const quantities = new Map();
-  for (const item of items) {
-    if (!isId(item?.id) || quantities.has(Number(item.id))) throw new HttpError(400, 'Your cart has an invalid dish.');
-    if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_QUANTITY) {
-      throw new HttpError(400, `Choose a quantity from 1 to ${MAX_QUANTITY}.`);
-    }
-    quantities.set(Number(item.id), item.quantity);
-  }
-  return quantities;
+  const seen = new Set();
+  return items.map((item) => {
+    const { id, size = null, addons = [], quantity } = item ?? {};
+    const valid = isId(id) && (size === null || isOption(size)) && Array.isArray(addons) && addons.length <= 10
+      && addons.every(isOption) && new Set(addons).size === addons.length;
+    const key = valid && JSON.stringify([Number(id), size, [...addons].sort()]);
+    if (!valid || seen.has(key)) throw new HttpError(400, 'Your cart has an invalid dish.');
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) throw new HttpError(400, `Choose a quantity from 1 to ${MAX_QUANTITY}.`);
+    seen.add(key);
+    return { id: Number(id), size, addons, quantity };
+  });
+}
+
+/** An ordered dish at its current price, or null when the dish or a choice is no longer offered. */
+export function priceItem(dish, { size, addons }) {
+  if (!dish) return null;
+  // A dish ordered without a size is the smallest one, which is the price the menu shows first.
+  const chosen = size === null ? dish.sizes[0] : dish.sizes.find((s) => s.name === size);
+  if (size !== null && !chosen) return null;
+  const extras = addons.map((name) => dish.addons.find((a) => a.name === name));
+  if (extras.includes(undefined)) return null;
+  return {
+    id: dish.id, name: dish.name, is_veg: dish.is_veg, size: chosen?.name ?? null, addons,
+    price: (chosen?.price ?? dish.price) + extras.reduce((sum, a) => sum + a.price, 0),
+  };
+}
+
+/** A restaurant's available dishes by ID. */
+export async function availableDishes(db, restaurantId, ids) {
+  const { rows } = await db.query(
+    `SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 AND is_available AND id = ANY($2::int[])`,
+    [restaurantId, ids],
+  );
+  return new Map(rows.map((dish) => [dish.id, dish]));
 }
 
 async function applyCoupon(db, code, subtotal) {
@@ -44,33 +74,35 @@ async function applyCoupon(db, code, subtotal) {
 /**
  * Works out a bill from current menu prices; nothing the browser says about price is used.
  * `address` sets the delivery distance; without its pin, the fee for a nearby trip is used.
- * Dishes that cannot be ordered are listed in `unavailable` and left out of the totals.
+ * Each line's `index` is its position in `body.items`. Positions that cannot be ordered are in
+ * `unavailable` and left out of the totals. The tip is not taxed or discounted.
  */
 export async function priceCart(db, body, address) {
-  const quantities = readItems(body?.items);
+  const items = readItems(body?.items);
+  const tip = readInt(body.tip ?? 0, 'The tip', 0, MAX_TIP);
   if (!isId(body.restaurantId)) throw new HttpError(404, 'Restaurant not found.');
-  const { rows: [found] } = await db.query('SELECT id, name, is_open, lat, lng FROM restaurants WHERE id = $1', [body.restaurantId]);
+  const { rows: [found] } = await db.query('SELECT id, name, is_open, eta_minutes, lat, lng FROM restaurants WHERE id = $1', [body.restaurantId]);
   if (!found) throw new HttpError(404, 'Restaurant not found.');
   const { lat, lng, ...restaurant } = found;
   const km = distanceKm(address, { lat, lng });
   // Rounded first, so the fee always agrees with the distance shown.
   const distance_km = km === null ? null : Math.round(km * 10) / 10;
 
-  const { rows } = await db.query(
-    `SELECT id, name, price, is_veg FROM menu_items
-     WHERE restaurant_id = $1 AND is_available AND id = ANY($2::int[]) ORDER BY id`,
-    [restaurant.id, [...quantities.keys()]],
-  );
-  const lines = rows.map((item) => ({ ...item, quantity: quantities.get(item.id) }));
-  const onMenu = new Set(rows.map((item) => item.id));
-  const unavailable = [...quantities.keys()].filter((id) => !onMenu.has(id));
+  const dishes = await availableDishes(db, restaurant.id, items.map((item) => item.id));
+  const lines = [];
+  const unavailable = [];
+  items.forEach((item, index) => {
+    const line = priceItem(dishes.get(item.id), item);
+    if (line) lines.push({ ...line, index, quantity: item.quantity });
+    else unavailable.push(index);
+  });
 
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const coupon = await applyCoupon(db, text(body.couponCode).toUpperCase(), subtotal);
   const delivery_fee = subtotal >= FREE_DELIVERY_FROM ? 0 : deliveryFee(distance_km);
   const tax = Math.round(((subtotal - coupon.discount) * TAX_PERCENT) / 100);
   return {
-    restaurant, lines, unavailable, subtotal, ...coupon, distance_km, delivery_fee, tax,
-    total: subtotal - coupon.discount + delivery_fee + tax,
+    restaurant, lines, unavailable, subtotal, ...coupon, distance_km, delivery_fee, tax, tip,
+    total: subtotal - coupon.discount + delivery_fee + tax + tip,
   };
 }

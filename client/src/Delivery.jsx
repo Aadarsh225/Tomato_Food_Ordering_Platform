@@ -1,7 +1,7 @@
 import { Navigation } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
-import { CallLink, clock, paymentText } from './Bits.jsx';
+import { CallLink, clock, formatSlot, paymentText } from './Bits.jsx';
 import { MINUTES_PER_KM, formatKm, hasPin, progressAlong } from './geo.js';
 import { useSharing } from './sharing.js';
 import TrackMap from './TrackMap.jsx';
@@ -105,6 +105,8 @@ export default function Delivery({ delivery: d, busy, act }) {
     <section className="job current">
       <div className="job-head"><h2>{stop.title}</h2><strong>Earn ₹{d.agent_earning}</strong></div>
       <p>{pickedUp ? stop.text : d.restaurant_area}</p>
+      {d.tip > 0 && <p>Includes a ₹{d.tip} tip</p>}
+      {d.scheduled_for && <p className="booked">Deliver at {formatSlot(d.scheduled_for)}</p>}
       {d.note && <p className="note">Note: {d.note}</p>}
       <div className="row actions">
         <a className="button secondary call" href={googleMaps(stop)} target="_blank" rel="noreferrer"><Navigation size={17} aria-hidden /> Open in Google Maps</a>

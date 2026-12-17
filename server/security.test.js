@@ -17,7 +17,7 @@ before(async () => {
 test('every protected route refuses visitors and other roles', async () => {
   const routes = {
     admin: ['/admin/orders', '/admin/agents', '/admin/customers', '/admin/coupons', '/admin/dashboard'],
-    customer: ['/orders', '/orders/1', '/addresses'],
+    customer: ['/orders', '/orders/1', '/orders/1/again', '/addresses', '/favourites'],
     agent: ['/agent'],
     restaurant: ['/kitchen', '/kitchen/menu', '/kitchen/history'],
   };

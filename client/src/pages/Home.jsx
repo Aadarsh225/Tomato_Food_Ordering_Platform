@@ -2,6 +2,7 @@ import { Clock, Leaf, List, Map as MapIcon, MapPin, Search } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { FavouriteButton, useFavourites } from '../Favourites.jsx';
 import { distanceKm, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { PlaceSelect, usePlace } from '../place.jsx';
@@ -54,7 +55,7 @@ function SearchBox({ q, onSearch }) {
   );
 }
 
-function RestaurantCard({ r, as: Tag = 'li' }) {
+function RestaurantCard({ r, favourites, as: Tag = 'li' }) {
   return (
     <Tag className={r.is_open ? 'card' : 'card closed'}>
       <Link to={`/restaurants/${r.id}`}>
@@ -71,11 +72,12 @@ function RestaurantCard({ r, as: Tag = 'li' }) {
           {!r.is_open && <strong>Closed now</strong>}
         </p>
       </Link>
+      <FavouriteButton favourites={favourites} restaurant={r} />
     </Tag>
   );
 }
 
-function RestaurantMap({ restaurants, home }) {
+function RestaurantMap({ restaurants, home, favourites }) {
   const [selectedId, setSelectedId] = useState(null);
   const onMap = restaurants.filter(hasPin);
   const missing = restaurants.length - onMap.length;
@@ -86,7 +88,7 @@ function RestaurantMap({ restaurants, home }) {
         <CityMap restaurants={onMap} home={home} selectedId={selectedId} onSelect={setSelectedId} />
       </Suspense>
       <div className="map-side" aria-live="polite">
-        {selected ? <RestaurantCard r={selected} as="div" /> : <p>Choose a marker to see the restaurant.</p>}
+        {selected ? <RestaurantCard r={selected} favourites={favourites} as="div" /> : <p>Choose a marker to see the restaurant.</p>}
         {missing > 0 && <p>{missing} {missing === 1 ? 'restaurant is' : 'restaurants are'} not on the map yet. Switch to the list to see {missing === 1 ? 'it' : 'them'}.</p>}
       </div>
     </div>
@@ -104,6 +106,8 @@ export default function Home() {
   const sort = params.get('sort') ?? '';
   const showMap = params.get('view') === 'map';
   const places = usePlace();
+  const favourites = useFavourites();
+  const onlyFavourites = params.has('favourites') && favourites.ids !== null;
   const filtered = [...params.keys()].some((key) => key !== 'view');
 
   useEffect(() => {
@@ -119,7 +123,7 @@ export default function Home() {
   // Keep the chosen cuisine listed even when the search has no results for it.
   const cuisines = [...new Set([...(restaurants ?? []).flatMap(cuisinesOf), cuisine])].filter(Boolean).sort();
   const shown = (restaurants ?? [])
-    .filter((r) => (!cuisine || cuisinesOf(r).includes(cuisine)) && (!veg || r.pure_veg) && (!open || r.is_open))
+    .filter((r) => (!cuisine || cuisinesOf(r).includes(cuisine)) && (!veg || r.pure_veg) && (!open || r.is_open) && (!onlyFavourites || favourites.ids.has(r.id)))
     .map((r) => ({ ...r, km: distanceKm(places.place, r) }))
     .sort(Object.hasOwn(sorts, sort) ? sorts[sort] : () => 0);
 
@@ -142,6 +146,7 @@ export default function Home() {
         </select>
         <button className="chip" aria-pressed={veg} onClick={() => setFilter('veg', veg ? '' : '1')}>Pure veg</button>
         <button className="chip" aria-pressed={open} onClick={() => setFilter('open', open ? '' : '1')}>Open now</button>
+        {favourites.ids && <button className="chip" aria-pressed={onlyFavourites} onClick={() => setFilter('favourites', onlyFavourites ? '' : '1')}>Favourites</button>}
         {filtered && <button className="link" onClick={() => clearFilters(showMap)}>Clear all</button>}
       </div>
 
@@ -157,10 +162,10 @@ export default function Home() {
             {showMap ? <><List size={17} aria-hidden /> Show list</> : <><MapIcon size={17} aria-hidden /> Show map</>}
           </button>
           </div>
-          {shown.length === 0 && <p>{filtered ? 'Try another dish, or clear the search and filters.' : 'Please check back soon.'}</p>}
+          {shown.length === 0 && <p>{onlyFavourites && !favourites.ids.size ? 'Choose the heart on a restaurant to keep it here.' : filtered ? 'Try another dish, or clear the search and filters.' : 'Please check back soon.'}</p>}
           {showMap
-            ? <RestaurantMap restaurants={shown} home={places.place} />
-            : <ul className="grid">{shown.map((r) => <RestaurantCard key={r.id} r={r} />)}</ul>}
+            ? <RestaurantMap restaurants={shown} home={places.place} favourites={favourites} />
+            : <ul className="grid">{shown.map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} />)}</ul>}
         </>
       )}
     </>

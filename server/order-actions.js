@@ -10,6 +10,16 @@ export const KITCHEN_MESSAGES = {
   ready: 'Your food is ready for pickup',
 };
 
+/** SQL for an order's dishes. Each name includes its choices, as in "Margherita (Large, Olives)". */
+export const ITEMS = `(SELECT json_agg(json_build_object('id', i.id, 'price', i.price, 'quantity', i.quantity, 'is_veg', i.is_veg,
+    'name', i.name || coalesce(' (' || nullif(concat_ws(', ', i.size, nullif(array_to_string(i.addons, ', '), '')), '') || ')', '')) ORDER BY i.id)
+  FROM order_items i WHERE i.order_id = o.id) AS items`;
+
+/** Refuses to start an order that was booked for later. */
+export function requireDue(order) {
+  if (order.starts_at > new Date()) throw new HttpError(409, `This order is booked for later. It can be started from ${order.starts_at.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}.`);
+}
+
 // Always lock the order before the agent, so two transactions cannot wait on each other.
 
 /** Locks an order so nobody else can change it until the transaction ends. */

@@ -2,12 +2,45 @@ import { startTransition, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Addresses from '../Addresses.jsx';
 import { api } from '../api.js';
-import { Bill } from '../Bits.jsx';
-import { toOrder, useBill, useCart } from '../cart.jsx';
+import { Bill, clock } from '../Bits.jsx';
+import { choicesText, lineKey, toOrder, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
 
 const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+const TIPS = [0, 20, 30, 50, 100];
+const dayOf = (slot) => new Date(slot).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
+
+/** Delivery now, or at a half-hour the server offers. `value` is null for now. */
+function DeliveryTime({ restaurantId, value, onChange }) {
+  const [slots, setSlots] = useState([]);
+  const [error, setError] = useState('');
+  const open = () => {
+    setError('');
+    api(`/orders/slots?restaurantId=${restaurantId}`).then((list) => { setSlots(list); onChange(list[0]); }).catch((err) => setError(err.message));
+  };
+  const days = [...new Set(slots.map(dayOf))];
+  return (
+    <>
+      <ul className="options">
+        <li><label><input type="radio" name="when" checked={!value} onChange={() => onChange(null)} /><strong>As soon as possible</strong></label></li>
+        <li><label><input type="radio" name="when" checked={Boolean(value)} onChange={open} /><span><strong>Schedule for later</strong><br />You can cancel until the restaurant starts</span></label></li>
+      </ul>
+      {error && <p className="error" role="alert">{error}</p>}
+      {value && (
+        <div className="pair">
+          <label className="field"><span>Day</span>
+            <select value={dayOf(value)} onChange={(e) => onChange(slots.find((slot) => dayOf(slot) === e.target.value))}>{days.map((day) => <option key={day}>{day}</option>)}</select>
+          </label>
+          <label className="field"><span>Time</span>
+            <select value={value} onChange={(e) => onChange(e.target.value)}>{slots.filter((slot) => dayOf(slot) === dayOf(value)).map((slot) => <option key={slot} value={slot}>{clock(slot)}</option>)}</select>
+          </label>
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function Checkout() {
   const { cart, clear } = useCart();
@@ -15,7 +48,9 @@ export default function Checkout() {
   const [addressId, setAddressId] = useState(null);
   // The home page and cart then use the same address.
   const select = (id) => { setAddressId(id); if (id) choose({ addressId: id }); };
-  const { bill, lastBill, error: billError, reload } = useBill(cart, addressId);
+  const [tip, setTip] = useState(0);
+  const [scheduledFor, setScheduledFor] = useState(null);
+  const { bill, lastBill, error: billError, reload } = useBill(cart, addressId, tip);
   const navigate = useNavigate();
   // Stays the same across retries, so a lost response cannot lead to two orders.
   const [requestId] = useState(newRequestId);
@@ -34,7 +69,7 @@ export default function Checkout() {
     try {
       const { id } = await api('/orders', {
         method: 'POST',
-        body: { ...toOrder(cart), addressId, paymentMethod, note, requestId, total: bill.total },
+        body: { ...toOrder(cart), addressId, paymentMethod, note, tip, scheduledFor, requestId, total: bill.total },
       });
       // Together, so the empty cart is never shown before the order page.
       startTransition(() => {
@@ -59,6 +94,16 @@ export default function Checkout() {
             <Addresses selectedId={addressId} preferredId={chosenId} onSelect={select} onPinMoved={reload} />
           </section>
           <section className="step">
+            <h2>When</h2>
+            <DeliveryTime restaurantId={cart.restaurantId} value={scheduledFor} onChange={setScheduledFor} />
+          </section>
+          <section className="step">
+            <h2 id="tip">Tip your delivery agent</h2>
+            <div className="filters" role="group" aria-labelledby="tip">
+              {TIPS.map((amount) => <button key={amount} className="chip" aria-pressed={tip === amount} onClick={() => setTip(amount)}>{amount ? `₹${amount}` : 'No tip'}</button>)}
+            </div>
+          </section>
+          <section className="step">
             <h2>Pay with</h2>
             <ul className="options">
               <li><label><input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} /><span><strong>Cash on delivery</strong><br />Pay the delivery agent when your food arrives</span></label></li>
@@ -74,7 +119,7 @@ export default function Checkout() {
         </div>
         <aside className="panel">
           <h2>{cart.restaurantName}</h2>
-          <ul className="summary">{cart.items.map((item) => <li key={item.id}>{item.quantity} × {item.name}</li>)}</ul>
+          <ul className="summary">{cart.items.map((item) => <li key={lineKey(item)}>{item.quantity} × {item.name}{choicesText(item) && ` (${choicesText(item)})`}</li>)}</ul>
           {lastBill ? <Bill bill={lastBill} /> : !billError && <p role="status">Working out your bill…</p>}
           {(error || billError) && <p className="error" role="alert">{error || billError}</p>}
           {needsCart && <p>Something in your cart needs attention. <Link to="/cart">Review cart</Link></p>}

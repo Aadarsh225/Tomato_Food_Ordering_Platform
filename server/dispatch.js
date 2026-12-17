@@ -56,10 +56,23 @@ export async function passOnExpiredOffers() {
   if (rows.length) notifyChange();
 }
 
-/** Checks for expired offers until the app stops. Offers are timed in the database, so a restart loses nothing. */
+let checkedUntil = null;
+
+/** Tells everyone when an order booked for later can be started. */
+export async function announceDueOrders() {
+  const { rows: [{ now, due }] } = await query(
+    "SELECT now(), EXISTS (SELECT 1 FROM orders WHERE status = 'placed' AND starts_at > $1 AND starts_at <= now()) AS due", [checkedUntil],
+  );
+  checkedUntil = now;
+  if (due) notifyChange();
+  return due;
+}
+
+/** Checks for expired offers and booked orders until the app stops. Offers are timed in the database, so a restart loses nothing. */
 export function startDispatch() {
   const check = async () => {
     try { await passOnExpiredOffers(); } catch (err) { console.error('Could not pass on expired offers:', err.message); }
+    try { await announceDueOrders(); } catch (err) { console.error('Could not check booked orders:', err.message); }
     setTimeout(check, CHECK_EVERY_MS).unref();
   };
   check();

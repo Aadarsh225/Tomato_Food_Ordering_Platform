@@ -33,7 +33,7 @@ function Week({ data: { days, deliveries } }) {
           <ul className="lines">
             {deliveries.filter((o) => indiaDay(o.delivered_at) === d.day).map((o) => (
               <li key={o.id}>
-                <span className="grow">{o.restaurant_name} to {o.area}<br /><small>{[`#${o.id}`, clock(o.delivered_at), o.distance_km !== null && formatKm(o.distance_km), o.cash !== null && `${rupees(o.cash)} cash`].filter(Boolean).join(', ')}</small></span>
+                <span className="grow">{o.restaurant_name} to {o.area}<br /><small>{[`#${o.id}`, clock(o.delivered_at), o.distance_km !== null && formatKm(o.distance_km), o.cash !== null && `${rupees(o.cash)} cash`, o.tip > 0 && `${rupees(o.tip)} tip`].filter(Boolean).join(', ')}</small></span>
                 <span className="amount">{rupees(o.agent_earning)}</span>
               </li>
             ))}

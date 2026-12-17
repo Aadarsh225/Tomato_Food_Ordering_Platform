@@ -5,9 +5,10 @@ import { pool, query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
-import { cancelOrder, lockOrder } from './order-actions.js';
-import { priceCart } from './pricing.js';
+import { ITEMS, cancelOrder, lockOrder } from './order-actions.js';
+import { availableDishes, priceCart, priceItem } from './pricing.js';
 import { saveReview } from './reviews.js';
+import { openSlots, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
 
 export const orderRoutes = Router();
@@ -28,6 +29,14 @@ orderRoutes.post('/quote', async (req, res) => {
 orderRoutes.get('/coupons', async (req, res) => {
   const { rows } = await query('SELECT code, description FROM coupons WHERE is_active ORDER BY min_order, code');
   res.json(rows);
+});
+
+/** Delivery times that can be booked at a restaurant. */
+orderRoutes.get('/slots', async (req, res) => {
+  const { restaurantId } = req.query;
+  const { rows } = isId(restaurantId) ? await query('SELECT eta_minutes FROM restaurants WHERE id = $1', [restaurantId]) : { rows: [] };
+  if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
+  res.json(openSlots(rows[0].eta_minutes));
 });
 
 orderRoutes.use(requireRole('customer'));
@@ -53,26 +62,28 @@ orderRoutes.post('/', async (req, res) => {
 
     const bill = await priceCart(db, req.body, address);
     if (!bill.restaurant.is_open) throw new HttpError(409, `${bill.restaurant.name} is closed right now.`);
-    if (bill.unavailable.length) throw new HttpError(409, 'Some dishes are sold out. Remove them from your cart to continue.');
+    if (bill.unavailable.length) throw new HttpError(409, 'Some dishes are no longer available. Remove them from your cart to continue.');
     if (bill.coupon_error) throw new HttpError(409, bill.coupon_error);
     if (bill.total !== total) throw new HttpError(409, `The total has changed to ₹${bill.total}. Check the bill and order again.`);
+
+    const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant.eta_minutes);
 
     // Online payment is simulated: no money moves, and the order is simply marked paid.
     const { rows: [order] } = await db.query(
       `INSERT INTO orders (customer_id, restaurant_id, address, area, note, payment_method, payment_status,
-         subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+         subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km, tip, scheduled_for, starts_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
        ON CONFLICT (customer_id, request_id) DO NOTHING RETURNING id`,
       [req.user.id, bill.restaurant.id, address.line, address.area, note, paymentMethod, paymentMethod === 'online' ? 'paid' : 'pending',
         bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total, bill.coupon_code,
-        String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng, bill.distance_km],
+        String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng, bill.distance_km, bill.tip, scheduledFor, startsAt],
     );
     if (!order) return findExisting(db);
 
     for (const line of bill.lines) {
       await db.query(
-        'INSERT INTO order_items (order_id, menu_item_id, name, price, quantity, is_veg) VALUES ($1, $2, $3, $4, $5, $6)',
-        [order.id, line.id, line.name, line.price, line.quantity, line.is_veg],
+        'INSERT INTO order_items (order_id, menu_item_id, name, price, quantity, is_veg, size, addons) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+        [order.id, line.id, line.name, line.price, line.quantity, line.is_veg, line.size, line.addons],
       );
     }
     await db.query("INSERT INTO order_events (order_id, status, message) VALUES ($1, 'placed', 'Order placed')", [order.id]);
@@ -85,11 +96,10 @@ orderRoutes.post('/', async (req, res) => {
 
 const orderSelect = `
   SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.subtotal, o.discount,
-    o.distance_km, o.delivery_fee, o.tax, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
-    r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by,
+    o.distance_km, o.delivery_fee, o.tax, o.tip, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
+    r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by, o.scheduled_for,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone,
-    (SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'price', i.price, 'quantity', i.quantity, 'is_veg', i.is_veg) ORDER BY i.id)
-     FROM order_items i WHERE i.order_id = o.id) AS items,
+    ${ITEMS},
     (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment)
      FROM reviews v WHERE v.order_id = o.id) AS review
   FROM orders o JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users a ON a.id = o.agent_id
@@ -105,6 +115,24 @@ orderRoutes.get('/:id', async (req, res) => {
   if (!rows[0]) throw new HttpError(404, 'Order not found.');
   const events = await query('SELECT status, created_at FROM order_events WHERE order_id = $1 ORDER BY id', [rows[0].id]);
   res.json({ ...rows[0], events: events.rows, tracking: await trackingFor(rows[0].id) });
+});
+
+/** A past order as a new cart, at current prices. Dishes no longer offered are named in `missing`. */
+orderRoutes.get('/:id/again', async (req, res) => {
+  const { rows: [order] } = isId(req.params.id)
+    ? await query('SELECT r.id, r.name FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1 AND o.customer_id = $2', [req.params.id, req.user.id])
+    : { rows: [] };
+  if (!order) throw new HttpError(404, 'Order not found.');
+  const { rows: ordered } = await query('SELECT menu_item_id, name, size, addons, quantity FROM order_items WHERE order_id = $1 ORDER BY id', [req.params.id]);
+  const dishes = await availableDishes(pool, order.id, ordered.map((item) => item.menu_item_id).filter(Boolean));
+  const items = [];
+  const missing = [];
+  for (const past of ordered) {
+    const item = priceItem(dishes.get(past.menu_item_id), past);
+    if (item) items.push({ ...item, quantity: past.quantity });
+    else missing.push(past.name);
+  }
+  res.json({ restaurant: order, items, missing });
 });
 
 async function lockMyOrder(db, req) {

@@ -7,7 +7,7 @@ import { HttpError } from './errors.js';
 import { distanceKm, readPin } from './geo.js';
 import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
-import { ACTIVE, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
+import { ACTIVE, ITEMS, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { agentEarning } from './pricing.js';
 import { agentRating } from './reviews.js';
 import { directionsFor, planRoute, saveLocation, trackingFor } from './tracking.js';
@@ -20,17 +20,15 @@ agentRoutes.use(requireRole('agent'), (req, res, next) => {
 agentRoutes.param('id', (req, res, next, id) => next(isId(id) ? undefined : new HttpError(404, 'Order not found.')));
 
 const TODAY = "date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'";
-const itemsJson = `(SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'quantity', i.quantity) ORDER BY i.id)
-  FROM order_items i WHERE i.order_id = o.id) AS items`;
 
 agentRoutes.get('/', async (req, res) => {
   const me = req.user.id;
   const [agent, delivery, history, earnings] = await Promise.all([
     query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating FROM users WHERE id = $1`, [me]),
     query(
-      `SELECT o.id, o.status, o.address, o.area, o.lat, o.lng, o.note, o.payment_method, o.total, o.agent_earning, o.distance_km, o.ready_by,
+      `SELECT o.id, o.status, o.address, o.area, o.lat, o.lng, o.note, o.payment_method, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by,
          o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
-         c.name AS customer_name, c.phone AS customer_phone, ${itemsJson}
+         c.name AS customer_name, c.phone AS customer_phone, ${ITEMS}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
        WHERE o.agent_id = $1 AND o.status = ANY($2)`,
       [me, ACTIVE, MAX_CODE_ATTEMPTS],
@@ -54,9 +52,9 @@ agentRoutes.get('/', async (req, res) => {
   // The customer's name, phone and full address stay hidden until the agent accepts.
   const offers = is_online && !delivery.rows.length
     ? await query(
-      `SELECT o.id, o.status, o.area, o.payment_method, o.total, r.name AS restaurant_name, r.area AS restaurant_area,
+      `SELECT o.id, o.status, o.area, o.payment_method, o.total, o.tip, o.scheduled_for, r.name AS restaurant_name, r.area AS restaurant_area,
          o.offered_to IS NOT NULL AND o.offer_expires_at IS NULL AS is_direct, o.distance_km, o.ready_by, r.lat, r.lng,
-         CASE WHEN o.offer_expires_at IS NOT NULL THEN greatest(0, extract(epoch FROM o.offer_expires_at - now()))::float END AS seconds_left, ${itemsJson}
+         CASE WHEN o.offer_expires_at IS NOT NULL THEN greatest(0, extract(epoch FROM o.offer_expires_at - now()))::float END AS seconds_left, ${ITEMS}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
        WHERE o.status = ANY($2) AND o.agent_id IS NULL AND (o.offered_to IS NULL OR o.offered_to = $1)
          AND NOT EXISTS (SELECT 1 FROM order_rejections j WHERE j.order_id = o.id AND j.agent_id = $1 AND NOT j.missed)
@@ -67,7 +65,7 @@ agentRoutes.get('/', async (req, res) => {
   const offerList = offers.rows.map(({ lat: fromLat, lng: fromLng, ...offer }) => ({
     ...offer,
     seconds_total: OFFER_SECONDS,
-    earning: agentEarning(offer.distance_km),
+    earning: agentEarning(offer.distance_km) + offer.tip,
     pickup_km: distanceKm({ lat, lng }, { lat: fromLat, lng: fromLng }),
   }));
   const [current] = delivery.rows;
@@ -111,7 +109,7 @@ agentRoutes.post('/orders/:id/accept', async (req, res) => {
     const agent = await lockAgent(db, req.user.id);
     if (!agent.is_online) throw new HttpError(409, 'Go online to accept orders.');
     if (agent.isBusy) throw new HttpError(409, 'Finish your current delivery first.');
-    await db.query('UPDATE orders SET agent_id = $1, offered_to = NULL, offer_expires_at = NULL, agent_earning = $2 WHERE id = $3', [agent.id, agentEarning(order.distance_km), order.id]);
+    await db.query('UPDATE orders SET agent_id = $1, offered_to = NULL, offer_expires_at = NULL, agent_earning = $2 WHERE id = $3', [agent.id, agentEarning(order.distance_km) + order.tip, order.id]);
     return order.customer_id;
   });
   notifyChange(customerId);

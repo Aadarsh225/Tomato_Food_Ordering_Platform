@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { clock, formatTime, statusLabels } from '../Bits.jsx';
+import { clock, formatSlot, formatTime, statusLabels } from '../Bits.jsx';
 import { distanceKm, formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
@@ -91,7 +91,7 @@ function OrderCard({ order: o, agents, onAction }) {
   const [cancelling, setCancelling] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [error, setError] = useState('');
-  const step = nextStep[o.status];
+  const step = o.is_due && nextStep[o.status];
 
   async function run(action, body) {
     setBusy(true);
@@ -110,7 +110,8 @@ function OrderCard({ order: o, agents, onAction }) {
     <li className="order-card">
       <div>
         <h2>#{o.id} · {o.restaurant_name}</h2>
-        <p>{formatTime(o.created_at)} · ₹{o.total} · {o.payment_method === 'cod' ? 'Cash on delivery' : `Online (demo), ${o.payment_status}`}</p>
+        <p>{formatTime(o.created_at)} · ₹{o.total} · {o.payment_method === 'cod' ? 'Cash on delivery' : `Online (demo), ${o.payment_status}`}{o.tip > 0 && ` · includes ₹${o.tip} tip`}</p>
+        {o.scheduled_for && <p className="booked">Booked for {formatSlot(o.scheduled_for)}</p>}
         <ul className="summary">{o.items.map((i) => <li key={i.id}>{i.quantity} × {i.name}</li>)}</ul>
         {o.note && <p>Note: {o.note}</p>}
       </div>
@@ -121,6 +122,7 @@ function OrderCard({ order: o, agents, onAction }) {
       </div>
       <div>
         <p><span className={`status ${o.status}`}>{statusLabels[o.status]}</span></p>
+        {!o.is_due && <p>Can be started from {formatSlot(o.starts_at)}.</p>}
         {o.has_kitchen_login && step && <p>The restaurant handles this order.{o.ready_by && ` Ready by ${clock(o.ready_by)}.`}</p>}
         {o.cancel_reason && <p>{o.cancel_reason}</p>}
         {['picked_up', 'delivered'].includes(o.status) && o.agent_name && <p>{o.agent_name}, {o.agent_phone}</p>}

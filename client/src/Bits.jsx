@@ -11,7 +11,7 @@ export function Checkbox({ label, ...input }) {
   return <label className="checkbox"><input type="checkbox" {...input} /> {label}</label>;
 }
 
-export function QuantityControl({ id, name }) {
+export function QuantityControl({ lineKey: id, name }) {
   const { quantityOf, setQuantity } = useCart();
   const quantity = quantityOf(id);
   return (
@@ -30,6 +30,7 @@ export function Bill({ bill }) {
       {bill.discount > 0 && <><dt>Discount ({bill.coupon_code})</dt><dd className="saving">−₹{bill.discount}</dd></>}
       <dt>Delivery{bill.distance_km != null && ` (${formatKm(bill.distance_km)})`}</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : 'Free'}</dd>
       <dt>Tax (5%)</dt><dd>₹{bill.tax}</dd>
+      {bill.tip > 0 && <><dt>Tip for the delivery agent</dt><dd>₹{bill.tip}</dd></>}
       <dt className="total">Total</dt><dd className="total">₹{bill.total}</dd>
     </dl>
   );
@@ -45,6 +46,8 @@ export const statusLabels = {
   picked_up: 'On the way', delivered: 'Delivered', cancelled: 'Cancelled',
 };
 export const clock = (value) => new Date(value).toLocaleTimeString('en-IN', { timeStyle: 'short' });
+/** A booked delivery time, such as "Fri, 18 Dec, 7:30 pm". */
+export const formatSlot = (value) => new Date(value).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const formatTime = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 /** What an agent must do about payment. */
 export const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');

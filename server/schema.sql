@@ -165,3 +165,20 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS owner_id INTEGER UNIQUE REFEREN
 -- When the kitchen expects the food to be ready.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS ready_by TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS orders_restaurant_idx ON orders (restaurant_id);
+
+-- Choices for a dish, as [{"name", "price"}, ...]. A size has its own full price and menu_items.price is
+-- the smallest one; an add-on costs extra. NULL until the dish is first saved or given sample choices.
+ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS sizes JSONB, ADD COLUMN IF NOT EXISTS addons JSONB;
+-- What was chosen. The price of an order item already includes it.
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS size TEXT, ADD COLUMN IF NOT EXISTS addons TEXT[] NOT NULL DEFAULT '{}';
+
+CREATE TABLE IF NOT EXISTS favourites (
+  user_id       INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  PRIMARY KEY (user_id, restaurant_id)
+);
+
+-- Part of the total. All of it goes to the delivery agent, and agent_earning includes it.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS tip INTEGER NOT NULL DEFAULT 0;
+-- For orders booked ahead: when the customer wants the food, and when the kitchen can start.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS scheduled_for TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ;

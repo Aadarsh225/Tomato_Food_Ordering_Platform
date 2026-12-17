@@ -5,8 +5,8 @@ import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, readInt } from './input.js';
 import { notifyChange } from './live.js';
-import { addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
-import { KITCHEN_MESSAGES, addEvent, cancelOrder, lockOrder } from './order-actions.js';
+import { MENU_COLUMNS, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
+import { ITEMS, KITCHEN_MESSAGES, addEvent, cancelOrder, lockOrder, requireDue } from './order-actions.js';
 
 export const kitchenRoutes = Router();
 const KITCHEN = ['placed', 'confirmed', 'preparing', 'ready'];
@@ -21,17 +21,15 @@ kitchenRoutes.use(async (req, res, next) => {
   next();
 });
 
-const ITEMS = `(SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'quantity', i.quantity) ORDER BY i.id)
-  FROM order_items i WHERE i.order_id = o.id) AS items`;
-
 // The kitchen sees the customer's first name, never their phone number or address.
 kitchenRoutes.get('/', async (req, res) => {
   const [orders, today] = await Promise.all([
     query(
-      `SELECT o.id, o.status, o.note, o.subtotal, o.created_at, o.ready_by, split_part(c.name, ' ', 1) AS customer_name,
+      `SELECT o.id, o.status, o.note, o.subtotal, o.created_at, o.ready_by, o.scheduled_for, o.starts_at,
+         coalesce(o.starts_at <= now(), TRUE) AS is_due, split_part(c.name, ' ', 1) AS customer_name,
          a.name AS agent_name, a.phone AS agent_phone, ${ITEMS}
        FROM orders o JOIN users c ON c.id = o.customer_id LEFT JOIN users a ON a.id = o.agent_id
-       WHERE o.restaurant_id = $1 AND o.status = ANY($2) ORDER BY o.id`,
+       WHERE o.restaurant_id = $1 AND o.status = ANY($2) ORDER BY coalesce(o.starts_at, o.created_at), o.id`,
       [req.restaurant.id, KITCHEN],
     ),
     query(
@@ -76,6 +74,7 @@ async function changeOrder(req, res, stages, change) {
 kitchenRoutes.post('/orders/:id/accept', async (req, res) => {
   const minutes = readInt(req.body?.minutes, 'The cooking time', 5, 90);
   await changeOrder(req, res, ['placed', 'confirmed'], async (db, order) => {
+    requireDue(order);
     await db.query("UPDATE orders SET status = 'preparing', ready_by = now() + make_interval(mins => $1) WHERE id = $2", [minutes, order.id]);
     if (order.status === 'placed') {
       await addEvent(db, order.id, 'confirmed', KITCHEN_MESSAGES.confirmed);
@@ -105,7 +104,7 @@ kitchenRoutes.post('/orders/:id/ready', async (req, res) => {
 });
 
 kitchenRoutes.get('/menu', async (req, res) => {
-  const { rows } = await query('SELECT * FROM menu_items WHERE restaurant_id = $1 ORDER BY id', [req.restaurant.id]);
+  const { rows } = await query(`SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 ORDER BY id`, [req.restaurant.id]);
   res.json({ ...req.restaurant, menu: rows });
 });
 

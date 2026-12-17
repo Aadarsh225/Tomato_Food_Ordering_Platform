@@ -1,14 +1,35 @@
 import { Check } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import TrackMap from '../TrackMap.jsx';
-import { Bill, CallLink, VegMark, clock, formatTime, statusLabels } from '../Bits.jsx';
+import { Bill, CallLink, VegMark, clock, formatSlot, formatTime, statusLabels } from '../Bits.jsx';
+import { useCart } from '../cart.jsx';
 import { MINUTES_PER_KM, kmLeft } from '../geo.js';
 import Heading from '../Heading.jsx';
-import { useLoad, useNow } from '../hooks.js';
+import { useAction, useLoad, useNow } from '../hooks.js';
 import { useAgentPosition } from '../live.jsx';
 import { ReviewForm, Stars } from '../Ratings.jsx';
+
+/** Puts a past order's dishes back in the cart at today's prices. */
+function OrderAgain({ order }) {
+  const { cart, replace } = useCart();
+  const navigate = useNavigate();
+  const { busy, error, run } = useAction();
+  const again = () => run(async () => {
+    const { restaurant, items, missing } = await api(`/orders/${order.id}/again`);
+    if (!items.length) throw new Error('None of these dishes are available right now.');
+    if (cart.items.length && !confirm(`Replace what is in your cart with this order from ${restaurant.name}?`)) return;
+    replace(restaurant, items);
+    navigate('/cart', { state: { missing } });
+  });
+  return (
+    <>
+      <button className="button secondary" disabled={busy} aria-label={`Order again from ${order.restaurant_name}, order ${order.id}`} onClick={again}>Order again</button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </>
+  );
+}
 
 export function OrderList() {
   const { data: orders, error } = useLoad('/orders');
@@ -26,13 +47,14 @@ export function OrderList() {
               <div className="grow">
                 <h2>{o.restaurant_name}</h2>
                 <p>{o.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</p>
-                <p>{formatTime(o.created_at)}</p>
+                <p>{formatTime(o.created_at)}{o.scheduled_for && `, booked for ${formatSlot(o.scheduled_for)}`}</p>
               </div>
               <div className="order-side">
                 <strong>{statusLabels[o.status]}</strong><span>₹{o.total}</span>
                 {o.status === 'delivered' && !o.review && <span className="nudge">Rate this order</span>}
               </div>
             </Link>
+            {['delivered', 'cancelled'].includes(o.status) && <OrderAgain order={o} />}
           </li>
         ))}
       </ul>
@@ -63,10 +85,11 @@ const HANDOVER_MINUTES = 5;
 
 /** When the food should arrive. The kitchen's own cooking time is better than the restaurant's usual one. */
 function dueAt(order) {
-  if (!order.ready_by) return new Date(order.created_at).getTime() + order.eta_minutes * 60_000;
+  const booked = order.scheduled_for ? new Date(order.scheduled_for).getTime() : 0;
+  if (!order.ready_by) return booked || new Date(order.created_at).getTime() + order.eta_minutes * 60_000;
   // Roads are longer than the straight line. Without pins, assume a typical trip.
   const rideMinutes = (order.distance_km ?? 3) * 1.3 * MINUTES_PER_KM;
-  return new Date(order.ready_by).getTime() + (HANDOVER_MINUTES + rideMinutes) * 60_000;
+  return Math.max(booked, new Date(order.ready_by).getTime() + (HANDOVER_MINUTES + rideMinutes) * 60_000);
 }
 
 function arrivalText(order, agent, now) {
@@ -77,6 +100,7 @@ function arrivalText(order, agent, now) {
     return now - new Date(agent.at) > STALE_AFTER ? `${text}${km < 0.15 ? '' : '.'} Location last updated at ${clock(agent.at)}.` : text;
   }
   const due = dueAt(order);
+  if (order.scheduled_for && order.status === 'placed' && now < due) return `Booked for ${formatSlot(due)}`;
   return now < due ? `Expected around ${clock(due)}` : 'This is taking longer than usual. Thanks for waiting.';
 }
 
@@ -124,6 +148,7 @@ export function OrderDetails() {
               <p>Give this code to the delivery agent only when you have your food.</p>
             </div>
           )}
+          {!active && <p><OrderAgain order={o} /></p>}
           {o.status === 'delivered' && !o.review && <ReviewForm order={o} onSaved={reload} />}
           {o.review && (
             <div className="your-review">
@@ -135,6 +160,7 @@ export function OrderDetails() {
           )}
           <dl className="details">
             <dt>Order</dt><dd>#{o.id}, {formatTime(o.created_at)}</dd>
+            {o.scheduled_for && <><dt>Booked for</dt><dd>{formatSlot(o.scheduled_for)}</dd></>}
             <dt>Deliver to</dt><dd>{o.address}, {o.area}</dd>
             <dt>Payment</dt><dd>{payment}{o.payment_status !== 'pending' && `, ${o.payment_status}`}</dd>
             {o.agent_name && <><dt>Delivery agent</dt><dd>{o.agent_name}{o.agent_phone && <><br /><CallLink who={o.agent_name} phone={o.agent_phone} /></>}</dd></>}

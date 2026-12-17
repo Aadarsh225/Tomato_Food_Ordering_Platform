@@ -10,6 +10,8 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Search by restaurant, cuisine, area or dish, and filter by veg, open now or cuisine
 - See restaurants on a map, how far away each one is, and the nearest first
 - Put a pin on the map for each saved address
+- Keep favourite restaurants, choose sizes and add-ons, and order a past meal again
+- Get food as soon as possible or at a chosen time in the next three days, and tip the delivery agent
 - Order with a cart, coupons, saved addresses, and cash on delivery or a demo online payment
 - Watch the delivery agent move on a map, with an updating arrival time
 - Follow the order live, cancel it before it is confirmed, and rate the food and delivery
@@ -17,7 +19,7 @@ Tomato is an online food ordering system with four logins. Customers order food,
 **Restaurants**
 - Accept an order with a cooking time, ask for more minutes, or reject it with a reason
 - Mark food as ready, see which agent will collect it, and call them
-- Edit the menu, mark dishes sold out, and stop or start taking orders
+- Edit the menu with sizes and add-ons, mark dishes sold out, and stop or start taking orders
 - See today's sales and past orders
 
 **Delivery agents**
@@ -47,6 +49,8 @@ Tomato is an online food ordering system with four logins. Customers order food,
 | ![Admin order list with actions for each order](docs/admin-orders.png) | ![Dashboard with totals and a daily sales chart](docs/dashboard.png) |
 
 ![Restaurant screen with new, cooking and ready orders](docs/kitchen.png)
+
+![Choosing a size and add-ons for a pizza](docs/choices.png)
 
 ![Map of restaurants around the customer](docs/map.png)
 
@@ -134,6 +138,8 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 | `npm run build`, then `npm start` | Builds the pages and runs the production version |
 
 - **Fees:** delivery charges, agent pay and tax are at the top of `server/pricing.js`. Up to 3 km, delivery costs ₹35 and the agent earns ₹40. Each further kilometre adds ₹6 to both. Delivery is free to the customer from ₹499, and the agent is still paid.
+- **Tips:** the whole tip goes to the agent and counts in their earnings. It is not taxed, discounted or counted as sales.
+- **Booked orders:** delivery times and notice are in `server/schedule.js`. A booked order can be started once the restaurant's usual delivery time is all that is left.
 - **Offers:** `server/dispatch.js` decides who is asked. `OFFER_SECONDS` is the time to answer. Once every free agent has been asked, the order opens to all online agents.
 - **Tests:** a new test file must import `server/test-app.js` before any other server file. It stops the run if the tests are connected to a database other than their own.
 - **Photos:** uploads are saved in `server/uploads`, which Git ignores. Back up that folder together with the database.
@@ -147,6 +153,7 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 ## Limits
 
 - Distances, and the fees based on them, are straight lines, not road distances. Delivery is limited to Bhubaneswar, set in `server/geo.js` and `client/src/geo.js`.
+- Restaurants have no opening hours, only an open or closed switch. Booking needs the restaurant to be open when the order is placed.
 - Online payment is a demo. No money moves.
 - Agents must keep the page open and the screen on to share their location. Arrival times assume about 20 km/h and do not know about traffic.
 - No emails or text messages are sent, so nobody can reset a forgotten password by email. Customers and restaurants can change a password they know, and an admin can set a new one for a restaurant.

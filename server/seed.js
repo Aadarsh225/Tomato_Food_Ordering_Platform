@@ -77,6 +77,17 @@ const restaurants = [
   },
 ];
 
+// Choices for sample dishes. A size gives how much more it costs than the dish's price.
+const pizza = { sizes: [['Regular', 0], ['Large', 150]], addons: [['Extra cheese', 60], ['Olives', 40], ['Jalapeños', 40]] };
+const biryani = { sizes: [['Half', 0], ['Full', 160]], addons: [['Boiled egg', 25], ['Extra raita', 30]] };
+const options = {
+  Margherita: pizza, 'Double Pepperoni': pizza, 'Four Cheese': pizza,
+  'Chicken Dum Biryani': biryani, 'Veg Dum Biryani': { ...biryani, addons: [['Extra raita', 30]] },
+  'Double Smash Burger': { sizes: [], addons: [['Extra cheese', 30], ['Extra patty', 80]] },
+  Coffee: { sizes: [['Small', 0], ['Large', 30]], addons: [] },
+  'Chocolate Sundae': { sizes: [], addons: [['Extra hot fudge', 30], ['Roasted nuts', 25]] },
+};
+
 const coupons = [
   ['WELCOME50', '50% off up to ₹100 on orders above ₹199', 50, 100, 199],
   ['TOMATO20', '20% off up to ₹150 on orders above ₹399', 20, 150, 399],
@@ -117,5 +128,18 @@ export async function seedIfEmpty() {
 export async function pinSamples() {
   for (const r of restaurants) {
     await query('UPDATE restaurants SET lat = $1, lng = $2 WHERE name = $3 AND area = $4 AND lat IS NULL', [...r.pin, r.name, r.area]);
+  }
+}
+
+/** Gives sample dishes their sizes and add-ons once. Dishes that have been edited since are left alone. */
+export async function addSampleOptions() {
+  for (const [dish, { sizes, addons }] of Object.entries(options)) {
+    const { name, area } = restaurants.find((r) => r.items.some((item) => item[1] === dish));
+    await query(
+      `UPDATE menu_items m SET addons = $1,
+         sizes = (SELECT coalesce(json_agg(json_build_object('name', s->>0, 'price', m.price + (s->>1)::int)), '[]') FROM json_array_elements($2::json) s)
+       FROM restaurants r WHERE r.id = m.restaurant_id AND r.name = $3 AND r.area = $4 AND m.name = $5 AND m.sizes IS NULL`,
+      [JSON.stringify(addons.map(([option, price]) => ({ name: option, price }))), JSON.stringify(sizes), name, area, dish],
+    );
   }
 }

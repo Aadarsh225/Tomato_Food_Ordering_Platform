@@ -1,16 +1,59 @@
 import { ArrowLeft, Clock, Leaf, MapPin } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { QuantityControl, VegMark } from '../Bits.jsx';
-import { useCart } from '../cart.jsx';
+import { lineKey, useCart } from '../cart.jsx';
+import { FavouriteButton, useFavourites } from '../Favourites.jsx';
 import { distanceKm, formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
 import { Rating, Stars } from '../Ratings.jsx';
 
+/** Asks for a size and add-ons before a dish goes into the cart. */
+function ChooseDish({ item, onAdd, onClose }) {
+  const dialog = useRef(null);
+  const [size, setSize] = useState(item.sizes[0] ?? null);
+  const [addons, setAddons] = useState([]);
+  useEffect(() => { dialog.current.showModal(); }, []);
+  const toggle = (addon) => setAddons(addons.includes(addon) ? addons.filter((a) => a !== addon) : [...addons, addon]);
+  const price = (size?.price ?? item.price) + addons.reduce((sum, a) => sum + a.price, 0);
+  const submit = (event) => {
+    event.preventDefault();
+    onAdd({ ...item, price, size: size?.name ?? null, addons: addons.map((a) => a.name) });
+    onClose();
+  };
+  return (
+    <dialog ref={dialog} className="choose" aria-labelledby="choose-title" onClose={onClose}>
+      <form onSubmit={submit}>
+        <h2 id="choose-title">{item.name}</h2>
+        {item.sizes.length > 0 && (
+          <fieldset>
+            <legend>Size</legend>
+            {item.sizes.map((s) => <label key={s.name}><input type="radio" name="size" checked={s === size} onChange={() => setSize(s)} /><span className="grow">{s.name}</span>₹{s.price}</label>)}
+          </fieldset>
+        )}
+        {item.addons.length > 0 && (
+          <fieldset>
+            <legend>Add-ons</legend>
+            {item.addons.map((a) => <label key={a.name}><input type="checkbox" checked={addons.includes(a)} onChange={() => toggle(a)} /><span className="grow">{a.name}</span>{a.price ? `+₹${a.price}` : 'Free'}</label>)}
+          </fieldset>
+        )}
+        <div className="row">
+          <button type="button" className="link" onClick={() => dialog.current.close()}>Cancel</button>
+          <button className="button">Add for ₹{price}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
 function MenuItem({ item, restaurant }) {
-  const { add, quantityOf } = useCart();
+  const { cart, add, quantityOf } = useCart();
+  const [choosing, setChoosing] = useState(false);
+  const key = lineKey({ id: item.id });
+  const hasChoices = item.sizes.length > 0 || item.addons.length > 0;
+  const inCart = cart.items.reduce((sum, line) => sum + (line.id === item.id ? line.quantity : 0), 0);
   const canOrder = restaurant.is_open && item.is_available;
   return (
     <li className={item.is_available ? 'dish' : 'dish soldout'}>
@@ -20,11 +63,18 @@ function MenuItem({ item, restaurant }) {
           {item.is_bestseller && <span className="bestseller">Bestseller</span>}
         </p>
         <h3>{item.name}</h3>
-        <p className="price">₹{item.price}</p>
+        <p className="price">{item.sizes.length > 0 && 'From '}₹{item.price}</p>
         <p>{item.description}</p>
         {!item.is_available && <strong>Sold out</strong>}
-        {canOrder && (quantityOf(item.id) > 0
-          ? <QuantityControl id={item.id} name={item.name} />
+        {canOrder && hasChoices && (
+          <>
+            <button className="button secondary" aria-label={`Add ${item.name}`} onClick={() => setChoosing(true)}>Add</button>
+            {inCart > 0 && <span className="in-cart">{inCart} in cart</span>}
+          </>
+        )}
+        {choosing && <ChooseDish item={item} onAdd={(choice) => add(restaurant, choice)} onClose={() => setChoosing(false)} />}
+        {canOrder && !hasChoices && (quantityOf(key) > 0
+          ? <QuantityControl lineKey={key} name={item.name} />
           : <button className="button secondary" aria-label={`Add ${item.name}`} onClick={() => add(restaurant, item)}>Add</button>)}
       </div>
       {item.image && <img src={item.image} alt="" width="640" height="480" loading="lazy" />}
@@ -39,6 +89,7 @@ export default function Restaurant() {
   const [vegOnly, setVegOnly] = useState(false);
   const { cart, count } = useCart();
   const { place } = usePlace();
+  const favourites = useFavourites();
 
   useEffect(() => {
     let stale = false;
@@ -64,7 +115,7 @@ export default function Restaurant() {
       {back}
       <section className="restaurant-head">
         <div>
-          <Heading>{r.name}</Heading>
+          <div className="name-row"><Heading>{r.name}</Heading><FavouriteButton favourites={favourites} restaurant={r} /></div>
           <p>{r.cuisines}</p>
           <p className="meta">
             <Rating value={r.rating} count={r.rating_count} />

@@ -58,7 +58,7 @@ test('a customer can place an order and read it back', async () => {
   assert.equal(order.payment_status, 'pending');
   assert.equal(order.address, '12 Temple Road');
   assert.match(order.delivery_code, /^\d{4}$/);
-  assert.deepEqual(order.items.map((i) => [i.name, i.quantity]), [['Margherita', 1]]);
+  assert.deepEqual(order.items.map((i) => [i.name, i.quantity]), [['Margherita (Regular)', 1]]);
   assert.equal((await stranger('GET', `/orders/${data.id}`)).status, 404);
   assert.equal((await stranger('GET', '/orders')).data.length, 0);
 });
@@ -86,7 +86,7 @@ test('closed restaurants and sold-out dishes cannot be ordered', async () => {
   assert.equal((await customer('POST', '/orders', orderBody())).status, 409);
   await pool.query('UPDATE restaurants SET is_open = TRUE WHERE id = $1', [restaurantId]);
   await pool.query('UPDATE menu_items SET is_available = FALSE WHERE id = $1', [margherita]);
-  assert.deepEqual((await quote([{ id: margherita, quantity: 1 }])).unavailable, [margherita]);
+  assert.deepEqual((await quote([{ id: margherita, quantity: 1 }])).unavailable, [0]);
   assert.equal((await customer('POST', '/orders', orderBody())).status, 409);
   await pool.query('UPDATE menu_items SET is_available = TRUE WHERE id = $1', [margherita]);
 });

@@ -43,7 +43,25 @@ export async function lockRestaurant(db, id) {
   return rows[0];
 }
 
+/** The columns of a dish that its restaurant's menu shows. */
+export const MENU_COLUMNS = `id, category, name, description, price, image, is_veg, is_bestseller, is_available,
+  coalesce(sizes, '[]') AS sizes, coalesce(addons, '[]') AS addons`;
+
+function readOptions(list, what, minPrice, max) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) throw new HttpError(400, `Check the ${what}s and try again.`);
+  if (list.length > max) throw new HttpError(400, `A dish can have up to ${max} ${what}s.`);
+  const options = list.map((option) => ({
+    name: readText(option?.name, `a name for each ${what}`, 1, 40),
+    price: readInt(option?.price, `The price of each ${what}`, minPrice, 100_000),
+  }));
+  if (new Set(options.map((o) => o.name.toLowerCase())).size < options.length) throw new HttpError(400, `Give each ${what} a different name.`);
+  return options;
+}
+
 function readItem(body, restaurant) {
+  const sizes = readOptions(body?.sizes, 'size', 1, 5).sort((a, b) => a.price - b.price);
+  if (sizes.length === 1) throw new HttpError(400, 'Add at least two sizes, or none.');
   const image = body?.image || null;
   if (image && !isPhoto(image)) throw new HttpError(400, 'Choose the photo again.');
   if (restaurant.pure_veg && body.is_veg === false) throw new HttpError(400, 'This is a pure veg restaurant, so every dish must be veg.');
@@ -51,11 +69,13 @@ function readItem(body, restaurant) {
     readText(body?.category, 'a category', 2, 40),
     readText(body.name, 'the dish name', 2, 80),
     readText(body.description, 'a description', 0, 200),
-    readInt(body.price, 'The price', 1, 100_000),
+    sizes[0]?.price ?? readInt(body.price, 'The price', 1, 100_000),
     image,
     flag(body.is_veg, 'veg'),
     flag(body.is_bestseller, 'bestseller'),
     flag(body.is_available, 'available'),
+    JSON.stringify(sizes),
+    JSON.stringify(readOptions(body.addons, 'add-on', 0, 10)),
   ];
 }
 
@@ -64,8 +84,8 @@ const dishNotFound = () => new HttpError(404, 'Dish not found.');
 export const addDish = (restaurantId, body) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, restaurantId);
   const { rows } = await db.query(
-    `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, restaurant_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+    `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, restaurant_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
     [...readItem(body, restaurant), restaurant.id],
   );
   return rows[0];
@@ -78,7 +98,7 @@ export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, item.restaurant_id);
   await db.query(
     `UPDATE menu_items SET category = $1, name = $2, description = $3, price = $4, image = $5,
-       is_veg = $6, is_bestseller = $7, is_available = $8 WHERE id = $9`,
+       is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10 WHERE id = $11`,
     [...readItem(body, restaurant), id],
   );
 });
