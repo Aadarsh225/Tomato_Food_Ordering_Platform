@@ -87,7 +87,7 @@ The first start creates the `tomato` database, its tables, the admin account and
 
 ## Online payment and email
 
-The app works without these. Paying online is then a demo that moves no money, and passwords cannot be reset by email. Add the details to `.env`, then restart.
+The app works without these. Paying online then opens a demo payment page, where you can try a payment that works or one that fails. No money moves and no card details are asked for. Also, passwords cannot be reset by email. Add the details to `.env`, then restart.
 
 - **Razorpay:** create a free account at [razorpay.com](https://razorpay.com) and switch its dashboard to **Test Mode**. Generate an API key and copy its two parts into `RAZORPAY_KEY_ID` (it starts with `rzp_test_`) and `RAZORPAY_KEY_SECRET`. Razorpay's documentation lists [test cards and UPI IDs](https://razorpay.com/docs/payments/payments/test-card-details/).
 - **Email:** for Gmail, turn on 2-Step Verification, then create an [app password](https://myaccount.google.com/apppasswords). Put the address in `EMAIL_USER` and the app password in `EMAIL_PASSWORD`. For another mail service, also set `EMAIL_HOST` and `EMAIL_PORT`.
@@ -149,7 +149,7 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 | `npm run build`, then `npm start` | Builds the pages and runs the production version |
 
 - **Fees:** delivery charges, agent pay and tax are at the top of `server/pricing.js`. Up to 3 km, delivery costs ₹35 and the agent earns ₹40. Each further kilometre adds ₹6 to both. Delivery is free to the customer from ₹499, and the agent is still paid.
-- **Payments:** `server/payments.js` creates, checks and refunds Razorpay payments. An order stays hidden from the restaurant until it is paid, and is cancelled after 15 minutes without a payment. Razorpay receives the amount, the order number, and the customer's name, email and phone number.
+- **Payments:** `server/payments.js` creates, checks and refunds Razorpay payments. Without keys, `client/src/DemoPay.jsx` stands in for Razorpay's window. An order stays hidden from the restaurant until it is paid, and is cancelled after 15 minutes without a payment. Razorpay receives the amount, the order number, and the customer's name, email and phone number.
 - **Notifications:** `server/notify.js` decides who is told what. Orders for a restaurant without a login go to the admins. They reach only open Tomato tabs.
 - **Chat:** only the customer and their current agent can read it, and it closes when the order ends. The messages stay in the `messages` table.
 - **Tips:** the whole tip goes to the agent and counts in their earnings. It is not taxed, discounted or counted as sales.

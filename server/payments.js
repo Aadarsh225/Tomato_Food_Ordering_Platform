@@ -33,6 +33,12 @@ async function razorpay(method, path, body) {
   }
 }
 
+/** Places an order that was waiting for its payment. The restaurant's clock starts now. */
+async function placePaid(db, orderId, paymentId) {
+  await db.query("UPDATE orders SET status = 'placed', payment_status = 'paid', gateway_payment_id = $1, created_at = now() WHERE id = $2", [paymentId, orderId]);
+  await addEvent(db, orderId, 'placed', 'Order placed');
+}
+
 /** Takes the money for a payment the customer approved, then places the order. Safe to repeat. */
 async function acceptPayment(order, payment) {
   const matches = payment.order_id === order.gateway_order_id && payment.amount === order.total * 100 && payment.currency === 'INR';
@@ -45,9 +51,7 @@ async function acceptPayment(order, payment) {
     const { status, gateway_payment_id: known } = await lockOrder(db, order.id);
     if (known) return;
     if (status === 'awaiting_payment') {
-      // The restaurant's clock starts now, not when the customer opened the payment.
-      await db.query("UPDATE orders SET status = 'placed', payment_status = 'paid', gateway_payment_id = $1, created_at = now() WHERE id = $2", [payment.id, order.id]);
-      await addEvent(db, order.id, 'placed', 'Order placed');
+      await placePaid(db, order.id, payment.id);
     } else {
       // Cancelled while the customer was paying, so the money goes back.
       await db.query("UPDATE orders SET payment_status = 'refund_due', gateway_payment_id = $1 WHERE id = $2", [payment.id, order.id]);
@@ -84,8 +88,21 @@ export async function openPayment(order, user) {
   return { key: keyId(), order_id: gatewayOrderId, amount: order.total * 100, currency: 'INR', timeout: seconds, prefill: { name: user.name, email: user.email, contact: `+91${user.phone}` } };
 }
 
+/** Marks a demo order paid. No money moves, so this is refused once real payments are set up. */
+async function payDemo(order) {
+  if (razorpayIsSetUp()) throw new HttpError(409, 'Demo payments are turned off. Please order again.');
+  await transaction(async (db) => {
+    const { status, payment_status: payment } = await lockOrder(db, order.id);
+    if (payment === 'paid') return;
+    if (status !== 'awaiting_payment') throw new HttpError(409, 'This order is not waiting for a payment.');
+    await placePaid(db, order.id, null);
+  });
+  notifyChange(order.customer_id);
+}
+
 /** Checks the signature Razorpay gave the browser, which only someone with the secret key could make. */
 export async function confirmPayment(order, body) {
+  if (order.gateway === 'demo') return payDemo(order);
   const paymentId = text(body?.paymentId);
   const signature = text(body?.signature);
   if (!order.gateway_order_id || !/^pay_\w{1,40}$/.test(paymentId) || !/^[a-f0-9]{64}$/.test(signature)) throw new HttpError(400, 'The payment could not be checked.');
@@ -115,11 +132,12 @@ async function sendRefund(order) {
 
 /** Finishes or cancels old unpaid orders and sends refunds. What fails is tried again next time. */
 export async function checkPayments() {
-  if (!razorpayIsSetUp()) return;
+  // Without keys, Razorpay's orders wait, because it cannot be asked whether they were paid.
   const { rows: unpaid } = await query(
-    "SELECT * FROM orders WHERE status = 'awaiting_payment' AND created_at < now() - make_interval(mins => $1) ORDER BY id", [PAY_WITHIN_MINUTES],
+    "SELECT * FROM orders WHERE status = 'awaiting_payment' AND (gateway = 'demo' OR $2) AND created_at < now() - make_interval(mins => $1) ORDER BY id",
+    [PAY_WITHIN_MINUTES, razorpayIsSetUp()],
   );
-  const { rows: refunds } = await query("SELECT * FROM orders WHERE payment_status = 'refund_due' ORDER BY id");
+  const { rows: refunds } = await query("SELECT * FROM orders WHERE payment_status = 'refund_due' AND $1 ORDER BY id", [razorpayIsSetUp()]);
   for (const [orders, step] of [[unpaid, cancelUnpaid], [refunds, sendRefund]]) {
     for (const order of orders) {
       try { await step(order); } catch (err) { console.error(`Could not finish the payment of order ${order.id}:`, err.message); }

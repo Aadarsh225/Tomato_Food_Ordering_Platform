@@ -73,6 +73,7 @@ test('a change reaches the right people and carries no data', async () => {
 
 test('a customer can cancel only their own order, before it is confirmed', async () => {
   const id = await place('online');
+  await customer('POST', `/orders/${id}/payment/confirm`);
   assert.equal((await stranger('POST', `/orders/${id}/cancel`)).status, 404);
   assert.equal((await customer('POST', `/orders/${id}/cancel`)).status, 204);
   const { data } = await customer('GET', `/orders/${id}`);

@@ -141,7 +141,7 @@ export function OrderDetails() {
           {active && <p className="arrival">{arrivalText(o, agent, now)}</p>}
           {active && o.tracking && <TrackMap tracking={o.tracking} agent={agent} />}
           {o.status === 'cancelled'
-            ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && (o.gateway ? ' Your payment has been refunded. Banks can take 5 to 7 days to show it.' : ' Your payment has been refunded (demo).')}{o.payment_status === 'refund_due' && ' Your payment is being refunded.'}</p>
+            ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && (o.gateway === 'razorpay' ? ' Your payment has been refunded. Banks can take 5 to 7 days to show it.' : ' Your payment has been refunded (demo).')}{o.payment_status === 'refund_due' && ' Your payment is being refunded.'}</p>
             : !unpaid && <Tracker order={o} />}
           {unpaid && <Pay key={o.id} order={o} startNow={justOrdered} reload={reload} />}
           {(o.status === 'placed' || unpaid) && <p><button className="button secondary" disabled={cancelling} onClick={cancel}>Cancel order</button></p>}

@@ -6,7 +6,7 @@ import { startFakeRazorpay } from './fake-services.js';
 import { checkPayments } from './payments.js';
 
 const customer = browser(), stranger = browser(), admin = browser(), kitchen = browser();
-let razorpay, cart;
+let razorpay, cart, demoId;
 
 before(async () => {
   const person = { name: 'Riya Das', phone: '9876543210', password: 'password1' };
@@ -19,10 +19,11 @@ before(async () => {
   await kitchen('POST', '/auth/login', { email: 'k@example.com', password: 'password1' });
   cart = { restaurantId, items: [{ id: (await customer('GET', `/restaurants/${restaurantId}`)).data.menu[0].id, quantity: 1 }], addressId, total: 349, paymentMethod: 'online' };
   assert.deepEqual((await customer('GET', '/orders/payment-options')).data, { online: 'demo', isTest: false });
-  razorpay = await startFakeRazorpay();
+  demoId = await place();
 });
 after(() => razorpay.close());
 beforeEach(async () => {
+  if (!razorpay) return;
   await pool.query('DELETE FROM orders');
   Object.assign(razorpay, { refunds: [], captures: [], isDown: false });
 });
@@ -33,6 +34,29 @@ const confirm = (id, body, call = customer) => call('POST', `/orders/${id}/payme
 const row = async (id) => (await pool.query('SELECT * FROM orders WHERE id = $1', [id])).rows[0];
 const inKitchen = async () => (await kitchen('GET', '/kitchen')).data.orders.length + (await kitchen('GET', '/kitchen/history')).data.length;
 const makeOld = (id) => pool.query("UPDATE orders SET created_at = now() - interval '16 minutes' WHERE id = $1", [id]);
+
+// Runs first, while no keys are set.
+test('a demo payment places the order, and stops working once Razorpay is set up', async () => {
+  assert.deepEqual([(await row(demoId)).status, (await row(demoId)).gateway, await inKitchen()], ['awaiting_payment', 'demo', 0]);
+  assert.equal(await confirm(demoId, undefined, stranger), 404);
+  assert.equal(await confirm(demoId), 204);
+  assert.equal(await confirm(demoId), 204, 'repeating is harmless');
+  assert.deepEqual([(await row(demoId)).status, (await row(demoId)).payment_status, await inKitchen()], ['placed', 'paid', 1]);
+  assert.equal((await pool.query('SELECT 1 FROM order_events WHERE order_id = $1', [demoId])).rowCount, 1);
+  assert.equal((await customer('POST', `/orders/${demoId}/cancel`)).status, 204);
+  assert.equal((await row(demoId)).payment_status, 'refunded');
+  assert.equal(await confirm(demoId), 409);
+
+  const [old, fresh] = [await place(), await place()];
+  await makeOld(old);
+  await checkPayments();
+  assert.deepEqual([(await row(old)).status, (await row(fresh)).status], ['cancelled', 'awaiting_payment']);
+  assert.equal(await confirm(old), 409);
+
+  razorpay = await startFakeRazorpay();
+  assert.equal(await confirm(fresh), 409);
+  assert.equal((await row(fresh)).status, 'awaiting_payment');
+});
 
 test('an order reaches the restaurant only once it is paid', async () => {
   const id = await place();

@@ -55,6 +55,7 @@ test('two confirmations at once take effect once', async () => {
 
 test('cancelling needs a reason and refunds a paid order', async () => {
   const id = await placeOrder('online');
+  await customer('POST', `/orders/${id}/payment/confirm`);
   assert.equal((await admin('POST', `/admin/orders/${id}/cancel`, { reason: ' ' })).status, 400);
   assert.equal((await admin('POST', `/admin/orders/${id}/cancel`, { reason: 'Kitchen closed early' })).status, 204);
   const { data } = await customer('GET', `/orders/${id}`);

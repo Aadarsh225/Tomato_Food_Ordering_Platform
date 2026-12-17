@@ -50,7 +50,7 @@ export const clock = (value) => new Date(value).toLocaleTimeString('en-IN', { ti
 /** A booked delivery time, such as "Fri, 18 Dec, 7:30 pm". */
 export const formatSlot = (value) => new Date(value).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const formatTime = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-export const paymentMethod = (o) => (o.payment_method === 'cod' ? 'Cash on delivery' : o.gateway ? 'Online' : 'Online (demo)');
+export const paymentMethod = (o) => (o.payment_method === 'cod' ? 'Cash on delivery' : o.gateway === 'razorpay' ? 'Online' : 'Online (demo)');
 export const paymentState = { paid: 'paid', refund_due: 'refund on its way', refunded: 'refunded' };
 /** What an agent must do about payment. */
 export const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');

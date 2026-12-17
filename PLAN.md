@@ -46,8 +46,9 @@ All 18 days are complete. See the [README](README.md) to run the app.
 | 16 | Sizes and add-ons, favourites, reorder, tips, scheduled orders | A past order can be repeated in one tap |
 | 17 | Notifications, and chat between customer and agent | Both sides are told about new messages |
 | 18 | Razorpay in test mode, invoices, password reset by email | A test payment completes an order |
+| Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included
 
-- Live payments: Razorpay is used in Test Mode. Without keys, "pay online" is simulated.
+- Live payments: Razorpay is used in Test Mode. Without keys, paying online opens a demo payment page.
 - Order updates by SMS or email. Notifications appear in the app and the browser.

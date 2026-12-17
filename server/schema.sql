@@ -202,14 +202,14 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS messages_order_idx ON messages (order_id);
 
--- Orders paid through Razorpay. They wait in 'awaiting_payment', unseen by the restaurant, until the payment is confirmed.
+-- Orders paid online. They wait in 'awaiting_payment', unseen by the restaurant, until the payment is confirmed.
 ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check;
 ALTER TABLE orders ADD CONSTRAINT orders_status_check CHECK (status IN
   ('awaiting_payment', 'placed', 'confirmed', 'preparing', 'ready', 'picked_up', 'delivered', 'cancelled'));
 -- 'refund_due' until Razorpay has accepted the refund.
 ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_payment_status_check;
 ALTER TABLE orders ADD CONSTRAINT orders_payment_status_check CHECK (payment_status IN ('pending', 'paid', 'refund_due', 'refunded'));
--- 'razorpay', or NULL for cash and demo payments.
+-- 'razorpay' or 'demo'. NULL for cash, and for demo payments made before they had a payment page.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS gateway TEXT, ADD COLUMN IF NOT EXISTS gateway_order_id TEXT, ADD COLUMN IF NOT EXISTS gateway_payment_id TEXT;
 
 -- Links sent by email to choose a new password. Only the hash is stored.

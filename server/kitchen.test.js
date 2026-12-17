@@ -87,6 +87,7 @@ test('a restaurant never sees the customer\'s contact details or other restauran
 
 test('rejecting needs a listed reason and refunds a paid order', async () => {
   const id = await place('online');
+  await customer('POST', `/orders/${id}/payment/confirm`);
   assert.equal(await act(id, 'reject', { reason: 'No' }), 400);
   assert.equal(await act(id, 'reject', { reason: 'A dish has run out' }), 204);
   const order = await row(id);

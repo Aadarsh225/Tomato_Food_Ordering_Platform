@@ -456,6 +456,8 @@ p.map { display: grid; place-items: center; }
 .chat input { flex: 1; min-width: 0; padding: .6rem .8rem; border: 1px solid #9c8a85; border-radius: 10px; }
 .pay { margin-bottom: 1.5rem; padding: 1.2rem 1.4rem; border-radius: 16px; background: #fdf1ef; }
 .pay .button { margin-top: .8rem; }
+.demo-note { margin-block: .7rem 1rem; padding: .5rem .8rem; border-radius: 8px; background: #fdf1ef; font-weight: 600; }
+.pay .row { margin-top: 1rem; }
 .invoice { max-width: 720px; padding-bottom: 4rem; }
 .invoice h1 { margin-block: 1.5rem; }
 .invoice table.compact { width: 100%; min-width: 0; margin-block: 2rem 1.5rem; }

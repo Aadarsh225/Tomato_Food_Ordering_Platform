@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+import DemoPay from './DemoPay.jsx';
 import { useAction } from './hooks.js';
 
 const SCRIPT = 'https://checkout.razorpay.com/v1/checkout.js';
@@ -14,12 +15,13 @@ function loadRazorpay() {
   });
 }
 
-/** Opens Razorpay for an order that is waiting for its payment, at once when the customer has just ordered. */
+/** Opens the payment for an order that is waiting for one, at once when the customer has just ordered. */
 export default function Pay({ order, startNow, reload }) {
   const { busy, error, run } = useAction();
   const started = useRef(false);
+  const [demoOpen, setDemoOpen] = useState(false);
 
-  const pay = () => run(async () => {
+  const payRazorpay = () => run(async () => {
     const { paid, ...options } = await api(`/orders/${order.id}/payment`, { method: 'POST' });
     if (paid) return reload();
     await loadRazorpay();
@@ -29,6 +31,7 @@ export default function Pay({ order, startNow, reload }) {
     if (payment) await api(`/orders/${order.id}/payment/confirm`, { method: 'POST', body: { paymentId: payment.razorpay_payment_id, signature: payment.razorpay_signature } });
     await reload();
   });
+  const pay = () => (order.gateway === 'demo' ? setDemoOpen(true) : payRazorpay());
   useEffect(() => {
     if (!startNow || started.current) return;
     started.current = true;
@@ -40,6 +43,7 @@ export default function Pay({ order, startNow, reload }) {
       <p>Pay within 15 minutes, and the restaurant will get your order.</p>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button" disabled={busy} onClick={pay}>{busy ? 'Waiting for the payment…' : `Pay ₹${order.total}`}</button>
+      {demoOpen && <DemoPay order={order} reload={reload} onClose={() => setDemoOpen(false)} />}
     </div>
   );
 }

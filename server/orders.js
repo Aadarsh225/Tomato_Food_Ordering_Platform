@@ -7,7 +7,7 @@ import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
 import { ITEMS, addEvent, cancelOrder, lockOrder } from './order-actions.js';
-import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
+import { confirmPayment, openPayment, paymentOptions } from './payments.js';
 import { availableDishes, priceCart, priceItem } from './pricing.js';
 import { saveReview } from './reviews.js';
 import { openSlots, readSlot } from './schedule.js';
@@ -72,14 +72,14 @@ orderRoutes.post('/', async (req, res) => {
 
     const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant.eta_minutes);
 
-    // With Razorpay, the order waits for the payment. A demo payment is simply marked paid.
-    const gateway = paymentMethod === 'online' && razorpayIsSetUp() ? 'razorpay' : null;
+    // Paid online, the order waits for the payment before the restaurant sees it.
+    const gateway = paymentMethod === 'online' ? paymentOptions().online : null;
     const { rows: [order] } = await db.query(
       `INSERT INTO orders (customer_id, restaurant_id, address, area, note, payment_method, payment_status,
          subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km, tip, scheduled_for, starts_at, gateway, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
        ON CONFLICT (customer_id, request_id) DO NOTHING RETURNING id`,
-      [req.user.id, bill.restaurant.id, address.line, address.area, note, paymentMethod, paymentMethod === 'online' && !gateway ? 'paid' : 'pending',
+      [req.user.id, bill.restaurant.id, address.line, address.area, note, paymentMethod, 'pending',
         bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total, bill.coupon_code,
         String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng, bill.distance_km, bill.tip, scheduledFor, startsAt, gateway, gateway ? 'awaiting_payment' : 'placed'],
     );
