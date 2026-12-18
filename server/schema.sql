@@ -289,3 +289,12 @@ CREATE TABLE IF NOT EXISTS settings (
   rain_fee_on BOOLEAN NOT NULL DEFAULT FALSE
 );
 INSERT INTO settings DEFAULT VALUES ON CONFLICT DO NOTHING;
+
+-- How to find the address, such as a landmark. Each order keeps a copy.
+ALTER TABLE addresses ADD COLUMN IF NOT EXISTS directions TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS directions TEXT NOT NULL DEFAULT '';
+-- Chosen from INSTRUCTIONS in server/orders.js.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS instructions TEXT[] NOT NULL DEFAULT '{}';
+-- Set when the food is for someone else. The agent delivers to them; the order is still the customer's.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS recipient_name TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS recipient_phone TEXT;

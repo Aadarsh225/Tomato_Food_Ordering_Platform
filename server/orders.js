@@ -20,7 +20,7 @@ export const orderRoutes = Router();
 /** One of the customer's own saved addresses, or undefined. */
 async function findAddress(db, id, customerId) {
   if (!isId(id)) return undefined;
-  const { rows } = await db.query('SELECT line, area, lat, lng FROM addresses WHERE id = $1 AND user_id = $2', [id, customerId]);
+  const { rows } = await db.query('SELECT line, area, directions, lat, lng FROM addresses WHERE id = $1 AND user_id = $2', [id, customerId]);
   return rows[0];
 }
 
@@ -56,12 +56,34 @@ orderRoutes.get('/payment-options', (req, res) => res.json(paymentOptions()));
 
 orderRoutes.use(requireRole('customer'));
 
+/** What a customer can ask of the delivery agent. Leaving the food at the door needs the order paid first. */
+const INSTRUCTIONS = ['door', 'no_bell', 'no_call'];
+
+function readInstructions(value = []) {
+  if (!Array.isArray(value) || value.length > INSTRUCTIONS.length || new Set(value).size !== value.length || !value.every((v) => INSTRUCTIONS.includes(v))) {
+    throw new HttpError(400, 'Choose delivery instructions from the list.');
+  }
+  return value;
+}
+
+/** Someone else who will receive the food, or nulls. */
+function readRecipient(value) {
+  if (value === undefined || value === null) return [null, null];
+  const name = text(value.name);
+  const phone = text(value.phone);
+  if (name.length < 2 || name.length > 60) throw new HttpError(400, "Enter the name of the person getting the food.");
+  if (!/^[6-9]\d{9}$/.test(phone)) throw new HttpError(400, 'Enter their 10-digit Indian mobile number.');
+  return [name, phone];
+}
+
 orderRoutes.post('/', async (req, res) => {
   const { addressId, paymentMethod, requestId, total } = req.body ?? {};
   const note = text(req.body?.note);
   if (typeof requestId !== 'string' || !/^[a-f0-9]{32}$/.test(requestId)) throw new HttpError(400, 'Refresh the page and try again.');
   if (!['cod', 'online'].includes(paymentMethod)) throw new HttpError(400, 'Choose how you want to pay.');
   if (note.length > 200) throw new HttpError(400, 'Keep the note under 200 characters.');
+  const instructions = readInstructions(req.body.instructions);
+  const [recipientName, recipientPhone] = readRecipient(req.body.recipient);
 
   const findExisting = async (db) => {
     const { rows } = await db.query('SELECT id FROM orders WHERE customer_id = $1 AND request_id = $2', [req.user.id, requestId]);
@@ -88,18 +110,19 @@ orderRoutes.post('/', async (req, res) => {
 
     // Paid online, the order waits for the payment before the restaurant sees it.
     const isCovered = bill.total === 0;
+    if (instructions.includes('door') && paymentMethod === 'cod' && !isCovered) throw new HttpError(400, 'Pay online to have the food left at the door.');
     const gateway = isCovered ? 'wallet' : paymentMethod === 'online' ? paymentOptions().online : null;
     const mustPayFirst = gateway !== null && !isCovered;
     const { rows: [order] } = await db.query(
       `INSERT INTO orders (customer_id, restaurant_id, address, area, note, payment_method, payment_status,
          subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km, tip, scheduled_for, starts_at, gateway, status,
-         wallet_used, gold_discount, gold_saved, fees, agent_bonus)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)
+         wallet_used, gold_discount, gold_saved, fees, agent_bonus, directions, instructions, recipient_name, recipient_phone)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32)
        ON CONFLICT (customer_id, request_id) DO NOTHING RETURNING id`,
       [req.user.id, bill.restaurant.id, address.line, address.area, note, isCovered ? 'online' : paymentMethod, isCovered ? 'paid' : 'pending',
         bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total, bill.coupon_code,
         String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng, bill.distance_km, bill.tip, scheduledFor, startsAt, gateway, mustPayFirst ? 'awaiting_payment' : 'placed',
-        bill.wallet_used, bill.gold_discount, bill.gold_saved, JSON.stringify(bill.fees), bill.agent_bonus],
+        bill.wallet_used, bill.gold_discount, bill.gold_saved, JSON.stringify(bill.fees), bill.agent_bonus, address.directions, instructions, recipientName, recipientPhone],
     );
     if (!order) return findExisting(db);
 
@@ -119,7 +142,7 @@ orderRoutes.post('/', async (req, res) => {
 });
 
 const orderSelect = `
-  SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,
+  SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,
     o.distance_km, o.delivery_fee, o.fees, o.tax, o.tip, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by, o.scheduled_for,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,

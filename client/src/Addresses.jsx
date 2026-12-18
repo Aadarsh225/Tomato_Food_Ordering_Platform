@@ -49,6 +49,15 @@ export default function Addresses({ selectedId, preferredId, onSelect, onPinMove
   const openPin = (address) => { setError(''); setAdding(false); setPin(hasPin(address) ? { lat: address.lat, lng: address.lng } : null); setMovingId(address.id); };
   const openForm = () => { setError(''); setMovingId(null); setPin(null); setAdding(true); };
 
+  const editDirections = (address) => {
+    const directions = prompt(`How should the delivery agent find ${address.line}? For example, a landmark or the floor.`, address.directions);
+    if (directions === null) return;
+    run(async () => {
+      await api(`/addresses/${address.id}/directions`, { method: 'PUT', body: { directions } });
+      setAddresses((list) => list.map((a) => (a.id === address.id ? { ...a, directions: directions.trim() } : a)));
+    });
+  };
+
   const remove = (address) => confirm(`Remove this address: ${address.line}?`) && run(async () => {
     await api(`/addresses/${address.id}`, { method: 'DELETE' });
     const left = addresses.filter((a) => a.id !== address.id);
@@ -65,9 +74,10 @@ export default function Addresses({ selectedId, preferredId, onSelect, onPinMove
           <li key={a.id} className={movingId === a.id ? 'moving' : undefined}>
             <label>
               {onSelect && <input type="radio" name="address" checked={selectedId === a.id} onChange={() => onSelect(a.id)} />}
-              <span><strong>{a.label}</strong><br />{a.line}, {a.area}{!hasPin(a) && <><br /><small>Not on the map yet</small></>}</span>
+              <span><strong>{a.label}</strong><br />{a.line}, {a.area}{a.directions && <><br /><small>{a.directions}</small></>}{!hasPin(a) && <><br /><small>Not on the map yet</small></>}</span>
             </label>
             {movingId !== a.id && <button className="link" aria-label={`${hasPin(a) ? 'Move' : 'Add'} pin for ${a.label} address, ${a.line}`} onClick={() => openPin(a)}>{hasPin(a) ? 'Move pin' : 'Add pin'}</button>}
+            <button className="link" disabled={busy} aria-label={`Directions to ${a.label} address, ${a.line}`} onClick={() => editDirections(a)}>Directions</button>
             <button className="link danger" disabled={busy} aria-label={`Remove ${a.label} address, ${a.line}`} onClick={() => remove(a)}>Remove</button>
             {movingId === a.id && (
               <div className="move-pin">
@@ -90,6 +100,7 @@ export default function Addresses({ selectedId, preferredId, onSelect, onPinMove
           </label>
           <Field label="House number, building and street" name="line" autoComplete="street-address" minLength={5} maxLength={200} />
           <Field label="Area" name="area" autoComplete="address-level3" minLength={2} maxLength={80} placeholder="For example, Patia" />
+          <Field label="Directions to reach (optional)" name="directions" required={false} maxLength={150} placeholder="For example, blue gate opposite the temple, second floor" />
           <PinPicker label="Where should we deliver?" value={pin} onChange={setPin} />
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row">

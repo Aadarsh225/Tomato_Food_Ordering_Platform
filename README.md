@@ -11,7 +11,8 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Search by restaurant, cuisine, area or dish, with suggestions while typing, recent searches and popular dishes, and filter by veg, open now or cuisine
 - Turn on Veg mode to hide non-veg dishes, and places without a veg dish, everywhere in the app
 - See restaurants on a map, how far away each one is, and the nearest first
-- Put a pin on the map for each saved address
+- Put a pin on the map for each saved address, with directions such as a landmark or floor
+- Ask the agent to leave the food at the door, not ring the bell or not call, and send food to someone else
 - Keep favourite restaurants, choose sizes and add-ons, and order a past meal again
 - Get food as soon as possible or at a chosen time in the next three days, and tip the delivery agent
 - See when a closed restaurant opens, and book a delivery from it for later
@@ -38,7 +39,8 @@ Tomato is an online food ordering system with four logins. Customers order food,
 **Delivery agents**
 - Go online, set where they are waiting, and get the nearest orders first with a countdown to accept
 - Share a live location during a delivery, or run a demo ride to try tracking on one computer
-- Complete a delivery with the 4-digit code the customer gives them
+- Complete a delivery with the 4-digit code the customer gives them, or leave a paid order at the door when asked
+- See the delivery instructions and directions, and call the person getting the food
 - Follow turn-by-turn directions to the restaurant and then the customer, or open them in Google Maps
 - Call or message the customer, and get a note about offers, messages and food that is ready
 - See earnings by day and week, cash collected, ratings and past deliveries
@@ -180,6 +182,7 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 - **Restaurant access:** a restaurant sees only its own orders and menu. It sees the customer's first name, never their phone number or address.
 - **Privacy:** during a delivery, the agent's position goes only to admins and the customer of that order, and is erased when the delivery ends. While waiting for orders, only admins can see where an online agent is. That is their chosen place or their last delivery address, and it is erased when they go offline.
 - **Roads:** the server asks the public [OSRM](https://project-osrm.org) service for the road between the restaurant and the customer. For directions, it also sends where the agent is. Positions are rounded to about 10 metres, and nothing else about the order is sent. Set `ROUTING_URL` in `.env` to use your own service, or leave it empty to turn this off. Maps then show a straight line, and agents use Google Maps for directions. The public service is for light use only.
+- **Delivery instructions:** the choices are `INSTRUCTIONS` in `server/orders.js` and `client/src/Bits.jsx`. Leaving food at the door is only for paid orders, and the agent then completes the delivery without the code. For an order for someone else, the agent sees and calls that person; chat stays with the customer, who shares the code.
 - **Search:** `GET /api/restaurants/suggest` gives the suggestions. Popular searches are the dishes ordered most in the last 30 days. Searches are not stored on the server; recent ones stay in the browser, like the Veg mode and theme choices.
 - **Dark mode and install:** colors are variables at the top of `client/src/styles.css`, with the dark ones under `[data-theme='dark']`. `client/src/Theme.jsx` has the switch and the install button. The app's name and icons are in `client/public/manifest.webmanifest` and `client/public/icons`.
 - **Hosting:** the app accepts connections only from the same computer unless `HOST` is set, for example to `0.0.0.0`. Use HTTPS, and set `TRUST_PROXY=1` if the app runs behind one HTTPS proxy.
@@ -187,6 +190,7 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 ## Limits
 
 - Distances, and the fees based on them, are straight lines, not road distances. Delivery is limited to Bhubaneswar, set in `server/geo.js` and `client/src/geo.js`.
+- An order left at the door is marked delivered on the agent's word, with no photo.
 - Each restaurant has one set of hours for every day of the week, with no holidays or breaks.
 - Taxes are a flat 5% on food. Fees and packaging are not taxed, unlike a real GST bill.
 - Online payment has been built for Razorpay's Test Mode. Have the payment code reviewed before using live keys.

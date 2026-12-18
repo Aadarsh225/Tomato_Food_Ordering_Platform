@@ -27,7 +27,7 @@ adminOrderRoutes.get('/', async (req, res) => {
     query(
       `SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.gateway, o.total, o.wallet_used, o.cancel_reason, o.created_at,
          o.code_attempts >= $2 AS code_locked,
-         r.name AS restaurant_name, r.area AS restaurant_area, c.name AS customer_name, c.phone AS customer_phone,
+         r.name AS restaurant_name, r.area AS restaurant_area, c.name AS customer_name, c.phone AS customer_phone, o.recipient_name, o.recipient_phone, o.instructions, o.directions,
          a.name AS agent_name, a.phone AS agent_phone, f.name AS offered_name, o.offer_expires_at IS NOT NULL AS is_auto_offer, o.distance_km, o.ready_by, o.tip, o.scheduled_for, o.starts_at, coalesce(o.starts_at <= now(), TRUE) AS is_due, r.owner_id IS NOT NULL AS has_kitchen_login,
          r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          ${ITEMS},

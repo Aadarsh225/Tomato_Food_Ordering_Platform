@@ -27,7 +27,7 @@ agentRoutes.get('/', async (req, res) => {
   const [agent, delivery, history, earnings] = await Promise.all([
     query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating FROM users WHERE id = $1`, [me]),
     query(
-      `SELECT o.id, o.status, o.address, o.area, o.lat, o.lng, o.note, o.payment_method, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by,
+      `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by,
          o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          c.name AS customer_name, c.phone AS customer_phone, ${ITEMS}, ${unreadBy('agent')}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
@@ -160,13 +160,16 @@ agentRoutes.post('/orders/:id/pickup', async (req, res) => {
 
 agentRoutes.post('/orders/:id/deliver', async (req, res) => {
   const code = text(req.body?.code);
-  if (!/^\d{4}$/.test(code)) throw new HttpError(400, 'Enter the 4-digit code from the customer.');
+  if (code && !/^\d{4}$/.test(code)) throw new HttpError(400, 'Enter the 4-digit code from the customer.');
   const locked = 'Too many wrong codes. Ask an admin to complete this delivery.';
   // Returned, not thrown, so a wrong attempt is saved instead of rolled back.
   const { problem, customerId } = await transaction(async (db) => {
     const order = await lockMyDelivery(db, req.params.id, req.user.id, 'picked_up', 'Pick up the order first.');
-    if (order.code_attempts >= MAX_CODE_ATTEMPTS) return { problem: locked };
-    if (order.delivery_code !== code) {
+    // A paid order the customer asked to have left at the door needs no code.
+    const atDoor = !code && order.instructions.includes('door') && order.payment_status === 'paid';
+    if (!code && !atDoor) throw new HttpError(400, 'Enter the 4-digit code from the customer.');
+    if (order.code_attempts >= MAX_CODE_ATTEMPTS && !atDoor) return { problem: locked };
+    if (!atDoor && order.delivery_code !== code) {
       await db.query('UPDATE orders SET code_attempts = code_attempts + 1 WHERE id = $1', [order.id]);
       const left = MAX_CODE_ATTEMPTS - order.code_attempts - 1;
       return { problem: left ? `That code is wrong. ${left} ${left === 1 ? 'try' : 'tries'} left.` : locked, customerId: order.customer_id };

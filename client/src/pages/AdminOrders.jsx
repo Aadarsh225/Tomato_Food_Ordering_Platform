@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { clock, formatSlot, formatTime, paymentMethod, paymentState, statusLabels } from '../Bits.jsx';
+import { clock, formatSlot, formatTime, instructionsText, paymentMethod, paymentState, statusLabels } from '../Bits.jsx';
 import { distanceKm, formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
@@ -118,6 +118,8 @@ function OrderCard({ order: o, agents, onAction }) {
       <div>
         <h3>{o.customer_name}</h3>
         <p>{o.customer_phone}</p>
+        {o.recipient_name && <p>For {o.recipient_name}, {o.recipient_phone}</p>}
+        {o.instructions.length > 0 && <p>{instructionsText(o.instructions)}</p>}
         <p>{o.address}, {o.area}{o.distance_km !== null && `, ${formatKm(o.distance_km)} from the restaurant`}</p>
       </div>
       <div>

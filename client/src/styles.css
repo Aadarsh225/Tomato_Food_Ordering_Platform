@@ -595,3 +595,4 @@ p.map { display: grid; place-items: center; }
 .suggestions .link { margin-inline: 1rem; }
 .veg-switch { display: inline-flex; flex: none; align-items: center; gap: .4rem; }
 .veg-switch[aria-checked='true'] { border-color: var(--leaf-fill); background: var(--leaf-fill); color: #fff; }
+.hint { margin-block: -.4rem .8rem; color: var(--muted); font-size: .9rem; }

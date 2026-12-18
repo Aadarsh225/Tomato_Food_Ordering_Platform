@@ -2,7 +2,8 @@ import { startTransition, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Addresses from '../Addresses.jsx';
 import { api } from '../api.js';
-import { Bill, Checkbox, clock } from '../Bits.jsx';
+import { Field } from '../AuthForm.jsx';
+import { Bill, Checkbox, INSTRUCTIONS, clock } from '../Bits.jsx';
 import { choicesText, lineKey, toOrder, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
@@ -63,6 +64,10 @@ export default function Checkout() {
   const [requestId] = useState(newRequestId);
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [note, setNote] = useState('');
+  const [instructions, setInstructions] = useState([]);
+  const [recipient, setRecipient] = useState(null);
+  const toggleInstruction = (key) => setInstructions((list) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]));
+  const payInCash = () => { setPaymentMethod('cod'); setInstructions((list) => list.filter((k) => k !== 'door')); };
   const [options, setOptions] = useState(null);
   // If this fails, ordering still works; only the description of online payment is missing.
   useEffect(() => { api('/orders/payment-options').then(setOptions).catch(() => {}); }, []);
@@ -79,7 +84,7 @@ export default function Checkout() {
     try {
       const { id } = await api('/orders', {
         method: 'POST',
-        body: { ...toOrder(cart), addressId, paymentMethod, note, tip, scheduledFor, useWallet, requestId, total: bill.total },
+        body: { ...toOrder(cart), addressId, paymentMethod, note, tip, scheduledFor, useWallet, requestId, total: bill.total, instructions, recipient: recipient ?? undefined },
       });
       // Together, so the empty cart is never shown before the order page.
       startTransition(() => {
@@ -104,6 +109,22 @@ export default function Checkout() {
             <Addresses selectedId={addressId} preferredId={chosenId} onSelect={select} onPinMoved={reload} />
           </section>
           <section className="step">
+            <h2 id="instructions">Delivery instructions</h2>
+            <div className="filters" role="group" aria-labelledby="instructions">
+              {Object.entries(INSTRUCTIONS).map(([key, label]) => (
+                <button key={key} className="chip" aria-pressed={instructions.includes(key)} disabled={key === 'door' && paymentMethod === 'cod' && lastBill?.total !== 0} onClick={() => toggleInstruction(key)}>{label}</button>
+              ))}
+            </div>
+            {paymentMethod === 'cod' && lastBill?.total !== 0 && <p className="hint">Pay online to have the food left at the door.</p>}
+            <Checkbox label="This order is for someone else" checked={Boolean(recipient)} onChange={(e) => setRecipient(e.target.checked ? { name: '', phone: '' } : null)} />
+            {recipient && (
+              <div className="pair">
+                <Field label="Their name" value={recipient.name} maxLength={60} autoComplete="off" onChange={(e) => setRecipient({ ...recipient, name: e.target.value })} />
+                <Field label="Their mobile number" type="tel" inputMode="numeric" maxLength={10} value={recipient.phone} autoComplete="off" hint="The agent calls them, and you share the delivery code with them" onChange={(e) => setRecipient({ ...recipient, phone: e.target.value })} />
+              </div>
+            )}
+          </section>
+          <section className="step">
             <h2>When</h2>
             <DeliveryTime restaurantId={cart.restaurantId} value={scheduledFor} onChange={setScheduledFor} mustBook={lastBill ? !lastBill.restaurant.is_open : false} />
           </section>
@@ -117,7 +138,7 @@ export default function Checkout() {
             <h2>Pay with</h2>
             {lastBill?.wallet_balance > 0 && <Checkbox label={`Use my wallet (₹${lastBill.wallet_balance})`} checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />}
             {lastBill?.wallet_used > 0 && lastBill.total === 0 ? <p role="status">Your wallet covers this order.</p> : <ul className="options">
-              <li><label><input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} /><span><strong>Cash on delivery</strong><br />Pay the delivery agent when your food arrives</span></label></li>
+              <li><label><input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={payInCash} /><span><strong>Cash on delivery</strong><br />Pay the delivery agent when your food arrives</span></label></li>
               <li><label><input type="radio" name="payment" checked={paymentMethod === 'online'} onChange={() => setPaymentMethod('online')} /><span><strong>Pay online{options?.online === 'demo' && ' (demo)'}</strong><br />{options && (options.online === 'demo' ? 'No card is needed and no money is taken' : `UPI, card or net banking with Razorpay${options.isTest ? '. Test mode, so no money is taken' : ''}`)}</span></label></li>
             </ul>}
           </section>

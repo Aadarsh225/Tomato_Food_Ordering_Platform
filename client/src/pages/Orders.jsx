@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import TrackMap from '../TrackMap.jsx';
-import { Bill, CallLink, VegMark, clock, formatSlot, formatTime, paymentMethod, paymentState, statusLabels } from '../Bits.jsx';
+import { Bill, CallLink, VegMark, clock, formatSlot, formatTime, instructionsText, leaveAtDoor, paymentMethod, paymentState, statusLabels } from '../Bits.jsx';
 import Chat from '../Chat.jsx';
 import { useCart } from '../cart.jsx';
 import { MINUTES_PER_KM, kmLeft } from '../geo.js';
@@ -149,9 +149,10 @@ export function OrderDetails() {
           {active && o.agent_name && <Chat key={o.agent_name} orderId={o.id} name={o.agent_name} unread={o.unread} />}
           {active && (
             <div className="code">
-              <p>Delivery code</p>
-              <strong>{o.delivery_code}</strong>
-              <p>Give this code to the delivery agent only when you have your food.</p>
+              {!leaveAtDoor(o) && <><p>Delivery code</p><strong>{o.delivery_code}</strong></>}
+              <p>{leaveAtDoor(o) ? 'The agent will leave the food at your door, so no code is needed.'
+                : o.recipient_name ? `Share this code with ${o.recipient_name}. They give it to the agent once they have the food.`
+                  : 'Give this code to the delivery agent only when you have your food.'}</p>
             </div>
           )}
           {['delivered', 'cancelled'].includes(o.status) && <p><OrderAgain order={o} /></p>}
@@ -168,7 +169,8 @@ export function OrderDetails() {
           <dl className="details">
             <dt>Order</dt><dd>#{o.id}, {formatTime(o.created_at)}</dd>
             {o.scheduled_for && <><dt>Booked for</dt><dd>{formatSlot(o.scheduled_for)}</dd></>}
-            <dt>Deliver to</dt><dd>{o.address}, {o.area}</dd>
+            <dt>Deliver to</dt><dd>{o.recipient_name && <>{o.recipient_name}, {o.recipient_phone}<br /></>}{o.address}, {o.area}{o.directions && <><br />{o.directions}</>}</dd>
+            {o.instructions.length > 0 && <><dt>Instructions</dt><dd>{instructionsText(o.instructions)}</dd></>}
             <dt>Payment</dt><dd>{paymentMethod(o)}{paymentState[o.payment_status] && `, ${paymentState[o.payment_status]}`}</dd>
             {o.agent_name && <><dt>Delivery agent</dt><dd>{o.agent_name}{o.agent_phone && <><br /><CallLink who={o.agent_name} phone={o.agent_phone} /></>}</dd></>}
             {o.note && <><dt>Note</dt><dd>{o.note}</dd></>}

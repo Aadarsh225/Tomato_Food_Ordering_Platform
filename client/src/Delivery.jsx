@@ -2,7 +2,7 @@ import { Navigation } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 import Chat from './Chat.jsx';
-import { CallLink, clock, formatSlot, paymentText } from './Bits.jsx';
+import { CallLink, clock, formatSlot, instructionsText, leaveAtDoor, paymentText } from './Bits.jsx';
 import { MINUTES_PER_KM, formatKm, hasPin, progressAlong } from './geo.js';
 import { useSharing } from './sharing.js';
 import TrackMap from './TrackMap.jsx';
@@ -95,8 +95,9 @@ function googleMaps({ lat, lng, text }) {
 /** The agent's current delivery: where to go now, then what to do there, then the details. */
 export default function Delivery({ delivery: d, busy, act }) {
   const pickedUp = d.status === 'picked_up';
+  const receiver = d.recipient_name ? { name: d.recipient_name, phone: d.recipient_phone } : { name: d.customer_name, phone: d.customer_phone };
   const stop = pickedUp
-    ? { title: `Deliver to ${d.customer_name}`, text: `${d.address}, ${d.area}`, lat: d.lat, lng: d.lng }
+    ? { title: `Deliver to ${receiver.name}`, text: `${d.address}, ${d.area}`, lat: d.lat, lng: d.lng }
     : { title: `Pick up from ${d.restaurant_name}`, text: `${d.restaurant_name}, ${d.restaurant_area}`, lat: d.restaurant_lat, lng: d.restaurant_lng };
   const deliver = (event) => {
     event.preventDefault();
@@ -108,24 +109,27 @@ export default function Delivery({ delivery: d, busy, act }) {
       <p>{pickedUp ? stop.text : d.restaurant_area}</p>
       {d.tip > 0 && <p>Includes a ₹{d.tip} tip</p>}
       {d.scheduled_for && <p className="booked">Deliver at {formatSlot(d.scheduled_for)}</p>}
+      {d.instructions.length > 0 && <p className="note"><strong>{instructionsText(d.instructions)}</strong></p>}
+      {d.directions && <p className="note">How to find it: {d.directions}</p>}
       {d.note && <p className="note">Note: {d.note}</p>}
       <div className="row actions">
         <a className="button secondary call" href={googleMaps(stop)} target="_blank" rel="noreferrer"><Navigation size={17} aria-hidden /> Open in Google Maps</a>
-        <CallLink who={d.customer_name} phone={d.customer_phone} />
+        <CallLink who={receiver.name} phone={receiver.phone} />
       </div>
       <Chat key={`chat ${d.id}`} orderId={d.id} name={d.customer_name} unread={d.unread} />
       {d.tracking && <Guide key={d.id} delivery={d} />}
       {['confirmed', 'preparing'].includes(d.status) && <p role="status">The kitchen is still working on this order. {d.ready_by ? `The food should be ready around ${clock(d.ready_by)}.` : 'You can pick it up once it is ready.'}</p>}
       {d.status === 'ready' && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/pickup`)}>I have picked it up</button>}
       {pickedUp && <p className="collect">{paymentText(d)}</p>}
-      {pickedUp && (d.code_locked
+      {pickedUp && leaveAtDoor(d) && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/deliver`, {})}>I left it at the door</button>}
+      {pickedUp && !leaveAtDoor(d) && (d.code_locked
         ? <p>An admin needs to complete this delivery because the code was entered wrongly too many times.</p>
         : (
           <form className="code-form" onSubmit={deliver}>
             <label className="field">
               <span>Delivery code</span>
               <input name="code" required inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} title="4-digit code" />
-              <small>Ask the customer for the 4-digit code after you hand over the food.</small>
+              <small>Ask {receiver.name.split(' ')[0]} for the 4-digit code after you hand over the food.</small>
             </label>
             <button className="button" disabled={busy}>Complete delivery</button>
           </form>
@@ -134,7 +138,7 @@ export default function Delivery({ delivery: d, busy, act }) {
         <dt>Order</dt><dd>#{d.id}</dd>
         <dt>Items</dt><dd>{d.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</dd>
         <dt>Pick up from</dt><dd>{d.restaurant_name}, {d.restaurant_area}</dd>
-        <dt>Deliver to</dt><dd>{d.customer_name}<br />{d.address}, {d.area}</dd>
+        <dt>Deliver to</dt><dd>{receiver.name}{d.recipient_name && `, ordered by ${d.customer_name}`}<br />{d.address}, {d.area}</dd>
         <dt>Payment</dt><dd>{paymentText(d)}</dd>
       </dl>
     </section>

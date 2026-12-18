@@ -43,6 +43,12 @@ export function Bill({ bill }) {
   );
 }
 
+/** What a customer can ask of the delivery agent. The same keys as the server. */
+export const INSTRUCTIONS = { door: 'Leave at the door', no_bell: 'Don\u2019t ring the bell', no_call: 'Avoid calling' };
+export const instructionsText = (keys) => keys.map((key) => INSTRUCTIONS[key]).join('. ');
+/** The food can be left at the door without the code only once it is paid. */
+export const leaveAtDoor = (o) => o.instructions.includes('door') && o.payment_status === 'paid';
+
 /** "11 am" or "11:30 pm", from HH:MM. */
 export const formatHour = (time) => {
   const [hour, minute] = time.split(':').map(Number);
