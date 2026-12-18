@@ -14,7 +14,7 @@ export default function Account() {
         <dt>Email</dt><dd>{user.email}</dd>
         <dt>Mobile</dt><dd>{user.phone}</dd>
       </dl>
-      <p className="account-links"><Link to="/wallet">Wallet and invites</Link> <Link to="/gold">Tomato Gold</Link> <Link to="/dining">Table bookings</Link></p>
+      <p className="account-links"><Link to="/wallet">Wallet and invites</Link> <Link to="/gold">Tomato Gold</Link> <Link to="/dining">Table bookings</Link> <Link to={`/foodies/${user.id}`}>Your foodie profile</Link></p>
       <section className="saved">
         <h2>Saved addresses</h2>
         <Addresses />

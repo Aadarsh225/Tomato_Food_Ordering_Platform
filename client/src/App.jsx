@@ -21,7 +21,9 @@ import Cart from './pages/Cart.jsx';
 import Checkout from './pages/Checkout.jsx';
 import { KitchenAccount, KitchenHistory, KitchenMenu, KitchenReviews } from './pages/KitchenPages.jsx';
 import KitchenOrders from './pages/KitchenOrders.jsx';
+import { Collection } from './pages/Collections.jsx';
 import { Dining, KitchenBookings } from './pages/Dining.jsx';
+import Foodie from './pages/Foodie.jsx';
 import Home from './pages/Home.jsx';
 import Invoice from './pages/Invoice.jsx';
 import Login from './pages/Login.jsx';
@@ -122,6 +124,7 @@ export default function App() {
               <Route index element={<Home />} />
               <Route path="restaurants/:id" element={<Restaurant />} />
               <Route path="cart" element={<Cart />} />
+              <Route path="collections/:slug" element={<Collection />} />
             </Route>
             <Route element={<GuestOnly />}>
               <Route path="login" element={<Login />} />
@@ -130,6 +133,7 @@ export default function App() {
               <Route path="signup/agent" element={<Signup key="agent" role="agent" />} />
             </Route>
             <Route path="reset-password" element={<ResetPassword />} />
+            <Route path="foodies/:id" element={<Foodie />} />
             <Route element={<RequireRole role="customer" />}>
               <Route path="account" element={<Account />} />
               <Route path="wallet" element={<Wallet />} />

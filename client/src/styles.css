@@ -606,3 +606,19 @@ form.book-table h2 { margin-top: 0; }
 form.book-table .pair + .pair, form.book-table .button { margin-top: .8rem; }
 .dine-list { display: grid; gap: .5rem; padding: 0; list-style: none; }
 .dine-list small { color: var(--muted); }
+
+/* Collections and foodie profiles */
+.collections li { width: min(220px, 62vw); }
+.collections a { position: relative; display: block; overflow: hidden; border-radius: 16px; color: #fff; text-decoration: none; }
+.collections img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .2s; }
+.collections a:hover img { transform: scale(1.04); }
+.collections span { position: absolute; inset: auto 0 0; display: grid; padding: 2.5rem .9rem .8rem; background: linear-gradient(transparent, rgb(0 0 0 / .78)); }
+.collections small { opacity: .9; }
+.foodie-head { display: flex; align-items: center; gap: 1.2rem; margin-top: 1.5rem; }
+.foodie-head h1 { margin: 0; }
+.avatar { display: grid; flex: none; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--tomato); color: #fff; font-size: 2rem; font-weight: 700; }
+.level { margin-right: .4rem; padding: .15rem .6rem; border-radius: 999px; background: var(--soft); color: var(--tomato); font-size: .85rem; }
+.foodie-own { max-width: 800px; margin-block: 1.2rem; }
+.foodie-own .checkbox { width: auto; font-weight: 600; }
+.foodie-own .checkbox input { flex: none; }
+.foodie-reviews { margin-top: 1rem; }

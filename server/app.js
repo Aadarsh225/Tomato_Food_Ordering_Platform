@@ -9,6 +9,7 @@ import { chatRoutes } from './chat.js';
 import { ensureDatabase, query } from './db.js';
 import { HttpError } from './errors.js';
 import { favouriteRoutes } from './favourites.js';
+import { foodieRoutes } from './foodies.js';
 import { kitchenRoutes } from './kitchen.js';
 import { uploadDir } from './menu.js';
 import { orderRoutes } from './orders.js';
@@ -76,6 +77,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/wallet', walletRoutes);
   app.use('/api/support', supportRoutes);
   app.use('/api/bookings', bookingRoutes);
+  app.use('/api/foodies', foodieRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   app.use('/uploads', express.static(uploadDir, { fallthrough: false, maxAge: '1y', immutable: true }));

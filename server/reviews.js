@@ -20,7 +20,8 @@ export const dishRating = `
 /** A restaurant's latest reviews, with only the customer's first name. */
 export async function reviewsOf(restaurantId, { withHidden = false, withStarsOnly = false, limit = 100 }) {
   const { rows } = await query(
-    `SELECT v.order_id AS id, v.rating, v.comment, v.photos, v.reply, v.is_hidden, v.created_at, split_part(u.name, ' ', 1) AS customer
+    `SELECT v.order_id AS id, v.rating, v.comment, v.photos, v.reply, v.is_hidden, v.created_at, split_part(u.name, ' ', 1) AS customer,
+       CASE WHEN u.profile_public AND u.status <> 'blocked' THEN u.id END AS customer_id
      FROM reviews v JOIN orders o ON o.id = v.order_id JOIN users u ON u.id = o.customer_id
      WHERE v.restaurant_id = $1 AND ($2 OR NOT v.is_hidden) AND ($3 OR v.comment <> '' OR cardinality(v.photos) > 0)
      ORDER BY v.created_at DESC LIMIT $4`,

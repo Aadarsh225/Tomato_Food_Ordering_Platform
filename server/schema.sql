@@ -314,3 +314,6 @@ CREATE TABLE IF NOT EXISTS table_bookings (
 CREATE UNIQUE INDEX IF NOT EXISTS table_bookings_once_idx ON table_bookings (customer_id, restaurant_id, starts_at) WHERE status IN ('requested', 'confirmed');
 CREATE INDEX IF NOT EXISTS table_bookings_restaurant_idx ON table_bookings (restaurant_id, starts_at);
 CREATE INDEX IF NOT EXISTS table_bookings_customer_idx ON table_bookings (customer_id, starts_at);
+
+-- A customer's foodie profile lists their reviews for anyone to see, unless they hide it.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_public BOOLEAN NOT NULL DEFAULT TRUE;
