@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { QuantityControl, VegMark, closedText, hoursText } from '../Bits.jsx';
 import { lineKey, useCart } from '../cart.jsx';
+import { BookTable } from './Dining.jsx';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
 import { distanceKm, formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
@@ -152,6 +153,7 @@ export default function Restaurant() {
         </div>
         <img src={r.image} alt="" width="640" height="480" />
       </section>
+      <BookTable restaurant={r} />
 
       {r.menu.length > 0 && (
         <div className="filters menu-tools">

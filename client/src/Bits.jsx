@@ -70,6 +70,7 @@ export const statusLabels = {
 };
 export const clock = (value) => new Date(value).toLocaleTimeString('en-IN', { timeStyle: 'short' });
 /** A booked delivery time, such as "Fri, 18 Dec, 7:30 pm". */
+export const dayOf = (slot) => new Date(slot).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
 export const formatSlot = (value) => new Date(value).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const formatTime = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 export const paymentMethod = (o) => (o.payment_method === 'cod' ? 'Cash on delivery' : o.gateway === 'razorpay' ? 'Online' : o.gateway === 'wallet' ? 'Tomato wallet' : 'Online (demo)') + (o.wallet_used > 0 && o.total > 0 ? ' and wallet' : '');

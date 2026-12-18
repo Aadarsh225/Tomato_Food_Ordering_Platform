@@ -215,7 +215,9 @@ button.wide:disabled { cursor: not-allowed; }
 .cancel-form .row { justify-content: start; }
 .status.placed { color: var(--warn); }
 .status.ready, .status.delivered { color: var(--leaf); }
-.status.cancelled { color: var(--danger); }
+.status.cancelled, .status.declined { color: var(--danger); }
+.status.requested { color: var(--warn); }
+.status.confirmed { color: var(--leaf); }
 @media (max-width: 760px) {
   .order-card { grid-template-columns: 1fr; gap: .9rem; }
 }
@@ -596,3 +598,11 @@ p.map { display: grid; place-items: center; }
 .veg-switch { display: inline-flex; flex: none; align-items: center; gap: .4rem; }
 .veg-switch[aria-checked='true'] { border-color: var(--leaf-fill); background: var(--leaf-fill); color: #fff; }
 .hint { margin-block: -.4rem .8rem; color: var(--muted); font-size: .9rem; }
+
+/* Dining */
+.book-table { margin-block: 1rem; }
+form.book-table { max-width: 560px; }
+form.book-table h2 { margin-top: 0; }
+form.book-table .pair + .pair, form.book-table .button { margin-top: .8rem; }
+.dine-list { display: grid; gap: .5rem; padding: 0; list-style: none; }
+.dine-list small { color: var(--muted); }

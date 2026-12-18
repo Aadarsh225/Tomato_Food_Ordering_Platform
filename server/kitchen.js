@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireRole } from './auth.js';
+import { answerBooking, kitchenBookings } from './bookings.js';
 import { query, transaction } from './db.js';
 import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
@@ -51,6 +52,9 @@ kitchenRoutes.get('/history', async (req, res) => {
   );
   res.json(rows);
 });
+
+kitchenRoutes.get('/bookings', kitchenBookings);
+kitchenRoutes.post('/bookings/:id/:answer', answerBooking);
 
 kitchenRoutes.put('/hours', async (req, res) => {
   await query('UPDATE restaurants SET opens_at = $1, closes_at = $2 WHERE id = $3', [...readHours(req.body), req.restaurant.id]);

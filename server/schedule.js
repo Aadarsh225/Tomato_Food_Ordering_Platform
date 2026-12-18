@@ -56,3 +56,24 @@ export function readSlot(value, restaurant, now = Date.now()) {
   if (!openSlots(restaurant, now, NOTICE - GRACE).includes(value)) throw new HttpError(409, 'This delivery time is no longer available. Choose another one.');
   return { scheduledFor: value, startsAt: new Date(Date.parse(value) - restaurant.eta_minutes * MINUTE).toISOString() };
 }
+
+// Tables can be booked for lunch or dinner up to a week ahead, at least an hour from now.
+const TABLE_FIRST = 11 * 60;
+const TABLE_LAST = 22.5 * 60;
+const TABLE_DAYS = 7;
+const TABLE_NOTICE = 60 * MINUTE;
+/** Half-hour arrival times within the restaurant's hours, as ISO strings. */
+export function tableSlots({ opens_at, closes_at }, now = Date.now(), notice = TABLE_NOTICE) {
+  const slots = [];
+  const lastDay = Math.floor((now + INDIA) / DAY) + TABLE_DAYS - 1;
+  for (let time = Math.ceil((now + notice) / STEP) * STEP; Math.floor((time + INDIA) / DAY) <= lastDay; time += STEP) {
+    const minute = ((time + INDIA) % DAY) / MINUTE;
+    if (minute >= TABLE_FIRST && minute <= TABLE_LAST && isWithinHours(minute, opens_at, closes_at)) slots.push(new Date(time).toISOString());
+  }
+  return slots;
+}
+/** Checks a chosen arrival time, allowing for the minutes spent filling in the form. */
+export function readTableSlot(value, restaurant, now = Date.now()) {
+  if (!tableSlots(restaurant, now, TABLE_NOTICE - GRACE).includes(value)) throw new HttpError(409, 'This time is no longer available. Choose another one.');
+  return value;
+}

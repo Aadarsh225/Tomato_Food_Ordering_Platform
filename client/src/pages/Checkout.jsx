@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Addresses from '../Addresses.jsx';
 import { api } from '../api.js';
 import { Field } from '../AuthForm.jsx';
-import { Bill, Checkbox, INSTRUCTIONS, clock } from '../Bits.jsx';
+import { Bill, Checkbox, INSTRUCTIONS, clock, dayOf } from '../Bits.jsx';
 import { choicesText, lineKey, toOrder, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
@@ -11,7 +11,6 @@ import { usePlace } from '../place.jsx';
 const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 const TIPS = [0, 20, 30, 50, 100];
-const dayOf = (slot) => new Date(slot).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
 
 /** Delivery now, or at a half-hour the server offers. `value` is null for now. `mustBook` while the restaurant is outside its hours. */
 function DeliveryTime({ restaurantId, value, onChange, mustBook }) {

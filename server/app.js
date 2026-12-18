@@ -4,6 +4,7 @@ import { addressRoutes } from './addresses.js';
 import { adminRoutes } from './admin.js';
 import { agentRoutes } from './agent.js';
 import { authRoutes, ensureAdmin, loadUser } from './auth.js';
+import { bookingRoutes } from './bookings.js';
 import { chatRoutes } from './chat.js';
 import { ensureDatabase, query } from './db.js';
 import { HttpError } from './errors.js';
@@ -74,6 +75,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/orders', orderRoutes);
   app.use('/api/wallet', walletRoutes);
   app.use('/api/support', supportRoutes);
+  app.use('/api/bookings', bookingRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   app.use('/uploads', express.static(uploadDir, { fallthrough: false, maxAge: '1y', immutable: true }));

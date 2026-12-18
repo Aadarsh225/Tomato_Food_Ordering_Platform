@@ -298,3 +298,19 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS instructions TEXT[] NOT NULL DEFAULT
 -- Set when the food is for someone else. The agent delivers to them; the order is still the customer's.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS recipient_name TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS recipient_phone TEXT;
+
+-- Dining out: a customer asks for a table, the restaurant confirms or declines it.
+CREATE TABLE IF NOT EXISTS table_bookings (
+  id            SERIAL PRIMARY KEY,
+  customer_id   INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  starts_at     TIMESTAMPTZ NOT NULL,
+  guests        INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 20),
+  note          TEXT NOT NULL DEFAULT '',
+  code          TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'confirmed', 'declined', 'cancelled')),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS table_bookings_once_idx ON table_bookings (customer_id, restaurant_id, starts_at) WHERE status IN ('requested', 'confirmed');
+CREATE INDEX IF NOT EXISTS table_bookings_restaurant_idx ON table_bookings (restaurant_id, starts_at);
+CREATE INDEX IF NOT EXISTS table_bookings_customer_idx ON table_bookings (customer_id, starts_at);

@@ -21,6 +21,7 @@ import Cart from './pages/Cart.jsx';
 import Checkout from './pages/Checkout.jsx';
 import { KitchenAccount, KitchenHistory, KitchenMenu, KitchenReviews } from './pages/KitchenPages.jsx';
 import KitchenOrders from './pages/KitchenOrders.jsx';
+import { Dining, KitchenBookings } from './pages/Dining.jsx';
 import Home from './pages/Home.jsx';
 import Invoice from './pages/Invoice.jsx';
 import Login from './pages/Login.jsx';
@@ -53,7 +54,7 @@ function Layout() {
           <InstallButton />
           <ThemeButton />
           {homeFor(user) === '/' && <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>}
-          {user?.role === 'customer' && <><Link className="wide-only" to="/gold">Gold</Link><Link className="wide-only" to="/wallet">Wallet</Link><Link to="/orders">Orders</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
+          {user?.role === 'customer' && <><Link className="wide-only" to="/dining">Dining</Link><Link className="wide-only" to="/gold">Gold</Link><Link className="wide-only" to="/wallet">Wallet</Link><Link to="/orders">Orders</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
           {user?.role === 'agent' && (user.status === 'active'
             ? <><NavLink to="/agent" end>Orders</NavLink><NavLink to="/agent/earnings">Earnings</NavLink></>
             : <span className="role">Delivery agent</span>)}
@@ -93,6 +94,7 @@ function KitchenLayout() {
     <>
       <nav className="admin-nav" aria-label="Restaurant">
         <NavLink to="/kitchen" end>Orders</NavLink>
+        <NavLink to="/kitchen/bookings">Table bookings</NavLink>
         <NavLink to="/kitchen/menu">Menu</NavLink>
         <NavLink to="/kitchen/history">Past orders</NavLink>
         <NavLink to="/kitchen/reviews">Reviews</NavLink>
@@ -132,6 +134,7 @@ export default function App() {
               <Route path="account" element={<Account />} />
               <Route path="wallet" element={<Wallet />} />
               <Route path="gold" element={<Gold />} />
+              <Route path="dining" element={<Dining />} />
               <Route path="checkout" element={<Checkout />} />
               <Route path="orders" element={<OrderList />} />
               <Route path="orders/:id" element={<OrderDetails />} />
@@ -142,6 +145,7 @@ export default function App() {
             <Route path="kitchen" element={<RequireRole role="restaurant" />}>
               <Route element={<KitchenLayout />}>
                 <Route index element={<KitchenOrders />} />
+                <Route path="bookings" element={<KitchenBookings />} />
                 <Route path="menu" element={<KitchenMenu />} />
                 <Route path="history" element={<KitchenHistory />} />
                 <Route path="reviews" element={<KitchenReviews />} />
