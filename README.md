@@ -22,6 +22,10 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Jump to a part of the menu or search inside it, and see how each dish is rated
 - Follow the order live, cancel it before it is confirmed, and rate the food, each dish and the delivery, with photos
 
+**Everyone**
+- Switch between light and dark mode. It follows the device until a choice is made
+- Install Tomato on a phone or computer and open it like an app
+
 **Restaurants**
 - Accept an order with a cooking time, ask for more minutes, or reject it with a reason
 - Get a note for each new order
@@ -171,6 +175,7 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 - **Restaurant access:** a restaurant sees only its own orders and menu. It sees the customer's first name, never their phone number or address.
 - **Privacy:** during a delivery, the agent's position goes only to admins and the customer of that order, and is erased when the delivery ends. While waiting for orders, only admins can see where an online agent is. That is their chosen place or their last delivery address, and it is erased when they go offline.
 - **Roads:** the server asks the public [OSRM](https://project-osrm.org) service for the road between the restaurant and the customer. For directions, it also sends where the agent is. Positions are rounded to about 10 metres, and nothing else about the order is sent. Set `ROUTING_URL` in `.env` to use your own service, or leave it empty to turn this off. Maps then show a straight line, and agents use Google Maps for directions. The public service is for light use only.
+- **Dark mode and install:** colors are variables at the top of `client/src/styles.css`, with the dark ones under `[data-theme='dark']`. `client/src/Theme.jsx` has the switch and the install button. The app's name and icons are in `client/public/manifest.webmanifest` and `client/public/icons`.
 - **Hosting:** the app accepts connections only from the same computer unless `HOST` is set, for example to `0.0.0.0`. Use HTTPS, and set `TRUST_PROXY=1` if the app runs behind one HTTPS proxy.
 
 ## Limits
@@ -185,6 +190,7 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 - Notifications stop when the browser or every Tomato tab is closed. On phones they appear only inside the page.
 - The only emails are password reset links. No text messages are sent. An admin can also set a new password for a restaurant.
 - Each restaurant has one login, and its staff share it. Restaurants without one are run by the admins.
+- Installing needs `localhost` or an HTTPS site. The installed app needs an internet connection, like the website.
 - The security checks were done during development. Arrange an independent review before using it with real customers.
 
 The [build plan](PLAN.md) describes how the project was put together. Photos are from [Unsplash](https://unsplash.com/license), and the restaurants are fictional.

@@ -6,6 +6,7 @@ import Heading from './Heading.jsx';
 import { LiveConnection } from './live.jsx';
 import Notifications from './Notifications.jsx';
 import { PlaceProvider } from './place.jsx';
+import { InstallButton, ThemeButton } from './Theme.jsx';
 import Account from './pages/Account.jsx';
 import AdminOrders from './pages/AdminOrders.jsx';
 import AdminCoupons from './pages/AdminCoupons.jsx';
@@ -47,8 +48,10 @@ function Layout() {
     <>
       <a className="skip" href="#content">Skip to content</a>
       <header className="topbar wrap">
-        <Link className="brand" to={homeFor(user)}><img src="/tomato.svg" alt="" />tomato</Link>
+        <Link className="brand" to={homeFor(user)}><img src="/tomato.svg" alt="" /><span className="brand-name">tomato</span></Link>
         <nav aria-label="Account">
+          <InstallButton />
+          <ThemeButton />
           {homeFor(user) === '/' && <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>}
           {user?.role === 'customer' && <><Link className="wide-only" to="/gold">Gold</Link><Link className="wide-only" to="/wallet">Wallet</Link><Link to="/orders">Orders</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
           {user?.role === 'agent' && (user.status === 'active'

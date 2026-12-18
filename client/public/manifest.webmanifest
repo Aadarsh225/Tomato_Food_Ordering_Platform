@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Tomato: Food delivery",
+  "short_name": "Tomato",
+  "description": "Order food from restaurants near you.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#d8321f",
+  "icons": [
+    { "src": "/icons/tomato-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/tomato-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/tomato-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
