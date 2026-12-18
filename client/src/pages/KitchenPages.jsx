@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { Field } from '../AuthForm.jsx';
 import { formatTime, statusLabels } from '../Bits.jsx';
 import ChangePassword from '../ChangePassword.jsx';
 import Heading from '../Heading.jsx';
@@ -95,7 +96,38 @@ export function KitchenAccount() {
         <dt>Email</dt><dd>{user.email}</dd>
         <dt>Mobile</dt><dd>{user.phone}</dd>
       </dl>
+      <OpeningHours />
       <ChangePassword />
     </>
+  );
+}
+
+function OpeningHours() {
+  const { data, reload } = useLoad('/kitchen');
+  const { busy, error, run } = useAction();
+  const [saved, setSaved] = useState(false);
+  if (!data) return null;
+  const save = (event) => {
+    event.preventDefault();
+    const f = new FormData(event.currentTarget);
+    setSaved(false);
+    run(async () => {
+      await api('/kitchen/hours', { method: 'PUT', body: { opens_at: f.get('opens_at'), closes_at: f.get('closes_at') } });
+      await reload();
+      setSaved(true);
+    });
+  };
+  return (
+    <form className="edit-form" onSubmit={save}>
+      <h2>Opening hours</h2>
+      <div className="pair">
+        <Field label="Opens at" name="opens_at" type="time" defaultValue={data.restaurant.opens_at} />
+        <Field label="Closes at" name="closes_at" type="time" defaultValue={data.restaurant.closes_at} />
+      </div>
+      <p>The same time means open all day. Outside these hours, customers can book a delivery for later.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      {saved && <p role="status">Your hours are saved.</p>}
+      <div className="row"><button className="button" disabled={busy}>Save hours</button></div>
+    </form>
   );
 }

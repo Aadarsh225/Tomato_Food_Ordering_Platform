@@ -13,20 +13,46 @@ const NOTICE = 30 * MINUTE;
 /** Keeps a slot valid while the customer finishes the checkout page. */
 const GRACE = 10 * MINUTE;
 
-/** Half-hour delivery times that can be booked, as ISO strings. */
-export function openSlots(etaMinutes, now = Date.now(), notice = NOTICE) {
+const isTime = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+/** Opening and closing times as HH:MM, for saving. Both missing means open all day. */
+export function readHours(body) {
+  const { opens_at = '00:00', closes_at = '00:00' } = body ?? {};
+  if (!isTime(opens_at) || !isTime(closes_at)) throw new HttpError(400, 'Enter opening and closing times.');
+  return [opens_at, closes_at];
+}
+/** Late night fees are charged from 11 pm to 5 am in India. */
+export const isLateNight = (now = Date.now()) => !isWithinHours(((now + INDIA) % DAY) / MINUTE, '05:00', '23:00');
+
+/** True while a restaurant takes orders: its switch is on and it is within its hours. Needs the restaurant as `r`. */
+export const OPEN_NOW = "(r.is_open AND open_at(r.opens_at, r.closes_at, (now() AT TIME ZONE 'Asia/Kolkata')::time))";
+/** Opening hours as `HH:MM`, for a query on `r`. */
+export const HOURS = "to_char(r.opens_at, 'HH24:MI') AS opens_at, to_char(r.closes_at, 'HH24:MI') AS closes_at";
+
+const minutesOf = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+/** The same rule as open_at() in schema.sql, for a minute of the day in India. */
+export function isWithinHours(minute, opens = '00:00', closes = '00:00') {
+  const [from, to] = [minutesOf(opens), minutesOf(closes)];
+  return from === to || (from < to ? minute >= from && minute < to : minute >= from || minute < to);
+}
+
+/**
+ * Half-hour delivery times that can be booked, as ISO strings. The kitchen must be able to
+ * start within the restaurant's hours.
+ */
+export function openSlots({ eta_minutes: etaMinutes, opens_at, closes_at }, now = Date.now(), notice = NOTICE) {
   const slots = [];
   const lastDay = Math.floor((now + INDIA) / DAY) + DAYS - 1;
   for (let time = Math.ceil((now + etaMinutes * MINUTE + notice) / STEP) * STEP; Math.floor((time + INDIA) / DAY) <= lastDay; time += STEP) {
     const timeOfDay = (time + INDIA) % DAY;
-    if (timeOfDay >= OPENS && timeOfDay <= CLOSES) slots.push(new Date(time).toISOString());
+    const startMinute = ((time - etaMinutes * MINUTE + INDIA) % DAY) / MINUTE;
+    if (timeOfDay >= OPENS && timeOfDay <= CLOSES && isWithinHours(startMinute, opens_at, closes_at)) slots.push(new Date(time).toISOString());
   }
   return slots;
 }
 
 /** Checks a chosen delivery time and works out when the kitchen can start. Both are null for "as soon as possible". */
-export function readSlot(value, etaMinutes, now = Date.now()) {
+export function readSlot(value, restaurant, now = Date.now()) {
   if (value === undefined || value === null) return { scheduledFor: null, startsAt: null };
-  if (!openSlots(etaMinutes, now, NOTICE - GRACE).includes(value)) throw new HttpError(409, 'This delivery time is no longer available. Choose another one.');
-  return { scheduledFor: value, startsAt: new Date(Date.parse(value) - etaMinutes * MINUTE).toISOString() };
+  if (!openSlots(restaurant, now, NOTICE - GRACE).includes(value)) throw new HttpError(409, 'This delivery time is no longer available. Choose another one.');
+  return { scheduledFor: value, startsAt: new Date(Date.parse(value) - restaurant.eta_minutes * MINUTE).toISOString() };
 }

@@ -3,6 +3,7 @@ import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { readPin } from './geo.js';
 import { isId, readInt, readText } from './input.js';
+import { readHours } from './schedule.js';
 import { addDish, flag, isPhoto, lockRestaurant, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { reviewsOf } from './reviews.js';
 
@@ -25,6 +26,8 @@ function readRestaurant(body) {
     flag(body.pure_veg, 'pure veg'),
     flag(body.is_open, 'open'),
     ...readPin(body),
+    ...readHours(body),
+    readInt(body.packaging_fee ?? 0, 'The packaging charge', 0, 100),
   ];
 }
 
@@ -32,8 +35,8 @@ const nameTaken = () => new HttpError(409, 'Another restaurant already has this 
 
 adminCatalogRoutes.post('/restaurants', async (req, res) => {
   const { rows } = await query(
-    `INSERT INTO restaurants (name, cuisines, area, image, eta_minutes, cost_for_two, pure_veg, is_open, lat, lng)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (name) DO NOTHING RETURNING id`,
+    `INSERT INTO restaurants (name, cuisines, area, image, eta_minutes, cost_for_two, pure_veg, is_open, lat, lng, opens_at, closes_at, packaging_fee)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (name) DO NOTHING RETURNING id`,
     readRestaurant(req.body),
   );
   if (!rows[0]) throw nameTaken();
@@ -52,7 +55,7 @@ adminCatalogRoutes.put('/restaurants/:id', async (req, res) => {
     if (taken) throw nameTaken();
     await db.query(
       `UPDATE restaurants SET name = $1, cuisines = $2, area = $3, image = $4, eta_minutes = $5,
-         cost_for_two = $6, pure_veg = $7, is_open = $8, lat = $9, lng = $10 WHERE id = $11`,
+         cost_for_two = $6, pure_veg = $7, is_open = $8, lat = $9, lng = $10, opens_at = $11, closes_at = $12, packaging_fee = $13 WHERE id = $14`,
       [...values, req.params.id],
     );
   });

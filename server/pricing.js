@@ -2,6 +2,7 @@ import { HttpError } from './errors.js';
 import { distanceKm } from './geo.js';
 import { isId, readInt, text } from './input.js';
 import { MENU_COLUMNS } from './menu.js';
+import { HOURS, OPEN_NOW, isLateNight } from './schedule.js';
 import { walletBalance } from './wallet.js';
 
 // For trips up to NEARBY_KM. Each further kilometre, or part of one, adds PER_KM to both.
@@ -14,6 +15,12 @@ const TAX_PERCENT = 5;
 const MAX_QUANTITY = 20;
 const MAX_LINES = 30;
 const MAX_TIP = 500;
+const PLATFORM_FEE = 5;
+const SMALL_ORDER_BELOW = 149;
+const SMALL_ORDER_FEE = 20;
+const RAIN_FEE = 20;
+// From .env, so it can be turned off with 0. The tests do, so their totals do not depend on the hour.
+const lateNightFee = () => Number(process.env.LATE_NIGHT_FEE ?? 15);
 /** What a Tomato Gold member pays and gets. The discount is on food, after any coupon. */
 export const GOLD = { price: 149, days: 90, free_delivery_from: 199, percent: 10, max_discount: 75 };
 
@@ -81,16 +88,20 @@ async function applyCoupon(db, code, subtotal, restaurantId) {
  * Works out a bill from current menu prices; nothing the browser says about price is used.
  * `address` sets the delivery distance; without its pin, the fee for a nearby trip is used.
  * Each line's `index` is its position in `body.items`. Positions that cannot be ordered are in
- * `unavailable` and left out of the totals. The tip is not taxed or discounted.
+ * `unavailable` and left out of the totals. The tip and fees are not taxed or discounted.
  * `total` is what is left to pay after the wallet. Gold and the wallet need `customerId`.
  */
 export async function priceCart(db, body, address, customerId = null) {
   const items = readItems(body?.items);
   const tip = readInt(body.tip ?? 0, 'The tip', 0, MAX_TIP);
   if (!isId(body.restaurantId)) throw new HttpError(404, 'Restaurant not found.');
-  const { rows: [found] } = await db.query('SELECT id, name, is_open, eta_minutes, lat, lng FROM restaurants WHERE id = $1', [body.restaurantId]);
+  const { rows: [found] } = await db.query(
+    `SELECT r.id, r.name, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders, r.eta_minutes, ${HOURS}, r.packaging_fee, r.lat, r.lng
+     FROM restaurants r WHERE r.id = $1`,
+    [body.restaurantId],
+  );
   if (!found) throw new HttpError(404, 'Restaurant not found.');
-  const { lat, lng, ...restaurant } = found;
+  const { lat, lng, packaging_fee, ...restaurant } = found;
   const km = distanceKm(address, { lat, lng });
   // Rounded first, so the fee always agrees with the distance shown.
   const distance_km = km === null ? null : Math.round(km * 10) / 10;
@@ -114,11 +125,25 @@ export async function priceCart(db, body, address, customerId = null) {
   const delivery_fee = member && subtotal >= GOLD.free_delivery_from ? 0 : usualFee;
   const food = subtotal - coupon.discount - gold_discount;
   const tax = Math.round((food * TAX_PERCENT) / 100);
-  const full = food + delivery_fee + tax + tip;
+  // Fees for bad weather and late hours are for deliveries now, not booked ones.
+  const deliversNow = !body.scheduledFor;
+  const { rows: [settings] } = await db.query('SELECT rain_fee_on FROM settings');
+  const forAgent = [
+    deliversNow && isLateNight() && lateNightFee() > 0 && { name: 'Late night fee', amount: lateNightFee() },
+    deliversNow && settings.rain_fee_on && { name: 'Rain fee', amount: RAIN_FEE },
+  ].filter(Boolean);
+  const fees = [
+    packaging_fee > 0 && { name: 'Packaging', amount: packaging_fee },
+    { name: 'Platform fee', amount: PLATFORM_FEE },
+    subtotal < SMALL_ORDER_BELOW && { name: `Small order fee, under ₹${SMALL_ORDER_BELOW}`, amount: SMALL_ORDER_FEE },
+    ...forAgent,
+  ].filter(Boolean);
+  const sum = (list) => list.reduce((total, fee) => total + fee.amount, 0);
+  const full = food + delivery_fee + tax + tip + sum(fees);
   const wallet_balance = customerId ? await walletBalance(db, customerId) : 0;
   const wallet_used = body.useWallet === true ? Math.min(wallet_balance, full) : 0;
   return {
-    restaurant, lines, unavailable, subtotal, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip,
+    restaurant, lines, unavailable, subtotal, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
     gold_saved: member ? goldSaving : 0, gold_could_save: member ? 0 : goldSaving, wallet_balance, wallet_used, total: full - wallet_used,
   };
 }

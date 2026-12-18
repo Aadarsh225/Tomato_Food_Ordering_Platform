@@ -11,7 +11,7 @@ import { ITEMS, addEvent, cancelOrder, lockOrder } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions } from './payments.js';
 import { availableDishes, priceCart, priceItem } from './pricing.js';
 import { requireRateable, saveReview } from './reviews.js';
-import { openSlots, readSlot } from './schedule.js';
+import { OPEN_NOW, openSlots, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
 import { addEntry, lockCustomer } from './wallet.js';
 
@@ -37,7 +37,7 @@ orderRoutes.get('/coupons', async (req, res) => {
   const { rows } = await query(
     `SELECT c.code, c.description, c.percent_off, c.max_discount, c.min_order, c.restaurant_id, r.name AS restaurant_name, r.image AS restaurant_image
      FROM coupons c LEFT JOIN restaurants r ON r.id = c.restaurant_id
-     WHERE c.is_active AND (c.restaurant_id IS NULL OR ($1::int IS NULL AND r.is_open) OR c.restaurant_id = $1)
+     WHERE c.is_active AND (c.restaurant_id IS NULL OR ($1::int IS NULL AND ${OPEN_NOW}) OR c.restaurant_id = $1)
      ORDER BY c.restaurant_id IS NOT NULL, c.min_order, c.code`,
     [isId(restaurantId) ? restaurantId : null],
   );
@@ -47,9 +47,9 @@ orderRoutes.get('/coupons', async (req, res) => {
 /** Delivery times that can be booked at a restaurant. */
 orderRoutes.get('/slots', async (req, res) => {
   const { restaurantId } = req.query;
-  const { rows } = isId(restaurantId) ? await query('SELECT eta_minutes FROM restaurants WHERE id = $1', [restaurantId]) : { rows: [] };
+  const { rows } = isId(restaurantId) ? await query('SELECT eta_minutes, opens_at, closes_at FROM restaurants WHERE id = $1', [restaurantId]) : { rows: [] };
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
-  res.json(openSlots(rows[0].eta_minutes));
+  res.json(openSlots(rows[0]));
 });
 
 orderRoutes.get('/payment-options', (req, res) => res.json(paymentOptions()));
@@ -78,12 +78,13 @@ orderRoutes.post('/', async (req, res) => {
     if (!address) throw new HttpError(400, 'Choose a delivery address.');
 
     const bill = await priceCart(db, req.body, address, req.user.id);
-    if (!bill.restaurant.is_open) throw new HttpError(409, `${bill.restaurant.name} is closed right now.`);
+    if (!bill.restaurant.taking_orders) throw new HttpError(409, `${bill.restaurant.name} is closed right now.`);
+    if (!bill.restaurant.is_open && !req.body.scheduledFor) throw new HttpError(409, `${bill.restaurant.name} is closed now. Book a delivery for later.`);
     if (bill.unavailable.length) throw new HttpError(409, 'Some dishes are no longer available. Remove them from your cart to continue.');
     if (bill.coupon_error) throw new HttpError(409, bill.coupon_error);
     if (bill.total !== total) throw new HttpError(409, `The total has changed to ₹${bill.total}. Check the bill and order again.`);
 
-    const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant.eta_minutes);
+    const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant);
 
     // Paid online, the order waits for the payment before the restaurant sees it.
     const isCovered = bill.total === 0;
@@ -92,13 +93,13 @@ orderRoutes.post('/', async (req, res) => {
     const { rows: [order] } = await db.query(
       `INSERT INTO orders (customer_id, restaurant_id, address, area, note, payment_method, payment_status,
          subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km, tip, scheduled_for, starts_at, gateway, status,
-         wallet_used, gold_discount, gold_saved)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
+         wallet_used, gold_discount, gold_saved, fees, agent_bonus)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)
        ON CONFLICT (customer_id, request_id) DO NOTHING RETURNING id`,
       [req.user.id, bill.restaurant.id, address.line, address.area, note, isCovered ? 'online' : paymentMethod, isCovered ? 'paid' : 'pending',
         bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total, bill.coupon_code,
         String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat, address.lng, bill.distance_km, bill.tip, scheduledFor, startsAt, gateway, mustPayFirst ? 'awaiting_payment' : 'placed',
-        bill.wallet_used, bill.gold_discount, bill.gold_saved],
+        bill.wallet_used, bill.gold_discount, bill.gold_saved, JSON.stringify(bill.fees), bill.agent_bonus],
     );
     if (!order) return findExisting(db);
 
@@ -119,7 +120,7 @@ orderRoutes.post('/', async (req, res) => {
 
 const orderSelect = `
   SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,
-    o.distance_km, o.delivery_fee, o.tax, o.tip, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
+    o.distance_km, o.delivery_fee, o.fees, o.tax, o.tip, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by, o.scheduled_for,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,
     ${ITEMS}, ${unreadBy('customer')},

@@ -12,6 +12,8 @@ const uploads = `${tmpdir()}/${database}`;
 process.env.UPLOAD_DIR = uploads;
 // Tests never call the outside routing service.
 process.env.ROUTING_URL = '';
+// Nor a late night fee, so bills are the same at any hour.
+process.env.LATE_NIGHT_FEE = '0';
 // Nor the payment and email services, even when .env has real keys for them.
 process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_SECRET = process.env.EMAIL_USER = process.env.EMAIL_PASSWORD = '';
 process.env.ADMIN_EMAIL = 'admin@example.com';

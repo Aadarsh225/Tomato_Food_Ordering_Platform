@@ -13,6 +13,7 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Put a pin on the map for each saved address
 - Keep favourite restaurants, choose sizes and add-ons, and order a past meal again
 - Get food as soon as possible or at a chosen time in the next three days, and tip the delivery agent
+- See when a closed restaurant opens, and book a delivery from it for later
 - Order with a cart, coupons, saved addresses, and cash on delivery or online payment with Razorpay
 - Join Tomato Gold for free delivery and extra discounts, pay from a wallet, and earn credit by inviting friends
 - Get help with an order: say what was missing or wrong, add photos, and talk to support
@@ -30,7 +31,7 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Accept an order with a cooking time, ask for more minutes, or reject it with a reason
 - Get a note for each new order
 - Mark food as ready, see which agent will collect it, and call them
-- Edit the menu with sizes and add-ons, mark dishes sold out, and stop or start taking orders
+- Edit the menu with sizes and add-ons, mark dishes sold out, set opening hours, and stop or start taking orders
 - Reply to reviews, and see today's sales and past orders
 
 **Delivery agents**
@@ -46,6 +47,7 @@ Tomato is an online food ordering system with four logins. Customers order food,
 - Confirm, prepare and cancel orders. Each one is offered to the nearest free agent automatically, or to an agent the admin chooses
 - See sales, top restaurants and top dishes
 - Create coupons for every restaurant or just one
+- Set each restaurant's hours and packaging charge, and turn on a rain fee in bad weather
 - Answer help requests and refund a customer's wallet
 - Hide a review that should not be public
 - Manage restaurants, menus, photos, agents and customers
@@ -159,6 +161,8 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 | `npm test` | Runs the server tests on a temporary database, which is then deleted |
 | `npm run build`, then `npm start` | Builds the pages and runs the production version |
 
+- **Bill:** besides food, delivery, tax and tip, a bill can have a packaging charge set for each restaurant, a ₹5 platform fee, a ₹20 fee on orders under ₹149, a ₹15 late night fee from 11 pm to 5 am, and a ₹20 rain fee that the admin turns on. The late night and rain fees go to the delivery agent like a tip, and only apply to deliveries now. Set `LATE_NIGHT_FEE=0` in `.env` to turn the late night fee off. Fees are not taxed.
+- **Opening hours:** in India time, in `server/schedule.js`. Outside its hours a restaurant takes only orders booked for later, and its own switch still stops all orders. Restaurants added before Day 24 are open all day until their hours are set.
 - **Fees:** delivery charges, agent pay and tax are at the top of `server/pricing.js`. Up to 3 km, delivery costs ₹35 and the agent earns ₹40. Each further kilometre adds ₹6 to both. Delivery is free to the customer from ₹499, and the agent is still paid.
 - **Payments:** `server/payments.js` creates, checks and refunds Razorpay payments. Without keys, `client/src/DemoPay.jsx` stands in for Razorpay's window. An order stays hidden from the restaurant until it is paid, and is cancelled after 15 minutes without a payment. Razorpay receives the amount, the order number, and the customer's name, email and phone number.
 - **Wallet and Gold:** `server/wallet.js` keeps a list of money in and out; the balance is its sum. Gold's price and benefits are `GOLD` in `server/pricing.js`. A cancelled order's wallet and demo payments go back to the wallet, and Razorpay payments go back to the bank. An order's `total` is what is left to pay after the wallet.
@@ -181,7 +185,8 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 ## Limits
 
 - Distances, and the fees based on them, are straight lines, not road distances. Delivery is limited to Bhubaneswar, set in `server/geo.js` and `client/src/geo.js`.
-- Restaurants have no opening hours, only an open or closed switch. Booking needs the restaurant to be open when the order is placed.
+- Each restaurant has one set of hours for every day of the week, with no holidays or breaks.
+- Taxes are a flat 5% on food. Fees and packaging are not taxed, unlike a real GST bill.
 - Online payment has been built for Razorpay's Test Mode. Have the payment code reviewed before using live keys.
 - Razorpay cannot call the app, so it asks Razorpay instead. A payment that a bank approves more than 15 minutes after ordering is not noticed and has to be refunded from the Razorpay dashboard.
 - Money added to a wallet is demo money, but it pays for orders. Before taking real payments, empty the wallets with `DELETE FROM wallet_entries`. Once Razorpay keys are set, adding money and buying Gold online are turned off until a real payment is built for them.

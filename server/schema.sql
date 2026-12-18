@@ -272,3 +272,20 @@ CREATE TABLE IF NOT EXISTS support_messages (
 CREATE INDEX IF NOT EXISTS support_messages_request_idx ON support_messages (request_id);
 ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
 ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support'));
+
+-- Opening hours in India time. The same opening and closing time means open all day; closing earlier than opening runs past midnight.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS opens_at TIME NOT NULL DEFAULT '00:00';
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS closes_at TIME NOT NULL DEFAULT '00:00';
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS packaging_fee INTEGER NOT NULL DEFAULT 0 CHECK (packaging_fee BETWEEN 0 AND 100);
+CREATE OR REPLACE FUNCTION open_at(opens TIME, closes TIME, t TIME) RETURNS BOOLEAN LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN opens = closes THEN TRUE WHEN opens < closes THEN t >= opens AND t < closes ELSE t >= opens OR t < closes END
+$$;
+-- Charges besides food, delivery, tax and tip, as [{"name": ..., "amount": ...}]. They are part of the total.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS fees JSONB NOT NULL DEFAULT '[]';
+-- The late night and rain fees. Like the tip, they go to the delivery agent and are not counted as sales.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS agent_bonus INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS settings (
+  id          BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
+  rain_fee_on BOOLEAN NOT NULL DEFAULT FALSE
+);
+INSERT INTO settings DEFAULT VALUES ON CONFLICT DO NOTHING;

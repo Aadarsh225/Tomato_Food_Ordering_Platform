@@ -4,10 +4,13 @@ import { HttpError } from './errors.js';
 import { isId } from './input.js';
 import { MENU_COLUMNS } from './menu.js';
 import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
+import { HOURS, OPEN_NOW } from './schedule.js';
 
 export const restaurantRoutes = Router();
 
-const columns = `r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cost_for_two, r.pure_veg, r.is_open, r.lat, r.lng, ${restaurantRating},
+// is_open: taking orders now. taking_orders: the restaurant's own switch, so it can take bookings outside its hours.
+const columns = `r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cost_for_two, r.pure_veg, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders,
+  ${HOURS}, r.packaging_fee, r.lat, r.lng, ${restaurantRating},
   (SELECT json_build_object('code', c.code, 'description', c.description, 'percent_off', c.percent_off, 'max_discount', c.max_discount)
    FROM coupons c WHERE c.restaurant_id = r.id AND c.is_active ORDER BY c.max_discount DESC, c.code LIMIT 1) AS offer`;
 
@@ -48,7 +51,7 @@ restaurantRoutes.get('/foods', async (req, res) => {
     `SELECT name, image FROM (
        SELECT DISTINCT ON (lower(m.category)) m.category AS name, m.image, count(*) OVER (PARTITION BY lower(m.category)) AS dishes
        FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id
-       WHERE m.is_available AND r.is_open AND m.image IS NOT NULL AND lower(m.category) <> ALL($1)
+       WHERE m.is_available AND ${OPEN_NOW} AND m.image IS NOT NULL AND lower(m.category) <> ALL($1)
        ORDER BY lower(m.category), m.is_bestseller DESC, m.id
      ) foods ORDER BY dishes DESC, name LIMIT 12`,
     [VAGUE],

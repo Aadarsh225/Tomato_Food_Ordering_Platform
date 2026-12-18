@@ -20,7 +20,7 @@ before(async () => {
   const address = (await customer('POST', '/addresses', { label: 'Home', line: '12 Temple Road', area: 'Patia', lat: 20.3, lng: 85.84 })).data;
   const [{ id: restaurantId }] = (await customer('GET', '/restaurants?q=forno')).data;
   const { menu } = (await customer('GET', `/restaurants/${restaurantId}`)).data;
-  cart = { restaurantId, items: [{ id: menu[0].id, quantity: 1 }], addressId: address.id, total: 349 };
+  cart = { restaurantId, items: [{ id: menu[0].id, quantity: 1 }], addressId: address.id, total: 354 };
 });
 
 const placeOrder = async (paymentMethod = 'cod') =>

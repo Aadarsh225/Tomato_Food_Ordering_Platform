@@ -8,6 +8,7 @@ import { notifyChange, notifyUser } from './live.js';
 import { MENU_COLUMNS, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { ITEMS, KITCHEN_MESSAGES, REJECT_REASONS, addEvent, cancelOrder, lockOrder, requireDue } from './order-actions.js';
 import { reviewsOf } from './reviews.js';
+import { HOURS, OPEN_NOW, readHours } from './schedule.js';
 
 export const kitchenRoutes = Router();
 const KITCHEN = ['placed', 'confirmed', 'preparing', 'ready'];
@@ -15,7 +16,7 @@ const TODAY = "(o.delivered_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TI
 
 kitchenRoutes.use(requireRole('restaurant'));
 kitchenRoutes.use(async (req, res, next) => {
-  const { rows: [restaurant] } = await query('SELECT id, name, area, image, pure_veg, is_open FROM restaurants WHERE owner_id = $1', [req.user.id]);
+  const { rows: [restaurant] } = await query(`SELECT r.id, r.name, r.area, r.image, r.pure_veg, r.is_open, ${OPEN_NOW} AS is_open_now, ${HOURS} FROM restaurants r WHERE r.owner_id = $1`, [req.user.id]);
   if (!restaurant) throw new HttpError(403, 'Your account is not linked to a restaurant.');
   req.restaurant = restaurant;
   next();
@@ -49,6 +50,12 @@ kitchenRoutes.get('/history', async (req, res) => {
     [req.restaurant.id, KITCHEN],
   );
   res.json(rows);
+});
+
+kitchenRoutes.put('/hours', async (req, res) => {
+  await query('UPDATE restaurants SET opens_at = $1, closes_at = $2 WHERE id = $3', [...readHours(req.body), req.restaurant.id]);
+  notifyChange();
+  res.status(204).end();
 });
 
 kitchenRoutes.put('/open', async (req, res) => {

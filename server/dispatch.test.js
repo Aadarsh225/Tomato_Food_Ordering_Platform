@@ -142,10 +142,10 @@ test('the fee and the pay grow after 3 km', () => {
 
 test('the bill, the offer and the agent’s pay all use the distance', async () => {
   const bill = await quote(customer, farId);
-  assert.deepEqual([bill.distance_km, bill.delivery_fee, bill.total], [7.7, 65, 379]);
+  assert.deepEqual([bill.distance_km, bill.delivery_fee, bill.total], [7.7, 65, 384]);
   assert.equal((await quote(stranger, farId)).distance_km, null, 'someone else’s address');
   assert.equal((await quote(browser(), farId)).distance_km, null, 'a visitor');
-  assert.equal((await customer('POST', '/orders', { restaurantId, items, addressId: farId, total: 349, paymentMethod: 'cod', requestId: 'c'.repeat(32) })).status, 409);
+  assert.equal((await customer('POST', '/orders', { restaurantId, items, addressId: farId, total: 354, paymentMethod: 'cod', requestId: 'c'.repeat(32) })).status, 409);
 
   const id = await confirmed(farId);
   assert.equal((await agents.near('GET', '/agent')).data.offers[0].earning, 70);

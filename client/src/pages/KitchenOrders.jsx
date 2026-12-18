@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
-import { CallLink, clock, formatSlot } from '../Bits.jsx';
+import { CallLink, clock, formatHour, formatSlot, hoursText } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad, useNow } from '../hooks.js';
 
@@ -114,7 +114,8 @@ export default function KitchenOrders() {
         <button className={r.is_open ? 'button secondary' : 'button'} disabled={opening.busy} onClick={toggle}>{r.is_open ? 'Stop taking orders' : 'Start taking orders'}</button>
       </div>
       <p className="earnings">
-        <span className={r.is_open ? 'status active' : 'status blocked'}>{r.is_open ? 'Open for orders' : 'Closed. Customers cannot order'}</span>
+        <span className={r.is_open_now ? 'status active' : 'status blocked'}>{!r.is_open ? 'Closed. Customers cannot order' : r.is_open_now ? 'Open for orders' : `Closed until ${formatHour(r.opens_at)}. Customers can book for later`}</span>
+        <span>Hours <strong>{hoursText(r)}</strong></span>
         <span>Delivered today <strong>{today.orders}</strong></span>
         <span>Food sales today <strong>₹{today.sales}</strong></span>
       </p>

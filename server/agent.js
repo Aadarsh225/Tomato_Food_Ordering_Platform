@@ -53,7 +53,7 @@ agentRoutes.get('/', async (req, res) => {
   // The customer's name, phone and full address stay hidden until the agent accepts.
   const offers = is_online && !delivery.rows.length
     ? await query(
-      `SELECT o.id, o.status, o.area, o.payment_method, o.total, o.tip, o.scheduled_for, r.name AS restaurant_name, r.area AS restaurant_area,
+      `SELECT o.id, o.status, o.area, o.payment_method, o.total, o.tip, o.agent_bonus, o.scheduled_for, r.name AS restaurant_name, r.area AS restaurant_area,
          o.offered_to IS NOT NULL AND o.offer_expires_at IS NULL AS is_direct, o.distance_km, o.ready_by, r.lat, r.lng,
          CASE WHEN o.offer_expires_at IS NOT NULL THEN greatest(0, extract(epoch FROM o.offer_expires_at - now()))::float END AS seconds_left, ${ITEMS}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
@@ -66,7 +66,7 @@ agentRoutes.get('/', async (req, res) => {
   const offerList = offers.rows.map(({ lat: fromLat, lng: fromLng, ...offer }) => ({
     ...offer,
     seconds_total: OFFER_SECONDS,
-    earning: agentEarning(offer.distance_km) + offer.tip,
+    earning: agentEarning(offer.distance_km) + offer.tip + offer.agent_bonus,
     pickup_km: distanceKm({ lat, lng }, { lat: fromLat, lng: fromLng }),
   }));
   const [current] = delivery.rows;
@@ -110,7 +110,7 @@ agentRoutes.post('/orders/:id/accept', async (req, res) => {
     const agent = await lockAgent(db, req.user.id);
     if (!agent.is_online) throw new HttpError(409, 'Go online to accept orders.');
     if (agent.isBusy) throw new HttpError(409, 'Finish your current delivery first.');
-    await db.query('UPDATE orders SET agent_id = $1, offered_to = NULL, offer_expires_at = NULL, agent_earning = $2 WHERE id = $3', [agent.id, agentEarning(order.distance_km) + order.tip, order.id]);
+    await db.query('UPDATE orders SET agent_id = $1, offered_to = NULL, offer_expires_at = NULL, agent_earning = $2 WHERE id = $3', [agent.id, agentEarning(order.distance_km) + order.tip + order.agent_bonus, order.id]);
     return order.customer_id;
   });
   notifyChange(customerId);

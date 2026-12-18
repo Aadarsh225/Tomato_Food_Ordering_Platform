@@ -39,12 +39,12 @@ test('a complaint goes from the customer to a refund', async () => {
   assert.equal(await ask(id, { problem: 'missing', itemIds: [dishes[1].id], details: 'No lemonade in the bag' }), 204);
   assert.equal(await ask(id, { problem: 'late', details: 'Also late' }), 409, 'one open request per order');
   const [request] = await list();
-  assert.deepEqual([request.order_id, request.problem, request.item_ids, request.refundable, request.messages[0].text, request.messages[0].mine], [id, 'missing', [dishes[1].id], 557, 'No lemonade in the bag', false]);
+  assert.deepEqual([request.order_id, request.problem, request.item_ids, request.refundable, request.messages[0].text, request.messages[0].mine], [id, 'missing', [dishes[1].id], 562, 'No lemonade in the bag', false]);
   assert.equal((await admin('GET', '/admin/dashboard')).data.open_requests, 1);
 
   assert.equal(await act(request.id, 'messages', { text: 'Sorry about that.' }), 204);
   assert.equal((await customer('POST', `/support/${id}/messages`, { text: 'Thanks' })).status, 204);
-  for (const bad of [0, -5, 1.5, '198', 558]) assert.equal(await act(request.id, 'refund', { amount: bad }), 400, String(bad));
+  for (const bad of [0, -5, 1.5, '198', 563]) assert.equal(await act(request.id, 'refund', { amount: bad }), 400, String(bad));
   assert.deepEqual((await Promise.all([act(request.id, 'refund', { amount: 198 }), act(request.id, 'refund', { amount: 198 })])).sort(), [204, 409]);
   assert.equal(await balance(), 198);
   assert.deepEqual((await view(id)).request.messages.map((m) => [m.mine, m.text]), [

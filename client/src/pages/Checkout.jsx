@@ -12,20 +12,26 @@ const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16))
 const TIPS = [0, 20, 30, 50, 100];
 const dayOf = (slot) => new Date(slot).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
 
-/** Delivery now, or at a half-hour the server offers. `value` is null for now. */
-function DeliveryTime({ restaurantId, value, onChange }) {
+/** Delivery now, or at a half-hour the server offers. `value` is null for now. `mustBook` while the restaurant is outside its hours. */
+function DeliveryTime({ restaurantId, value, onChange, mustBook }) {
   const [slots, setSlots] = useState([]);
   const [error, setError] = useState('');
   const open = () => {
     setError('');
-    api(`/orders/slots?restaurantId=${restaurantId}`).then((list) => { setSlots(list); onChange(list[0]); }).catch((err) => setError(err.message));
+    api(`/orders/slots?restaurantId=${restaurantId}`).then((list) => {
+      setSlots(list);
+      onChange(list[0] ?? null);
+      if (!list.length) setError('No delivery times are left to book here.');
+    }).catch((err) => setError(err.message));
   };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (mustBook && !value) open(); }, [mustBook]);
   const days = [...new Set(slots.map(dayOf))];
   return (
     <>
       <ul className="options">
-        <li><label><input type="radio" name="when" checked={!value} onChange={() => onChange(null)} /><strong>As soon as possible</strong></label></li>
-        <li><label><input type="radio" name="when" checked={Boolean(value)} onChange={open} /><span><strong>Schedule for later</strong><br />You can cancel until the restaurant starts</span></label></li>
+        {!mustBook && <li><label><input type="radio" name="when" checked={!value} onChange={() => onChange(null)} /><strong>As soon as possible</strong></label></li>}
+        <li><label><input type="radio" name="when" checked={Boolean(value)} onChange={open} /><span><strong>Schedule for later</strong><br />{mustBook ? 'The restaurant is closed now, so choose a time' : 'You can cancel until the restaurant starts'}</span></label></li>
       </ul>
       {error && <p className="error" role="alert">{error}</p>}
       {value && (
@@ -51,7 +57,7 @@ export default function Checkout() {
   const [tip, setTip] = useState(0);
   const [scheduledFor, setScheduledFor] = useState(null);
   const [useWallet, setUseWallet] = useState(false);
-  const { bill, lastBill, error: billError, reload } = useBill(cart, addressId, tip, useWallet);
+  const { bill, lastBill, error: billError, reload } = useBill(cart, addressId, tip, useWallet, scheduledFor);
   const navigate = useNavigate();
   // Stays the same across retries, so a lost response cannot lead to two orders.
   const [requestId] = useState(newRequestId);
@@ -87,7 +93,7 @@ export default function Checkout() {
     }
   }
 
-  const needsCart = bill && (!bill.restaurant.is_open || bill.unavailable.length > 0 || bill.coupon_error);
+  const needsCart = bill && (!bill.restaurant.taking_orders || bill.unavailable.length > 0 || bill.coupon_error);
   return (
     <>
       <Heading>Checkout</Heading>
@@ -99,7 +105,7 @@ export default function Checkout() {
           </section>
           <section className="step">
             <h2>When</h2>
-            <DeliveryTime restaurantId={cart.restaurantId} value={scheduledFor} onChange={setScheduledFor} />
+            <DeliveryTime restaurantId={cart.restaurantId} value={scheduledFor} onChange={setScheduledFor} mustBook={lastBill ? !lastBill.restaurant.is_open : false} />
           </section>
           <section className="step">
             <h2 id="tip">Tip your delivery agent</h2>

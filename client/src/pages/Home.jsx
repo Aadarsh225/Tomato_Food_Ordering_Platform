@@ -2,6 +2,7 @@ import { Clock, Leaf, List, Map as MapIcon, MapPin, Search } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { closedText } from '../Bits.jsx';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
 import { distanceKm, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
@@ -71,7 +72,7 @@ function RestaurantCard({ r, favourites, as: Tag = 'li' }) {
           <span><MapPin size={15} aria-hidden /> {r.area}{r.km !== null && `, ${formatKm(r.km)}`}</span>
           <span>₹{r.cost_for_two} for two</span>
           {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> Pure veg</span>}
-          {!r.is_open && <strong>Closed now</strong>}
+          {!r.is_open && <strong>{closedText(r)}</strong>}
         </p>
       </Link>
       <FavouriteButton favourites={favourites} restaurant={r} />

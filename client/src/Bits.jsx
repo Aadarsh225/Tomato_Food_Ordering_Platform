@@ -1,4 +1,5 @@
 import { Minus, Phone, Plus } from 'lucide-react';
+import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { formatKm } from './geo.js';
 import { MAX_QUANTITY, useCart } from './cart.jsx';
@@ -31,6 +32,7 @@ export function Bill({ bill }) {
       {bill.discount > 0 && <><dt>Discount ({bill.coupon_code})</dt><dd className="saving">−₹{bill.discount}</dd></>}
       {bill.gold_discount > 0 && <><dt>Tomato Gold</dt><dd className="saving">−₹{bill.gold_discount}</dd></>}
       <dt>Delivery{bill.distance_km != null && ` (${formatKm(bill.distance_km)})`}</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : 'Free'}</dd>
+      {bill.fees?.map((fee) => <Fragment key={fee.name}><dt>{fee.name}</dt><dd>₹{fee.amount}</dd></Fragment>)}
       <dt>Tax (5%)</dt><dd>₹{bill.tax}</dd>
       {bill.tip > 0 && <><dt>Tip for the delivery agent</dt><dd>₹{bill.tip}</dd></>}
       <dt className="total">Total</dt><dd className="total">₹{bill.total + bill.wallet_used}</dd>
@@ -40,6 +42,15 @@ export function Bill({ bill }) {
     </dl>
   );
 }
+
+/** "11 am" or "11:30 pm", from HH:MM. */
+export const formatHour = (time) => {
+  const [hour, minute] = time.split(':').map(Number);
+  return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''} ${hour < 12 ? 'am' : 'pm'}`;
+};
+export const hoursText = (r) => (r.opens_at === r.closes_at ? 'Open 24 hours' : `${formatHour(r.opens_at)} to ${formatHour(r.closes_at)}`);
+/** For a restaurant that is not taking orders now. */
+export const closedText = (r) => (r.taking_orders ? `Opens at ${formatHour(r.opens_at)}` : 'Closed now');
 
 /** Opens the phone's dialler. The number is shown too, because most computers cannot call. */
 export function CallLink({ who, phone }) {

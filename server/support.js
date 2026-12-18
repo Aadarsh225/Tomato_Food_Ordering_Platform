@@ -107,7 +107,7 @@ supportRoutes.post('/:orderId/messages', async (req, res) => {
 export const adminSupportRoutes = Router();
 adminSupportRoutes.param('id', (req, res, next, id) => next(isId(id) ? undefined : new HttpError(404, 'Request not found.')));
 
-const REFUNDABLE = "CASE WHEN o.status = 'delivered' THEN o.total + o.wallet_used - o.tip ELSE 0 END";
+const REFUNDABLE = "CASE WHEN o.status = 'delivered' THEN o.total + o.wallet_used - o.tip - o.agent_bonus ELSE 0 END";
 
 adminSupportRoutes.get('/', async (req, res) => {
   const { status = 'open' } = req.query;

@@ -17,7 +17,7 @@ before(async () => {
   const restaurantId = (await customer('GET', '/restaurants?q=forno')).data[0].id;
   await admin('POST', `/admin/restaurants/${restaurantId}/login`, { ...person, email: 'k@example.com' });
   await kitchen('POST', '/auth/login', { email: 'k@example.com', password: 'password1' });
-  cart = { restaurantId, items: [{ id: (await customer('GET', `/restaurants/${restaurantId}`)).data.menu[0].id, quantity: 1 }], addressId, total: 349, paymentMethod: 'online' };
+  cart = { restaurantId, items: [{ id: (await customer('GET', `/restaurants/${restaurantId}`)).data.menu[0].id, quantity: 1 }], addressId, total: 354, paymentMethod: 'online' };
   assert.deepEqual((await customer('GET', '/orders/payment-options')).data, { online: 'demo', isTest: false });
   demoId = await place();
 });
@@ -64,7 +64,7 @@ test('an order reaches the restaurant only once it is paid', async () => {
   assert.equal(await inKitchen(), 0);
   assert.equal((await open(id, stranger)).status, 404);
   const { data } = await open(id);
-  assert.deepEqual([data.key, data.amount, data.currency], ['rzp_test_fake', 34900, 'INR']);
+  assert.deepEqual([data.key, data.amount, data.currency], ['rzp_test_fake', 35400, 'INR']);
   assert.ok(!JSON.stringify(data).includes('test-secret'));
   assert.equal((await open(id)).data.order_id, data.order_id, 'the same payment when opened again');
 

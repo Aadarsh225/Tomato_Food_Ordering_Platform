@@ -23,18 +23,18 @@ before(async () => {
 
 const quote = async (items, couponCode) => (await customer('POST', '/orders/quote', { restaurantId, items, couponCode })).data;
 const orderBody = (extra) => ({
-  restaurantId, items: [{ id: margherita, quantity: 1 }], addressId, paymentMethod: 'cod', requestId: requestId(), total: 349, ...extra,
+  restaurantId, items: [{ id: margherita, quantity: 1 }], addressId, paymentMethod: 'cod', requestId: requestId(), total: 354, ...extra,
 });
 const countOrders = async () => Number((await pool.query('SELECT count(*) FROM orders')).rows[0].count);
 
 test('the bill adds delivery and 5% tax', async () => {
   const bill = await quote([{ id: margherita, quantity: 1 }]);
-  assert.deepEqual([bill.subtotal, bill.delivery_fee, bill.tax, bill.total], [299, 35, 15, 349]);
+  assert.deepEqual([bill.subtotal, bill.delivery_fee, bill.tax, bill.total], [299, 35, 15, 354]);
 });
 
 test('delivery is free on large orders, and the coupon discount is capped', async () => {
   const bill = await quote([{ id: margherita, quantity: 2 }], 'welcome50');
-  assert.deepEqual([bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total], [598, 100, 0, 25, 523]);
+  assert.deepEqual([bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total], [598, 100, 0, 25, 528]);
 });
 
 test('coupons explain why they do not apply', async () => {
@@ -72,7 +72,7 @@ test('a customer can place an order and read it back', async () => {
   assert.equal(status, 201);
   const order = (await customer('GET', `/orders/${data.id}`)).data;
   assert.equal(order.status, 'placed');
-  assert.equal(order.total, 349);
+  assert.equal(order.total, 354);
   assert.equal(order.payment_status, 'pending');
   assert.equal(order.address, '12 Temple Road');
   assert.match(order.delivery_code, /^\d{4}$/);

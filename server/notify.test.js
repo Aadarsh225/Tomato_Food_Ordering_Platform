@@ -31,7 +31,7 @@ before(async () => {
   await admin('POST', `/admin/restaurants/${restaurantId}/login`, { ...person, email: 'kitchen@example.com' });
   cookies.kitchen = await join('kitchen', '/auth/login', { email: 'kitchen@example.com', password: 'password1' });
   const { menu } = (await customer('GET', `/restaurants/${restaurantId}`)).data;
-  cart = { restaurantId, items: [{ id: menu[0].id, quantity: 1 }], addressId, total: 349, paymentMethod: 'cod' };
+  cart = { restaurantId, items: [{ id: menu[0].id, quantity: 1 }], addressId, total: 354, paymentMethod: 'cod' };
   await Promise.all(Object.entries(cookies).map(([name, cookie]) => new Promise((resolve) => {
     const socket = io(`http://127.0.0.1:${server.address().port}`, { extraHeaders: { cookie }, reconnection: false });
     sockets.push(socket);

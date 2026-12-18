@@ -46,10 +46,10 @@ test('the wallet pays part of an order, and comes back when it is cancelled', as
   await add(100);
   assert.equal((await quote()).wallet_used, 0, 'only when asked');
   const bill = await quote({ useWallet: true });
-  assert.deepEqual([bill.wallet_used, bill.total], [100, 249]);
+  assert.deepEqual([bill.wallet_used, bill.total], [100, 254]);
   const { data: { id } } = await order({ useWallet: true });
   const saved = await row(id);
-  assert.deepEqual([saved.total, saved.wallet_used, saved.payment_method, saved.payment_status], [249, 100, 'cod', 'pending']);
+  assert.deepEqual([saved.total, saved.wallet_used, saved.payment_method, saved.payment_status], [254, 100, 'cod', 'pending']);
   assert.equal((await wallet()).balance, 0);
   await customer('POST', `/orders/${id}/cancel`);
   assert.equal((await wallet()).balance, 100);
@@ -60,7 +60,7 @@ test('a wallet that covers everything needs no other payment', async () => {
   await add(1000);
   const { data: { id } } = await order({ useWallet: true });
   const saved = await row(id);
-  assert.deepEqual([saved.status, saved.total, saved.wallet_used, saved.payment_method, saved.payment_status, saved.gateway], ['placed', 0, 349, 'online', 'paid', 'wallet']);
+  assert.deepEqual([saved.status, saved.total, saved.wallet_used, saved.payment_method, saved.payment_status, saved.gateway], ['placed', 0, 354, 'online', 'paid', 'wallet']);
   await admin('POST', `/admin/orders/${id}/cancel`, { reason: 'Kitchen closed early' });
   assert.deepEqual([(await wallet()).balance, (await row(id)).payment_status], [1000, 'refunded']);
 });
@@ -71,7 +71,7 @@ test('the same money cannot be spent twice at once', async () => {
   const send = () => customer('POST', '/orders', { ...cart({ paymentMethod: 'cod', useWallet: true }), total, requestId: randomBytes(16).toString('hex') }).then((r) => r.status);
   assert.deepEqual((await Promise.all([send(), send(), send()])).sort(), [201, 409, 409]);
   assert.equal((await wallet()).balance, 0);
-  const body = { ...cart({ paymentMethod: 'cod' }), total: 349, requestId: 'a'.repeat(32) };
+  const body = { ...cart({ paymentMethod: 'cod' }), total: 354, requestId: 'a'.repeat(32) };
   const repeats = await Promise.all([customer('POST', '/orders', body), customer('POST', '/orders', body)]);
   assert.equal(repeats[0].data.id, repeats[1].data.id, 'a repeated request is one order');
 });
@@ -82,11 +82,11 @@ test('a cancelled demo payment is returned to the wallet, an unpaid one is not',
   assert.equal((await row(paid)).status, 'awaiting_payment');
   await customer('POST', `/orders/${paid}/payment/confirm`);
   await customer('POST', `/orders/${paid}/cancel`);
-  assert.equal((await wallet()).balance, 349);
+  assert.equal((await wallet()).balance, 354);
   const unpaid = (await order({ paymentMethod: 'online', useWallet: true })).data;
   assert.ok(unpaid.id);
   await customer('POST', `/orders/${unpaid.id}/cancel`);
-  assert.equal((await wallet()).balance, 349);
+  assert.equal((await wallet()).balance, 354);
 });
 
 test('Gold gives free delivery and an extra discount on top of a coupon', async () => {
@@ -102,7 +102,7 @@ test('Gold gives free delivery and an extra discount on top of a coupon', async 
   assert.ok(Math.abs(new Date(gold.until) - Date.now() - 90 * 86_400_000) < 60_000);
 
   const bill = await quote({ couponCode: 'WELCOME50' });
-  assert.deepEqual([bill.gold_discount, bill.delivery_fee, bill.tax, bill.total, bill.gold_saved, bill.gold_could_save], [19, 0, 9, 189, 54, 0]);
+  assert.deepEqual([bill.gold_discount, bill.delivery_fee, bill.tax, bill.total, bill.gold_saved, bill.gold_could_save], [19, 0, 9, 194, 54, 0]);
   await order({ couponCode: 'WELCOME50' });
   assert.equal((await wallet()).gold.saved, 54);
   const big = await quote({ items: [{ id: menu[0].id, quantity: 5 }] });
@@ -141,13 +141,13 @@ test('sales count what the wallet paid, and real payments stop demo money', asyn
   await add(100);
   const { data: { id } } = await order({ useWallet: true });
   await pool.query("UPDATE orders SET status = 'delivered', delivered_at = now() WHERE id = $1", [id]);
-  assert.equal((await admin('GET', '/admin/dashboard')).data.daily.at(-1).sales, 349);
+  assert.equal((await admin('GET', '/admin/dashboard')).data.daily.at(-1).sales, 354);
   const razorpay = await startFakeRazorpay();
   try {
     assert.equal(await add(100), 409);
     assert.equal((await customer('POST', '/wallet/gold', { from: 'demo' })).status, 409);
     await pool.query("INSERT INTO wallet_entries (user_id, amount, kind) VALUES ($1, 100, 'welcome')", [ids.customer]);
     const online = (await order({ useWallet: true, paymentMethod: 'online' })).data.id;
-    assert.equal((await customer('POST', `/orders/${online}/payment`)).data.amount, 24900, 'Razorpay takes only the rest');
+    assert.equal((await customer('POST', `/orders/${online}/payment`)).data.amount, 25400, 'Razorpay takes only the rest');
   } finally { razorpay.close(); }
 });

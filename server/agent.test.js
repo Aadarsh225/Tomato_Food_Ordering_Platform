@@ -23,7 +23,7 @@ before(async () => {
   const address = (await customer('POST', '/addresses', { label: 'Home', line: '12 Temple Road', area: 'Patia', lat: 20.3, lng: 85.84 })).data;
   const [{ id: restaurantId }] = (await customer('GET', '/restaurants?q=forno')).data;
   const { menu } = (await customer('GET', `/restaurants/${restaurantId}`)).data;
-  cart = { restaurantId, items: [{ id: menu[0].id, quantity: 1 }], addressId: address.id, total: 349 };
+  cart = { restaurantId, items: [{ id: menu[0].id, quantity: 1 }], addressId: address.id, total: 354 };
 });
 
 beforeEach(async () => {
@@ -154,9 +154,9 @@ test('earnings are grouped by day and week in India', async () => {
 
   const now = await week(0);
   assert.equal(now.days.length, 7);
-  assert.deepEqual([now.days[0].earned, now.days[0].deliveries, now.days[0].cash], [86, 2, 349]);
+  assert.deepEqual([now.days[0].earned, now.days[0].deliveries, now.days[0].cash], [86, 2, 354]);
   assert.equal(now.days.slice(1).reduce((sum, d) => sum + d.earned, 0), 0);
-  assert.deepEqual(now.deliveries.map((d) => [d.agent_earning, d.cash]), [[46, null], [40, 349]]);
+  assert.deepEqual(now.deliveries.map((d) => [d.agent_earning, d.cash]), [[46, null], [40, 354]]);
   const last = await week(1);
   assert.deepEqual([last.days[6].earned, last.deliveries.length], [70, 1]);
   assert.equal((await sunita('GET', '/agent/earnings')).data.deliveries.length, 0);

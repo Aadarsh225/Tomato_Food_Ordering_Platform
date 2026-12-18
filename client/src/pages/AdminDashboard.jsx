@@ -2,13 +2,19 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import DailyChart, { dayLabel, rupees } from '../DailyChart.jsx';
 import Heading from '../Heading.jsx';
-import { useLoad } from '../hooks.js';
+import { api } from '../api.js';
+import { useAction, useLoad } from '../hooks.js';
 
 const ordersText = (n) => `${n} ${n === 1 ? 'order' : 'orders'}`;
 
 export default function AdminDashboard() {
   const [days, setDays] = useState(7);
-  const { data, error } = useLoad(`/admin/dashboard?days=${days}`);
+  const { data, error, reload } = useLoad(`/admin/dashboard?days=${days}`);
+  const rain = useAction();
+  const setRain = (on) => rain.run(async () => {
+    await api('/admin/dashboard/rain', { method: 'PUT', body: { rain_fee_on: on } });
+    await reload();
+  });
   const sales = data?.daily.reduce((sum, d) => sum + d.sales, 0);
   const orders = data?.daily.reduce((sum, d) => sum + d.orders, 0);
   const today = data?.daily.at(-1);
@@ -24,6 +30,13 @@ export default function AdminDashboard() {
           {data.open_requests > 0 && <Link to="/admin/support">{data.open_requests} {data.open_requests === 1 ? 'customer needs' : 'customers need'} help</Link>}
         </p>
       )}
+      {data && (
+        <div className="row rain">
+          <p>{data.rain_fee_on ? 'Orders for delivery now have a rain fee. It goes to the delivery agent.' : 'No rain fee is being charged.'}</p>
+          <button className="button secondary" disabled={rain.busy} onClick={() => setRain(!data.rain_fee_on)}>{data.rain_fee_on ? 'Stop the rain fee' : 'Start a rain fee'}</button>
+        </div>
+      )}
+      {rain.error && <p className="error" role="alert">{rain.error}</p>}
       <div className="filters" role="group" aria-label="Period">
         {[7, 30].map((n) => <button key={n} className="chip" aria-pressed={days === n} onClick={() => setDays(n)}>Last {n} days</button>)}
       </div>
@@ -37,7 +50,7 @@ export default function AdminDashboard() {
           </dl>
           <section className="dash-section">
             <h2>Sales per day</h2>
-            <p>Totals of delivered orders, including delivery and tax.</p>
+            <p>Totals of delivered orders, including delivery, fees and tax. Tips and the agent's late night and rain fees are left out.</p>
             {sales > 0 ? <DailyChart days={data.daily.map((d) => ({ day: d.day, amount: d.sales, note: ordersText(d.orders) }))} /> : <p>No sales in this period yet. Delivered orders will appear here.</p>}
             <details>
               <summary>Show as a table</summary>

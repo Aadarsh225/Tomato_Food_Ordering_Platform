@@ -62,7 +62,8 @@ let checkedUntil = null;
 /** Tells everyone when an order booked for later can be started. */
 export async function announceDueOrders() {
   const { rows: [{ now, due }] } = await query(
-    "SELECT now(), ARRAY(SELECT id FROM orders WHERE status = 'placed' AND starts_at > $1 AND starts_at <= now()) AS due", [checkedUntil],
+    // As text, because a JavaScript date drops the microseconds and an order could then be announced twice.
+    "SELECT now()::text AS now, ARRAY(SELECT id FROM orders WHERE status = 'placed' AND starts_at > $1::timestamptz AND starts_at <= now()) AS due", [checkedUntil],
   );
   checkedUntil = now;
   if (due.length) {

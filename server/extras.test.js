@@ -113,14 +113,14 @@ test('a tip is added to the bill and goes to the agent, not into sales', async (
 
 test('delivery times are half hours from 10 am to 10:30 pm in India, for three days', () => {
   const now = Date.parse('2026-12-17T14:10:00+05:30');
-  const slots = openSlots(30, now);
+  const slots = openSlots({ eta_minutes: 30 }, now);
   assert.equal(slots[0], new Date('2026-12-17T15:30:00+05:30').toISOString());
   assert.equal(slots.at(-1), new Date('2026-12-19T22:30:00+05:30').toISOString());
   assert.ok(slots.includes(new Date('2026-12-18T10:00:00+05:30').toISOString()));
   assert.ok(!slots.includes(new Date('2026-12-18T09:30:00+05:30').toISOString()));
-  assert.equal(openSlots(30, Date.parse('2026-12-17T23:30:00+05:30'))[0], new Date('2026-12-18T10:00:00+05:30').toISOString());
+  assert.equal(openSlots({ eta_minutes: 30 }, Date.parse('2026-12-17T23:30:00+05:30'))[0], new Date('2026-12-18T10:00:00+05:30').toISOString());
   // Still accepted a few minutes after the page was opened, but not much later.
-  const minutesLater = (n) => readSlot(slots[0], 30, now + n * 60_000);
+  const minutesLater = (n) => readSlot(slots[0], { eta_minutes: 30 }, now + n * 60_000);
   assert.equal(minutesLater(25).startsAt, new Date('2026-12-17T15:00:00+05:30').toISOString());
   assert.throws(() => minutesLater(40), /no longer available/);
 });

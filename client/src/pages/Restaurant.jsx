@@ -2,7 +2,7 @@ import { ArrowLeft, Clock, Leaf, MapPin, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { QuantityControl, VegMark } from '../Bits.jsx';
+import { QuantityControl, VegMark, closedText, hoursText } from '../Bits.jsx';
 import { lineKey, useCart } from '../cart.jsx';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
 import { distanceKm, formatKm } from '../geo.js';
@@ -54,7 +54,8 @@ function MenuItem({ item, restaurant }) {
   const key = lineKey({ id: item.id });
   const hasChoices = item.sizes.length > 0 || item.addons.length > 0;
   const inCart = cart.items.reduce((sum, line) => sum + (line.id === item.id ? line.quantity : 0), 0);
-  const canOrder = restaurant.is_open && item.is_available;
+  // Outside its hours, a restaurant still takes orders booked for later.
+  const canOrder = restaurant.taking_orders && item.is_available;
   return (
     <li className={item.is_available ? 'dish' : 'dish soldout'}>
       <div>
@@ -142,10 +143,11 @@ export default function Restaurant() {
             <span><Clock size={15} aria-hidden /> {r.eta_minutes} min</span>
             <span><MapPin size={15} aria-hidden /> {r.area}{km !== null && `, ${formatKm(km)} away`}</span>
             <span>₹{r.cost_for_two} for two</span>
+            {r.opens_at !== r.closes_at && <span>{hoursText(r)}</span>}
             {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> Pure veg</span>}
           </p>
           {r.offer && <p className="offer-line">{r.offer.description}. Use code <strong>{r.offer.code}</strong></p>}
-          {!r.is_open && <p className="closed-note">Closed now. You can still look through the menu.</p>}
+          {!r.is_open && <p className="closed-note">{closedText(r)}. {r.taking_orders ? 'You can order now and book a delivery for later.' : 'You can still look through the menu.'}</p>}
         </div>
         <img src={r.image} alt="" width="640" height="480" />
       </section>

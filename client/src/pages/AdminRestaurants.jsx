@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { Field } from '../AuthForm.jsx';
-import { Checkbox } from '../Bits.jsx';
+import { Checkbox, closedText } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
 import { hasPin } from '../geo.js';
 import { useAction, useLoad } from '../hooks.js';
@@ -23,6 +23,7 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose }) {
         name: f.get('name'), cuisines: f.get('cuisines'), area: f.get('area'), image: f.get('image'),
         eta_minutes: Number(f.get('eta_minutes')), cost_for_two: Number(f.get('cost_for_two')),
         pure_veg: f.has('pure_veg'), is_open: f.has('is_open'),
+        opens_at: f.get('opens_at'), closes_at: f.get('closes_at'), packaging_fee: Number(f.get('packaging_fee')),
       });
     });
   };
@@ -36,8 +37,13 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose }) {
         <Field label="Delivery time (minutes)" name="eta_minutes" type="number" min={5} max={180} defaultValue={r?.eta_minutes ?? 30} />
         <Field label="Cost for two (₹)" name="cost_for_two" type="number" min={1} max={100000} defaultValue={r?.cost_for_two} />
       </div>
+      <div className="pair">
+        <Field label="Opens at" name="opens_at" type="time" defaultValue={r?.opens_at ?? '00:00'} />
+        <Field label="Closes at" name="closes_at" type="time" defaultValue={r?.closes_at ?? '00:00'} hint="The same time means open all day" />
+      </div>
+      <Field label="Packaging charge (₹)" name="packaging_fee" type="number" min={0} max={100} defaultValue={r?.packaging_fee ?? 0} hint="Added to each order. 0 for none" />
       <Checkbox label="Pure veg" name="pure_veg" defaultChecked={r?.pure_veg} />
-      <Checkbox label="Open for orders" name="is_open" defaultChecked={r?.is_open ?? true} />
+      <Checkbox label="Open for orders" name="is_open" defaultChecked={r?.taking_orders ?? true} />
       <PhotoInput uploadTo="/admin/photos" initial={r?.image} required onBusy={setUploading} />
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
@@ -59,7 +65,7 @@ export default function AdminRestaurants() {
     navigate(`/admin/restaurants/${id}`);
   };
   const setOpen = (r) => toggle.run(async () => {
-    await api(`/admin/restaurants/${r.id}`, { method: 'PATCH', body: { is_open: !r.is_open } });
+    await api(`/admin/restaurants/${r.id}`, { method: 'PATCH', body: { is_open: !r.taking_orders } });
     await reload();
   });
 
@@ -75,8 +81,8 @@ export default function AdminRestaurants() {
           <li key={r.id}>
             <img src={r.image} alt="" width="640" height="480" />
             <span className="grow"><Link to={`/admin/restaurants/${r.id}`}>{r.name}</Link><br /><small>{r.cuisines}, {r.area}{!hasPin(r) && ', not on the map yet'}</small></span>
-            <span className={r.is_open ? 'status active' : 'status blocked'}>{r.is_open ? 'Open' : 'Closed'}</span>
-            <button className="button secondary" disabled={toggle.busy} aria-label={`${r.is_open ? 'Close' : 'Open'} ${r.name}`} onClick={() => setOpen(r)}>{r.is_open ? 'Close' : 'Open'}</button>
+            <span className={r.is_open ? 'status active' : 'status blocked'}>{r.is_open ? 'Open' : closedText(r)}</span>
+            <button className="button secondary" disabled={toggle.busy} aria-label={`${r.taking_orders ? 'Close' : 'Open'} ${r.name}`} onClick={() => setOpen(r)}>{r.taking_orders ? 'Close' : 'Open'}</button>
           </li>
         ))}
       </ul>
