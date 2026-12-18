@@ -14,6 +14,7 @@ const columns = `r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cos
   (SELECT json_build_object('code', c.code, 'description', c.description, 'percent_off', c.percent_off, 'max_discount', c.max_discount)
    FROM coupons c WHERE c.restaurant_id = r.id AND c.is_active ORDER BY c.max_discount DESC, c.code LIMIT 1) AS offer`;
 
+const CUISINES = (table) => `regexp_split_to_array(lower(trim(${table}.cuisines)), '\\s*,\\s*')`;
 /** SQL that is true when every word in $1 appears in the given text. */
 const hasAllWords = (text) => `NOT EXISTS (SELECT 1 FROM unnest($1::text[]) word WHERE position(word IN lower(${text})) = 0)`;
 
@@ -105,10 +106,27 @@ restaurantRoutes.get('/:id', async (req, res) => {
   if (!isId(req.params.id)) throw new HttpError(404, 'Restaurant not found.');
   const { rows } = await query(`SELECT ${columns} FROM restaurants r WHERE r.id = $1`, [req.params.id]);
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
-  const menu = await query(
-    `SELECT ${MENU_COLUMNS}, ${dishRating}
-     FROM menu_items WHERE restaurant_id = $1 ORDER BY id`,
-    [req.params.id],
-  );
-  res.json({ ...rows[0], menu: menu.rows, reviews: await reviewsOf(rows[0].id, { limit: 10 }) });
+  const [menu, photos, similar, reviews] = await Promise.all([
+    query(
+      `SELECT ${MENU_COLUMNS}, ${dishRating},
+         (SELECT coalesce(sum(oi.quantity), 0)::int FROM order_items oi JOIN orders o ON o.id = oi.order_id
+          WHERE oi.menu_item_id = menu_items.id AND o.status NOT IN ('cancelled', 'awaiting_payment') AND o.created_at > now() - interval '30 days') AS ordered_recently
+       FROM menu_items WHERE restaurant_id = $1 ORDER BY id`,
+      [req.params.id],
+    ),
+    query(
+      `SELECT photo FROM reviews v, unnest(v.photos) photo WHERE v.restaurant_id = $1 AND NOT v.is_hidden ORDER BY v.created_at DESC LIMIT 60`,
+      [req.params.id],
+    ),
+    // Most cuisines in common first, then the closest price.
+    query(
+      `SELECT ${columns}, '{}'::text[] AS matched_dishes FROM restaurants r, restaurants here
+       WHERE here.id = $1 AND r.id <> here.id
+       ORDER BY cardinality(ARRAY(SELECT unnest(${CUISINES('r')}) INTERSECT SELECT unnest(${CUISINES('here')}))) DESC,
+         abs(r.cost_for_two - here.cost_for_two), r.id LIMIT 4`,
+      [req.params.id],
+    ),
+    reviewsOf(rows[0].id, { limit: 50 }),
+  ]);
+  res.json({ ...rows[0], menu: menu.rows, reviews, photos: photos.rows.map((p) => p.photo), similar: similar.rows });
 });

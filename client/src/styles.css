@@ -271,7 +271,7 @@ button.wide:disabled { cursor: not-allowed; }
 .admin-nav a { padding: .7rem 0; border-bottom: 3px solid transparent; color: var(--muted); text-decoration: none; }
 .admin-nav a:hover { color: var(--ink); }
 .admin-nav a:focus-visible { outline-offset: -3px; }
-.admin-nav a.active { border-color: var(--tomato); color: var(--ink); font-weight: 600; }
+.admin-nav a.active, .admin-nav a[aria-current] { border-color: var(--tomato); color: var(--ink); font-weight: 600; }
 .admin-nav ~ h1, .title-row { margin-block: 2rem 1.3rem; }
 .title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; }
 .title-row h1, .title-row h2 { margin: 0; }
@@ -622,3 +622,13 @@ form.book-table .pair + .pair, form.book-table .button { margin-top: .8rem; }
 .foodie-own .checkbox { width: auto; font-weight: 600; }
 .foodie-own .checkbox input { flex: none; }
 .foodie-reviews { margin-top: 1rem; }
+
+/* Restaurant tabs */
+.tabs { gap: 1.1rem; margin-block: 1.5rem 1.2rem; }
+.overview dl + h2 { margin-top: 1.4rem; }
+.ordered { color: var(--leaf); font-size: .9rem; font-weight: 600; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .8rem; padding: 0 0 3rem; list-style: none; }
+.photo-grid img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+.overview { display: grid; gap: 2rem; padding-bottom: 3rem; }
+.overview > section:not(.similar) { max-width: 800px; }
+.overview h2 { margin-bottom: .6rem; }

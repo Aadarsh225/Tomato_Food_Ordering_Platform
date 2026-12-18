@@ -1,16 +1,22 @@
 import { ArrowLeft, Clock, Leaf, MapPin, Search } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { QuantityControl, VegMark, closedText, hoursText } from '../Bits.jsx';
 import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
-import { distanceKm, formatKm } from '../geo.js';
+import { distanceKm, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
 import { Rating, Review } from '../Ratings.jsx';
+import RestaurantCard from '../RestaurantCard.jsx';
 import { VegModeSwitch, useVegMode } from '../VegMode.jsx';
+
+const CityMap = lazy(() => import('../CityMap.jsx'));
+const TABS = { overview: 'Overview', menu: 'Menu', reviews: 'Reviews', photos: 'Photos' };
+/** "Ordered 25+ times" for a dish ordered at least 10 times in the last 30 days. */
+const orderedText = (n) => { const step = [500, 100, 50, 25, 10].find((s) => n >= s); return step && `Ordered ${step}+ times in the last 30 days`; };
 
 /** Asks for a size and add-ons before a dish goes into the cart. */
 function ChooseDish({ item, onAdd, onClose }) {
@@ -68,6 +74,7 @@ function MenuItem({ item, restaurant }) {
         <h3>{item.name}</h3>
         <p className="price">{item.sizes.length > 0 && 'From '}₹{item.price}</p>
         {item.rating !== null && <p><Rating value={item.rating} count={item.rating_count} /></p>}
+        {orderedText(item.ordered_recently) && <p className="ordered">{orderedText(item.ordered_recently)}</p>}
         <p>{item.description}</p>
         {!item.is_available && <strong>Sold out</strong>}
         {canOrder && hasChoices && (
@@ -101,6 +108,41 @@ function MenuSections({ categories }) {
   );
 }
 
+/** What the restaurant is like, where it is, and others like it. */
+function Overview({ r, place, favourites }) {
+  const popular = r.menu.filter((m) => m.is_available).sort((a, b) => b.ordered_recently - a.ordered_recently || b.is_bestseller - a.is_bestseller).slice(0, 4);
+  return (
+    <div className="overview">
+      <section>
+        <h2>About</h2>
+        <dl className="details">
+          <dt>Cuisines</dt><dd>{r.cuisines}</dd>
+          <dt>Average cost</dt><dd>₹{r.cost_for_two} for two people</dd>
+          <dt>Hours</dt><dd>{hoursText(r)}</dd>
+          <dt>Food</dt><dd>{r.pure_veg ? 'Pure veg' : 'Veg and non-veg'}</dd>
+        </dl>
+        {popular.length > 0 && <><h2>Popular dishes</h2><p>{popular.map((m) => m.name).join(', ')}</p></>}
+      </section>
+      {hasPin(r) && (
+        <section>
+          <h2>Location</h2>
+          <p>{r.area}, Bhubaneswar{distanceKm(place, r) !== null && `, ${formatKm(distanceKm(place, r))} away`}</p>
+          <Suspense fallback={<div className="map-frame"><p className="map" role="status">Loading map…</p></div>}>
+            <CityMap restaurants={[r]} home={place} selectedId={r.id} onSelect={() => {}} />
+          </Suspense>
+          <p><a href={`https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}`} target="_blank" rel="noreferrer">Get directions</a> <small>(opens Google Maps)</small></p>
+        </section>
+      )}
+      {r.similar.length > 0 && (
+        <section className="similar">
+          <h2>You may also like</h2>
+          <ul className="grid">{r.similar.map((s) => <RestaurantCard key={s.id} r={{ ...s, km: distanceKm(place, s) }} favourites={favourites} />)}</ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
 export default function Restaurant() {
   const { id } = useParams();
   const [restaurant, setRestaurant] = useState(null);
@@ -110,6 +152,8 @@ export default function Restaurant() {
   const { cart, count } = useCart();
   const { place } = usePlace();
   const favourites = useFavourites();
+  const [params] = useSearchParams();
+  const tab = Object.hasOwn(TABS, params.get('tab')) ? params.get('tab') : 'menu';
 
   useEffect(() => {
     let stale = false;
@@ -155,6 +199,21 @@ export default function Restaurant() {
       </section>
       <BookTable restaurant={r} />
 
+      <nav className="admin-nav tabs" aria-label="Restaurant">
+        {Object.entries(TABS).map(([key, label]) => (
+          <Link key={key} to={key === 'menu' ? '?' : `?tab=${key}`} replace aria-current={tab === key ? 'page' : undefined}>
+            {label}{key === 'reviews' && r.rating_count > 0 && ` (${r.rating_count})`}{key === 'photos' && r.photos.length > 0 && ` (${r.photos.length})`}
+          </Link>
+        ))}
+      </nav>
+      {tab === 'overview' && <Overview r={r} place={place} favourites={favourites} />}
+      {tab === 'photos' && (r.photos.length
+        ? <ul className="photo-grid">{r.photos.map((src, i) => <li key={i}><a href={src} target="_blank" rel="noreferrer"><img src={src} alt={`Customer photo ${i + 1}, opens full size`} width="300" height="300" loading="lazy" /></a></li>)}</ul>
+        : <p>No photos yet. Customers can add them when they rate an order.</p>)}
+      {tab === 'reviews' && (r.reviews.length
+        ? <section className="menu"><ul>{r.reviews.map((v) => <Review key={v.id} review={v} from={r.name} />)}</ul></section>
+        : <p>{r.rating_count ? 'Customers have rated this restaurant without writing a review.' : 'No reviews yet.'}</p>)}
+      {tab === 'menu' && <>
       {r.menu.length > 0 && (
         <div className="filters menu-tools">
           <label className="search">
@@ -177,14 +236,7 @@ export default function Restaurant() {
           <ul>{items.map((item) => <MenuItem key={item.id} item={item} restaurant={r} />)}</ul>
         </section>
       ))}
-      {r.reviews.length > 0 && (
-        <section className="menu">
-          <h2>Reviews</h2>
-          <ul>
-            {r.reviews.map((v) => <Review key={v.id} review={v} from={r.name} />)}
-          </ul>
-        </section>
-      )}
+      </>}
       {count > 0 && cart.restaurantId === r.id && (
         <Link className="button cart-bar" to="/cart">View cart ({count} {count === 1 ? 'item' : 'items'})</Link>
       )}
