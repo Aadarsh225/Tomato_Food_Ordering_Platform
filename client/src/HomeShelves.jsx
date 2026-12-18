@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import { useAuth } from './auth.jsx';
 import { OrderAgain } from './pages/Orders.jsx';
+import { useVegMode } from './VegMode.jsx';
 
 /** A titled row that scrolls sideways. Left out when it has nothing to show. */
 export function Shelf({ title, className = '', children }) {
@@ -32,7 +33,8 @@ function useExtra(path) {
 export default function HomeShelves() {
   const { user } = useAuth();
   const offers = useExtra('/orders/coupons');
-  const foods = useExtra('/restaurants/foods');
+  const [veg] = useVegMode();
+  const foods = useExtra(`/restaurants/foods${veg ? '?veg=1' : ''}`);
   const orders = useExtra(user?.role === 'customer' ? '/orders' : null);
   const latest = new Map();
   for (const o of orders) if (o.status === 'delivered' && !latest.has(o.restaurant_id)) latest.set(o.restaurant_id, o);

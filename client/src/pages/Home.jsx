@@ -1,6 +1,6 @@
-import { Clock, Leaf, List, Map as MapIcon, MapPin, Search } from 'lucide-react';
+import { Clock, History, Leaf, List, Map as MapIcon, MapPin, Search, TrendingUp } from 'lucide-react';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { closedText } from '../Bits.jsx';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
@@ -9,6 +9,7 @@ import Heading from '../Heading.jsx';
 import HomeShelves, { Shelf } from '../HomeShelves.jsx';
 import { PlaceSelect, usePlace } from '../place.jsx';
 import { Rating } from '../Ratings.jsx';
+import { VegModeSwitch, useVegMode } from '../VegMode.jsx';
 
 const CityMap = lazy(() => import('../CityMap.jsx'));
 
@@ -31,9 +32,22 @@ function useFilters() {
   return [params, set, (keepMap) => setParams(keepMap ? { view: 'map' } : {}, { replace: true })];
 }
 
-function SearchBox({ q, onSearch }) {
+const RECENT_KEY = 'recent-searches';
+const readRecent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) ?? []; } catch { return []; } };
+const kindLabels = { dish: 'Dish', restaurant: 'Restaurant', cuisine: 'Cuisine', recent: 'Recent search', popular: 'Popular' };
+const kindIcons = { recent: History, popular: TrendingUp };
+
+/** The search field. Empty, it suggests recent and popular searches; while typing, matching dishes, restaurants and cuisines. */
+function SearchBox({ q, onSearch, veg }) {
   const [text, setText] = useState(q);
   const lastSent = useRef(q);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [found, setFound] = useState({ key: null, list: [] });
+  const [recent, setRecent] = useState(readRecent);
+  const navigate = useNavigate();
+  const typed = text.trim();
+  const key = `${typed}|${veg}`;
 
   // Follow changes made elsewhere, such as "Clear all", without overwriting typing.
   useEffect(() => {
@@ -42,18 +56,87 @@ function SearchBox({ q, onSearch }) {
   }, [q]);
 
   useEffect(() => {
-    const value = text.trim();
-    if (value === lastSent.current) return;
-    const timer = setTimeout(() => { lastSent.current = value; onSearch(value); }, 250);
+    if (typed === lastSent.current) return;
+    const timer = setTimeout(() => { lastSent.current = typed; onSearch(typed); }, 250);
     return () => clearTimeout(timer);
   }, [text]);
 
+  useEffect(() => {
+    if (!open) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      api(`/restaurants/suggest?q=${encodeURIComponent(typed)}${veg ? '&veg=1' : ''}`)
+        .then((list) => { if (!stale) setFound({ key, list }); })
+        .catch(() => {});
+    }, typed ? 150 : 0);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [key, open]);
+
+  const suggestions = found.key === key ? found.list : [];
+  const options = typed ? suggestions : [...recent.map((name) => ({ kind: 'recent', name })), ...suggestions.filter((s) => !recent.includes(s.name))];
+  const shown = open && options.length > 0;
+
+  const remember = (value) => {
+    const next = [value, ...recent.filter((old) => old.toLowerCase() !== value.toLowerCase())].slice(0, 5);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    setRecent(next);
+  };
+  const forget = () => { localStorage.removeItem(RECENT_KEY); setRecent([]); };
+  const search = (value) => { setText(value); lastSent.current = value; onSearch(value); remember(value); };
+  const choose = (option) => {
+    setOpen(false);
+    setActive(-1);
+    if (option.kind !== 'restaurant') return search(option.name);
+    remember(option.name);
+    navigate(`/restaurants/${option.restaurant_id}`);
+  };
+  const onKeyDown = (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setOpen(true);
+      const down = event.key === 'ArrowDown';
+      if (options.length) setActive((i) => (down ? (i + 1) % options.length : (i <= 0 ? options.length : i) - 1));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (shown && options[active]) choose(options[active]);
+      else if (typed) { search(typed); setOpen(false); }
+    } else if (event.key === 'Escape' && shown) {
+      // Otherwise the browser would also empty the field.
+      event.preventDefault();
+      setOpen(false);
+      setActive(-1);
+    }
+  };
+
   return (
-    <label className="search">
-      <Search size={20} aria-hidden />
-      <span className="sr-only">Search restaurants and dishes</span>
-      <input type="search" value={text} maxLength={80} placeholder="Search for biryani, pizza or a restaurant" onChange={(e) => setText(e.target.value)} />
-    </label>
+    <div className="search-box">
+      <label className="search">
+        <Search size={20} aria-hidden />
+        <span className="sr-only">Search restaurants and dishes</span>
+        <input type="search" role="combobox" aria-expanded={shown} aria-controls="search-options" aria-autocomplete="list"
+          aria-activedescendant={shown && options[active] ? `search-option-${active}` : undefined}
+          value={text} maxLength={80} placeholder="Search for biryani, pizza or a restaurant"
+          onChange={(e) => { setText(e.target.value); setOpen(true); setActive(-1); }}
+          onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); setActive(-1); }} onKeyDown={onKeyDown} />
+      </label>
+      {shown && (
+        <div className="suggestions">
+          <ul role="listbox" id="search-options" aria-label="Suggestions">
+            {options.map((option, index) => {
+              const Icon = kindIcons[option.kind] ?? Search;
+              return (
+                <li key={`${option.kind}-${option.name}`} id={`search-option-${index}`} role="option" aria-selected={index === active}
+                  onMouseDown={(e) => e.preventDefault()} onClick={() => choose(option)}>
+                  {option.image ? <img src={option.image} alt="" width="40" height="40" /> : <span className="suggestion-icon"><Icon size={18} aria-hidden /></span>}
+                  <span><strong>{option.name}</strong><small>{kindLabels[option.kind]}{option.detail && `, ${option.detail}`}</small></span>
+                </li>
+              );
+            })}
+          </ul>
+          {!typed && recent.length > 0 && <button className="link" onMouseDown={(e) => e.preventDefault()} onClick={forget}>Clear recent searches</button>}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -112,15 +195,16 @@ export default function Home() {
   const favourites = useFavourites();
   const onlyFavourites = params.has('favourites') && favourites.ids !== null;
   const filtered = [...params.keys()].some((key) => key !== 'view');
+  const [vegMode] = useVegMode();
 
   useEffect(() => {
     let stale = false;
     setError('');
-    api(`/restaurants?q=${encodeURIComponent(q)}`)
+    api(`/restaurants?q=${encodeURIComponent(q)}${vegMode ? '&veg=1' : ''}`)
       .then((list) => { if (!stale) setRestaurants(list); })
       .catch((err) => { if (!stale) setError(err.message); });
     return () => { stale = true; };
-  }, [q]);
+  }, [q, vegMode]);
 
   const cuisinesOf = (r) => r.cuisines.split(',').map((name) => name.trim());
   // Keep the chosen cuisine listed even when the search has no results for it.
@@ -135,7 +219,10 @@ export default function Home() {
     <>
       <Heading>What are you hungry for?</Heading>
       <PlaceSelect place={places} />
-      <SearchBox q={q} onSearch={(value) => setFilter('q', value)} />
+      <div className="search-row">
+        <SearchBox q={q} veg={vegMode} onSearch={(value) => setFilter('q', value)} />
+        <VegModeSwitch />
+      </div>
       <div className="filters" role="group" aria-label="Filters">
         <select aria-label="Cuisine" value={cuisine} onChange={(e) => setFilter('cuisine', e.target.value)}>
           <option value="">All cuisines</option>

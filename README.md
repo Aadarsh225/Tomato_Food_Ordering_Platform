@@ -8,7 +8,8 @@ Tomato is an online food ordering system with four logins. Customers order food,
 
 **Customers**
 - Browse from the home page by kind of food, offers, top rated places and past orders
-- Search by restaurant, cuisine, area or dish, and filter by veg, open now or cuisine
+- Search by restaurant, cuisine, area or dish, with suggestions while typing, recent searches and popular dishes, and filter by veg, open now or cuisine
+- Turn on Veg mode to hide non-veg dishes, and places without a veg dish, everywhere in the app
 - See restaurants on a map, how far away each one is, and the nearest first
 - Put a pin on the map for each saved address
 - Keep favourite restaurants, choose sizes and add-ons, and order a past meal again
@@ -179,6 +180,7 @@ To try the restaurant's side, create a login for it first. It then does steps 5 
 - **Restaurant access:** a restaurant sees only its own orders and menu. It sees the customer's first name, never their phone number or address.
 - **Privacy:** during a delivery, the agent's position goes only to admins and the customer of that order, and is erased when the delivery ends. While waiting for orders, only admins can see where an online agent is. That is their chosen place or their last delivery address, and it is erased when they go offline.
 - **Roads:** the server asks the public [OSRM](https://project-osrm.org) service for the road between the restaurant and the customer. For directions, it also sends where the agent is. Positions are rounded to about 10 metres, and nothing else about the order is sent. Set `ROUTING_URL` in `.env` to use your own service, or leave it empty to turn this off. Maps then show a straight line, and agents use Google Maps for directions. The public service is for light use only.
+- **Search:** `GET /api/restaurants/suggest` gives the suggestions. Popular searches are the dishes ordered most in the last 30 days. Searches are not stored on the server; recent ones stay in the browser, like the Veg mode and theme choices.
 - **Dark mode and install:** colors are variables at the top of `client/src/styles.css`, with the dark ones under `[data-theme='dark']`. `client/src/Theme.jsx` has the switch and the install button. The app's name and icons are in `client/public/manifest.webmanifest` and `client/public/icons`.
 - **Hosting:** the app accepts connections only from the same computer unless `HOST` is set, for example to `0.0.0.0`. Use HTTPS, and set `TRUST_PROXY=1` if the app runs behind one HTTPS proxy.
 

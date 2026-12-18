@@ -22,22 +22,23 @@ const hasAllWords = (text) => `NOT EXISTS (SELECT 1 FROM unnest($1::text[]) word
 restaurantRoutes.get('/', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80).toLowerCase() : '';
   const words = q.split(/\s+/).filter(Boolean);
+  const veg = req.query.veg === '1';
   const { rows } = await query(
     `SELECT * FROM (
        SELECT ${columns},
          CASE WHEN ${hasAllWords("concat_ws(' ', r.name, r.cuisines, r.area)")} THEN '{}'
          ELSE ARRAY(
            SELECT m.name FROM menu_items m
-           WHERE m.restaurant_id = r.id AND m.is_available
+           WHERE m.restaurant_id = r.id AND m.is_available AND (NOT $2 OR m.is_veg)
              AND ${hasAllWords("concat_ws(' ', r.name, m.name, m.category)")}
            ORDER BY m.is_bestseller DESC, m.id
          ) END AS matched_dishes,
          ${hasAllWords("concat_ws(' ', r.name, r.cuisines, r.area)")} AS name_matches
        FROM restaurants r
      ) found
-     WHERE name_matches OR cardinality(matched_dishes) > 0
+     WHERE (name_matches OR cardinality(matched_dishes) > 0) AND (NOT $2 OR EXISTS (SELECT 1 FROM menu_items v WHERE v.restaurant_id = found.id AND v.is_veg AND v.is_available))
      ORDER BY is_open DESC, name_matches DESC, id`,
-    [words],
+    [words, veg],
   );
   res.json(rows.map(({ name_matches, ...restaurant }) => restaurant));
 });
@@ -51,10 +52,51 @@ restaurantRoutes.get('/foods', async (req, res) => {
     `SELECT name, image FROM (
        SELECT DISTINCT ON (lower(m.category)) m.category AS name, m.image, count(*) OVER (PARTITION BY lower(m.category)) AS dishes
        FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id
-       WHERE m.is_available AND ${OPEN_NOW} AND m.image IS NOT NULL AND lower(m.category) <> ALL($1)
+       WHERE m.is_available AND ${OPEN_NOW} AND m.image IS NOT NULL AND lower(m.category) <> ALL($1) AND (NOT $2 OR m.is_veg)
        ORDER BY lower(m.category), m.is_bestseller DESC, m.id
      ) foods ORDER BY dishes DESC, name LIMIT 12`,
-    [VAGUE],
+    [VAGUE, req.query.veg === '1'],
+  );
+  res.json(rows);
+});
+
+/**
+ * What to show under the search box. With ?q=, the dishes, restaurants and cuisines whose names
+ * contain it, those starting with it first. Without, the dishes ordered most in the last 30 days.
+ * Searches are not stored.
+ */
+restaurantRoutes.get('/suggest', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80).toLowerCase() : '';
+  const veg = req.query.veg === '1';
+  if (!q) {
+    const { rows } = await query(
+      `SELECT 'popular' AS kind, min(m.name) AS name FROM menu_items m
+       LEFT JOIN (
+         SELECT lower(i.name) AS dish, sum(i.quantity) AS ordered FROM order_items i JOIN orders o ON o.id = i.order_id
+         WHERE o.status <> 'cancelled' AND o.created_at > now() - interval '30 days' GROUP BY 1
+       ) recent ON recent.dish = lower(m.name)
+       WHERE m.is_available AND (NOT $1 OR m.is_veg)
+       GROUP BY lower(m.name) ORDER BY max(coalesce(recent.ordered, 0)) DESC, bool_or(m.is_bestseller) DESC, 2 LIMIT 6`,
+      [veg],
+    );
+    return res.json(rows);
+  }
+  const { rows } = await query(
+    `SELECT kind, name, restaurant_id, image, detail FROM (
+       SELECT 'restaurant' AS kind, r.name, r.id AS restaurant_id, r.image, r.area AS detail FROM restaurants r
+       WHERE position($1 IN lower(r.name)) > 0
+         AND (NOT $2 OR EXISTS (SELECT 1 FROM menu_items v WHERE v.restaurant_id = r.id AND v.is_veg AND v.is_available))
+       UNION ALL
+       SELECT 'cuisine', min(trim(c)), NULL, NULL, NULL FROM restaurants r, unnest(string_to_array(r.cuisines, ',')) c
+       WHERE position($1 IN lower(trim(c))) > 0 GROUP BY lower(trim(c))
+       UNION ALL
+       SELECT 'dish', min(m.name), NULL, (array_agg(m.image ORDER BY m.is_bestseller DESC) FILTER (WHERE m.image IS NOT NULL))[1],
+         CASE count(DISTINCT m.restaurant_id) WHEN 1 THEN min(r.name) ELSE count(DISTINCT m.restaurant_id) || ' restaurants' END
+       FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id
+       WHERE m.is_available AND (NOT $2 OR m.is_veg) AND position($1 IN lower(m.name)) > 0 GROUP BY lower(m.name)
+     ) found
+     ORDER BY position($1 IN lower(name)) = 1 DESC, length(name), name LIMIT 8`,
+    [q, veg],
   );
   res.json(rows);
 });

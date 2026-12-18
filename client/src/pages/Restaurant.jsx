@@ -9,6 +9,7 @@ import { distanceKm, formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
 import { Rating, Review } from '../Ratings.jsx';
+import { VegModeSwitch, useVegMode } from '../VegMode.jsx';
 
 /** Asks for a size and add-ons before a dish goes into the cart. */
 function ChooseDish({ item, onAdd, onClose }) {
@@ -103,7 +104,7 @@ export default function Restaurant() {
   const { id } = useParams();
   const [restaurant, setRestaurant] = useState(null);
   const [error, setError] = useState('');
-  const [vegOnly, setVegOnly] = useState(false);
+  const [vegOnly] = useVegMode();
   const [search, setSearch] = useState('');
   const { cart, count } = useCart();
   const { place } = usePlace();
@@ -159,7 +160,7 @@ export default function Restaurant() {
             <span className="sr-only">Search this menu</span>
             <input type="search" value={search} maxLength={80} placeholder="Search this menu" onChange={(e) => setSearch(e.target.value)} />
           </label>
-          {!r.pure_veg && <button className="chip" aria-pressed={vegOnly} onClick={() => setVegOnly(!vegOnly)}>Veg dishes only</button>}
+          {!r.pure_veg && <VegModeSwitch />}
         </div>
       )}
       <MenuSections categories={categories} />

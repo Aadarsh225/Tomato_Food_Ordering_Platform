@@ -579,3 +579,19 @@ p.map { display: grid; place-items: center; }
 /* The logo alone on small phones; the name stays for screen readers. */
 @media (max-width: 420px) { .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 .rain { justify-content: start; align-items: center; margin-bottom: 1rem; }
+
+.search-row { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; max-width: 800px; }
+.search-box { position: relative; flex: 1 1 280px; min-width: 0; max-width: 640px; }
+.search-row .search { max-width: none; }
+.suggestions { position: absolute; top: calc(100% + .4rem); inset-inline: 0; z-index: 20; padding-block: .5rem; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 24px #2a1a1726; }
+.suggestions ul { padding: 0; list-style: none; }
+.suggestions li { display: flex; align-items: center; gap: .8rem; padding: .5rem 1rem; cursor: pointer; }
+.suggestions li[aria-selected='true'], .suggestions li:hover { background: var(--soft-2); }
+.suggestions img, .suggestion-icon { flex: none; width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
+.suggestion-icon { display: grid; place-items: center; background: var(--soft-2); color: var(--muted); }
+.suggestions li > span:last-child { display: grid; min-width: 0; }
+.suggestions strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.suggestions small { color: var(--muted); }
+.suggestions .link { margin-inline: 1rem; }
+.veg-switch { display: inline-flex; flex: none; align-items: center; gap: .4rem; }
+.veg-switch[aria-checked='true'] { border-color: var(--leaf-fill); background: var(--leaf-fill); color: #fff; }
