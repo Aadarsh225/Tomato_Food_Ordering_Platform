@@ -57,7 +57,8 @@ function SearchBox({ q, onSearch, veg }) {
 
   useEffect(() => {
     if (typed === lastSent.current) return;
-    const timer = setTimeout(() => { lastSent.current = typed; onSearch(typed); }, 250);
+    // Checked again when it fires, in case a suggestion was chosen in the meantime.
+    const timer = setTimeout(() => { if (typed === lastSent.current) return; lastSent.current = typed; onSearch(typed); }, 250);
     return () => clearTimeout(timer);
   }, [text]);
 
@@ -87,6 +88,8 @@ function SearchBox({ q, onSearch, veg }) {
     setOpen(false);
     setActive(-1);
     if (option.kind !== 'restaurant') return search(option.name);
+    // Stops a search still waiting to run from taking over the page after this.
+    lastSent.current = typed;
     remember(option.name);
     navigate(`/restaurants/${option.restaurant_id}`);
   };
