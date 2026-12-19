@@ -15,6 +15,7 @@ import { uploadDir } from './menu.js';
 import { orderRoutes } from './orders.js';
 import { passwordResetRoutes } from './password-reset.js';
 import { razorpayIsSetUp } from './payments.js';
+import { rescueRoutes } from './rescue.js';
 import { restaurantRoutes } from './restaurants.js';
 import { addSampleOffers, addSampleOptions, pinSamples, seedIfEmpty } from './seed.js';
 import { supportRoutes } from './support.js';
@@ -78,6 +79,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/support', supportRoutes);
   app.use('/api/bookings', bookingRoutes);
   app.use('/api/foodies', foodieRoutes);
+  app.use('/api/rescue', rescueRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   app.use('/uploads', express.static(uploadDir, { fallthrough: false, maxAge: '1y', immutable: true }));

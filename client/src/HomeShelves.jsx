@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import { useAuth } from './auth.jsx';
 import { OrderAgain } from './pages/Orders.jsx';
+import RescueShelf from './Rescue.jsx';
 import { useVegMode } from './VegMode.jsx';
 
 /** A titled row that scrolls sideways. Left out when it has nothing to show. */
@@ -41,6 +42,7 @@ export default function HomeShelves() {
 
   return (
     <>
+      {user?.role === 'customer' && <RescueShelf />}
       <Shelf title="Offers for you" className="promos">
         {offers.map((o) => (
           <li key={o.code} className={o.restaurant_id ? '' : 'everywhere'}>

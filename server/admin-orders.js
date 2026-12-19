@@ -5,6 +5,7 @@ import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { notifyChange } from './live.js';
 import { ACTIVE, ITEMS, KITCHEN_MESSAGES, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder, requireDue } from './order-actions.js';
+import { announceRescue, offerRescue } from './rescue.js';
 import { trackingFor } from './tracking.js';
 
 // Mounted inside the admin routes, which already require the admin role.
@@ -81,13 +82,14 @@ adminOrderRoutes.post('/:id/complete', async (req, res) => {
 adminOrderRoutes.post('/:id/cancel', async (req, res) => {
   const reason = text(req.body?.reason);
   if (reason.length < 3 || reason.length > 200) throw new HttpError(400, 'Enter a reason the customer will understand.');
-  const customerId = await transaction(async (db) => {
+  const { customerId, rescued } = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
     if (!ACTIVE.includes(order.status)) throw new HttpError(409, 'This order is already finished.');
     await cancelOrder(db, order.id, reason);
-    return order.customer_id;
+    return { customerId: order.customer_id, rescued: await offerRescue(db, order) };
   });
   notifyChange(customerId);
+  if (rescued) await announceRescue(req.params.id);
   res.status(204).end();
 });
 

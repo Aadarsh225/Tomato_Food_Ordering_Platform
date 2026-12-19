@@ -18,7 +18,7 @@ import { addEntry, lockCustomer } from './wallet.js';
 export const orderRoutes = Router();
 
 /** One of the customer's own saved addresses, or undefined. */
-async function findAddress(db, id, customerId) {
+export async function findAddress(db, id, customerId) {
   if (!isId(id)) return undefined;
   const { rows } = await db.query('SELECT line, area, directions, lat, lng FROM addresses WHERE id = $1 AND user_id = $2', [id, customerId]);
   return rows[0];
@@ -143,7 +143,7 @@ orderRoutes.post('/', async (req, res) => {
 
 const orderSelect = `
   SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,
-    o.distance_km, o.delivery_fee, o.fees, o.tax, o.tip, o.total, o.coupon_code, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
+    o.distance_km, o.delivery_fee, o.fees, o.tax, o.tip, o.total, o.coupon_code, o.rescued_from, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by, o.scheduled_for,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,
     ${ITEMS}, ${unreadBy('customer')},

@@ -29,11 +29,11 @@ export function Bill({ bill }) {
   return (
     <dl className="bill">
       <dt>Item total</dt><dd>₹{bill.subtotal}</dd>
-      {bill.discount > 0 && <><dt>Discount ({bill.coupon_code})</dt><dd className="saving">−₹{bill.discount}</dd></>}
+      {bill.discount > 0 && <><dt>{bill.rescued_from ? 'Food Rescue, half price' : `Discount (${bill.coupon_code})`}</dt><dd className="saving">−₹{bill.discount}</dd></>}
       {bill.gold_discount > 0 && <><dt>Tomato Gold</dt><dd className="saving">−₹{bill.gold_discount}</dd></>}
       <dt>Delivery{bill.distance_km != null && ` (${formatKm(bill.distance_km)})`}</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : 'Free'}</dd>
       {bill.fees?.map((fee) => <Fragment key={fee.name}><dt>{fee.name}</dt><dd>₹{fee.amount}</dd></Fragment>)}
-      <dt>Tax (5%)</dt><dd>₹{bill.tax}</dd>
+      {bill.rescued_from ? <><dt>Tax</dt><dd>Included</dd></> : <><dt>Tax (5%)</dt><dd>₹{bill.tax}</dd></>}
       {bill.tip > 0 && <><dt>Tip for the delivery agent</dt><dd>₹{bill.tip}</dd></>}
       <dt className="total">Total</dt><dd className="total">₹{bill.total + bill.wallet_used}</dd>
       {bill.wallet_used > 0 && <><dt>From your wallet</dt><dd className="saving">−₹{bill.wallet_used}</dd><dt className="total">To pay</dt><dd className="total">₹{bill.total}</dd></>}

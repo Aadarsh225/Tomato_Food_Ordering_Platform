@@ -76,7 +76,7 @@ function CancelForm({ order, busy, onCancel, onClose }) {
       <label className="field">
         <span>Why are you cancelling?</span>
         <input name="reason" required autoFocus minLength={3} maxLength={200} />
-        <small>The customer will see this.{order.payment_status === 'paid' && order.gateway === 'razorpay' ? ' Their payment will be refunded.' : (order.payment_status === 'paid' || order.wallet_used > 0) && ' What they paid goes back to their wallet.'}</small>
+        <small>The customer will see this.{order.payment_status === 'paid' && order.gateway === 'razorpay' ? ' Their payment will be refunded.' : (order.payment_status === 'paid' || order.wallet_used > 0) && ' What they paid goes back to their wallet.'}{['preparing', 'ready'].includes(order.status) && ' The food is cooked, so customers nearby can rescue it at half price for 10 minutes.'}</small>
       </label>
       <div className="row">
         <button className="button" disabled={busy}>Cancel order</button>

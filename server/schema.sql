@@ -317,3 +317,9 @@ CREATE INDEX IF NOT EXISTS table_bookings_customer_idx ON table_bookings (custom
 
 -- A customer's foodie profile lists their reviews for anyone to see, unless they hide it.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_public BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- Food Rescue: food cancelled after cooking began is offered to nearby customers for a short time.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS rescue_until TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS rescue_price INTEGER;
+-- On the new order. Unique, so a cancelled order is rescued once.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS rescued_from INTEGER UNIQUE REFERENCES orders;
