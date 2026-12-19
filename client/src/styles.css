@@ -759,3 +759,11 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .dish-tags { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 0 0 1rem; padding: .6rem .8rem; border: 1px solid var(--line-strong); border-radius: 10px; }
 .dish-tags legend { padding: 0 .3rem; font-weight: 600; }
 .show-tabs { margin-top: .5rem; }
+
+/* Day 40: sharing live tracking */
+.share-tracking { margin: 1rem 0; }
+.share-tracking .button { display: inline-flex; align-items: center; gap: .4rem; }
+.share-tracking p { margin: .6rem 0 .4rem; color: var(--muted); }
+.share-tracking input { width: 100%; }
+.shared-tracking { max-width: 720px; }
+.shared-tracking .tracker { margin-top: 1rem; }

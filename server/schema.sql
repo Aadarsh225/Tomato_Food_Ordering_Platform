@@ -433,3 +433,6 @@ CREATE TABLE IF NOT EXISTS banners (
 -- What a dish is like (spicy, healthy) and what it contains (nuts, dairy, gluten), and its calories if known.
 ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}';
 ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS calories INTEGER CHECK (calories BETWEEN 10 AND 3000);
+
+-- A secret link anyone can use to follow an order while it is on its way, without logging in.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS share_token TEXT UNIQUE;

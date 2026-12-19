@@ -32,7 +32,7 @@ import { AdminApplications, KitchenPayouts, Partner } from './pages/Partners.jsx
 import Home from './pages/Home.jsx';
 import Invoice from './pages/Invoice.jsx';
 import Login from './pages/Login.jsx';
-import { OrderDetails, OrderList } from './pages/Orders.jsx';
+import { OrderDetails, OrderList, SharedTracking } from './pages/Orders.jsx';
 import { ForgotPassword, ResetPassword } from './pages/ResetPassword.jsx';
 import Restaurant from './pages/Restaurant.jsx';
 import Signup from './pages/Signup.jsx';
@@ -146,6 +146,7 @@ export default function App() {
             </Route>
             <Route path="reset-password" element={<ResetPassword />} />
             <Route path="foodies/:id" element={<Foodie />} />
+            <Route path="track/:token" element={<SharedTracking />} />
             <Route path="partner" element={<Partner />} />
             <Route element={<RequireRole role="customer" />}>
               <Route path="account" element={<Account />} />

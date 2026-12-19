@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { Router } from 'express';
 import { requireRole } from './auth.js';
 import { unreadBy } from './chat.js';
@@ -170,6 +170,17 @@ orderRoutes.get('/:id', async (req, res) => {
   const o = rows[0];
   const canTip = o.status === 'delivered' && Boolean(o.agent_name) && !o.tip_after && new Date(o.delivered_at) > Date.now() - TIP_DAYS * 86_400_000;
   res.json({ ...o, events: events.rows, tracking: await trackingFor(o.id), can_tip: canTip, can_pay_demo: !razorpayIsSetUp() });
+});
+
+/** A link for following the order without logging in. Asking again gives the same link. */
+orderRoutes.post('/:id/share', async (req, res) => {
+  const { rows: [o] } = isId(req.params.id) ? await query(
+    `UPDATE orders SET share_token = COALESCE(share_token, $1)
+     WHERE id = $2 AND customer_id = $3 AND status IN ('placed', 'confirmed', 'preparing', 'ready', 'picked_up') RETURNING share_token`,
+    [randomBytes(18).toString('base64url'), req.params.id, req.user.id],
+  ) : { rows: [] };
+  if (!o) throw new HttpError(404, 'Only an order on its way can be shared.');
+  res.json({ token: o.share_token });
 });
 
 /** A past order as a new cart, at current prices. Dishes no longer offered are named in `missing`. */

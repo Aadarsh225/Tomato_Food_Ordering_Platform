@@ -1,6 +1,7 @@
+import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
-import { readPin } from './geo.js';
+import { distanceKm, readPin } from './geo.js';
 import { notifyChange, sendLocation } from './live.js';
 import { ACTIVE } from './order-actions.js';
 import { describeStep, findRoute } from './routing.js';
@@ -78,3 +79,32 @@ export async function directionsFor(orderId, agentId) {
   const arrival = pickedUp ? 'Arrive at the delivery address' : `Arrive at ${o.name}`;
   return { points: road.points, steps: road.steps.map((step) => ({ text: describeStep(step, arrival), at: step.at })) };
 }
+
+// How close to the door the shared map stops showing the road and the agent, so the link does not give away the exact address.
+const HIDDEN_KM = 0.25;
+const round = (n) => Math.round(n * 1000) / 1000;
+
+/** Following an order from a shared link: no names, phone numbers or address, and only while it is on its way. */
+export const sharedTrackingRoutes = Router();
+sharedTrackingRoutes.get('/:token', async (req, res) => {
+  const { rows: [o] } = await query(
+    `SELECT o.id, o.status, o.created_at, o.ready_by, o.scheduled_for, o.distance_km, r.name AS restaurant_name, r.eta_minutes
+     FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.share_token = $1`,
+    [String(req.params.token)],
+  );
+  if (!o || !ACTIVE.includes(o.status)) {
+    throw new HttpError(410, o?.status === 'delivered' ? 'This order has been delivered, so the tracking link has ended.' : 'This tracking link has ended.');
+  }
+  const { rows: events } = await query('SELECT status, created_at FROM order_events WHERE order_id = $1 ORDER BY id', [o.id]);
+  const tracking = await trackingFor(o.id);
+  let almostThere = false;
+  if (tracking) {
+    const door = tracking.home;
+    tracking.home = { lat: round(door.lat), lng: round(door.lng) };
+    tracking.route = tracking.route?.filter(([lat, lng]) => distanceKm({ lat, lng }, door) > HIDDEN_KM) ?? null;
+    if (tracking.route?.length < 2) tracking.route = null;
+    if (tracking.agent && distanceKm(tracking.agent, door) <= HIDDEN_KM) { tracking.agent = null; almostThere = true; }
+  }
+  const { id, ...order } = o;
+  res.json({ ...order, events, tracking, almost_there: almostThere });
+});

@@ -1,5 +1,5 @@
-import { Check } from 'lucide-react';
-import { useState } from 'react';
+import { Check, Share2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import TrackMap from '../TrackMap.jsx';
@@ -132,6 +132,64 @@ function arrivalText(order, agent, now) {
   return now < due ? `Expected around ${clock(due)}` : 'This is taking longer than usual. Thanks for waiting.';
 }
 
+/** Makes a link that family or friends can open to follow the order without logging in. */
+function ShareTracking({ order }) {
+  const [link, setLink] = useState('');
+  const [copied, setCopied] = useState(false);
+  const { busy, error, run } = useAction();
+  const share = () => run(async () => {
+    const { token } = await api(`/orders/${order.id}/share`, { method: 'POST' });
+    const url = `${location.origin}/track/${token}`;
+    setLink(url);
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Track my Tomato order', url }); } catch { /* closed without sharing */ }
+      return;
+    }
+    try { await navigator.clipboard.writeText(url); setCopied(true); } catch { /* the link is shown to copy by hand */ }
+  });
+  return (
+    <div className="share-tracking">
+      <button className="button secondary" disabled={busy} onClick={share}><Share2 size={16} aria-hidden /> Share live tracking</button>
+      {error && <p className="error" role="alert">{error}</p>}
+      {link && (
+        <>
+          <p role="status">{copied ? 'Link copied. ' : ''}Anyone with this link can see where your order is until it arrives. It does not show your name, phone number or address.</p>
+          <input readOnly aria-label="Tracking link" value={link} onFocus={(e) => e.target.select()} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The page someone opens from a shared link. It checks for news every few seconds, as there is no login to send it live. */
+export function SharedTracking() {
+  const { token } = useParams();
+  const { data: o, error, reload } = useLoad(`/track/${encodeURIComponent(token)}`);
+  const now = useNow();
+  const ended = /ended/.test(error ?? '');
+  useEffect(() => {
+    if (ended) return;
+    const timer = setInterval(reload, 10_000);
+    return () => clearInterval(timer);
+  }, [reload, ended]);
+  if (!o || ended) {
+    return error
+      ? <div className="notice"><p role="alert">{error}</p><Link className="button" to="/">Order on Tomato</Link></div>
+      : <p className="notice" role="status">Loading order…</p>;
+  }
+  const order = { ...o, agent_name: 'Your delivery agent' };
+  const agent = o.tracking?.agent;
+  return (
+    <div className="shared-tracking">
+      <Heading aria-live="polite">{statusLabels[o.status]}</Heading>
+      <p>An order from <strong>{o.restaurant_name}</strong>, shared with you.</p>
+      <p className="arrival">{o.almost_there ? 'Your food is almost there.' : arrivalText(order, agent, now)}</p>
+      {o.tracking && <TrackMap tracking={o.tracking} agent={agent} />}
+      <Tracker order={o} />
+    </div>
+  );
+}
+
 export function OrderDetails() {
   const { id } = useParams();
   const justOrdered = Boolean(useLocation().state?.ordered);
@@ -172,6 +230,7 @@ export function OrderDetails() {
             : !unpaid && <Tracker order={o} />}
           {unpaid && <Pay key={o.id} order={o} startNow={justOrdered} reload={reload} />}
           {(o.status === 'placed' || unpaid) && <p><button className="button secondary" disabled={cancelling} onClick={cancel}>Cancel order</button></p>}
+          {active && <ShareTracking order={o} />}
           {active && o.agent_name && <Chat key={o.agent_name} orderId={o.id} name={o.agent_name} unread={o.unread} />}
           {active && (
             <div className="code">
