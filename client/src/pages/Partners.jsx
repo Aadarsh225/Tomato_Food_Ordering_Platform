@@ -1,0 +1,123 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { api } from '../api.js';
+import { Field } from '../AuthForm.jsx';
+import { formatTime, hoursText } from '../Bits.jsx';
+import Heading from '../Heading.jsx';
+import { useAction, useLoad } from '../hooks.js';
+import { RestaurantForm } from './AdminRestaurants.jsx';
+
+/** Where restaurant owners apply to join. Open to visitors. */
+export function Partner() {
+  const navigate = useNavigate();
+  const [sent, setSent] = useState(null);
+  const apply = async (body, f) => {
+    const owner = { name: f.get('owner_name'), email: f.get('owner_email'), phone: f.get('owner_phone'), password: f.get('owner_password') };
+    await api('/partners/apply', { method: 'POST', body: { ...body, owner } });
+    setSent({ name: body.name, email: owner.email });
+    window.scrollTo(0, 0);
+  };
+  if (sent) {
+    return (
+      <div className="notice" role="status">
+        <Heading>Application sent</Heading>
+        <p>Thank you. We review each restaurant within two working days. Once {sent.name} is approved, log in with {sent.email} and the password you chose, add your menu, then open for orders.</p>
+        <Link to="/">Back to Tomato</Link>
+      </div>
+    );
+  }
+  return (
+    <>
+      <Heading>Add your restaurant</Heading>
+      <p className="partner-intro">Reach hungry customers across Bhubaneswar. Tomato keeps 20% of food sales and pays you the rest every Monday, with packaging charges in full.</p>
+      <RestaurantForm submit="Send application" partner uploadTo="/partners/photo" onSave={apply} onClose={() => navigate('/')}>
+        <fieldset className="owner-fields">
+          <legend>Your login</legend>
+          <Field label="Your full name" name="owner_name" autoComplete="name" minLength={2} maxLength={80} />
+          <Field label="Email" name="owner_email" type="email" autoComplete="username" maxLength={200} />
+          <Field label="Mobile number" name="owner_phone" type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[6-9][0-9]{9}" title="10-digit Indian mobile number" hint="10 digits, without +91" />
+          <Field label="Password" name="owner_password" type="password" autoComplete="new-password" minLength={8} maxLength={128} hint="At least 8 characters. You log in with this once approved." />
+        </fieldset>
+      </RestaurantForm>
+    </>
+  );
+}
+
+function Application({ a, onDone }) {
+  const [rejecting, setRejecting] = useState(false);
+  const { busy, error, run } = useAction();
+  const answer = (path, body) => run(() => api(`/admin/applications/${a.id}/${path}`, { method: 'POST', body }).then(onDone));
+  return (
+    <li className="application">
+      <img src={a.image} alt="" width="640" height="480" />
+      <div>
+        <h2>{a.name}</h2>
+        <p>{a.cuisines}. {a.area}. ₹{a.cost_for_two} for two. {a.pure_veg ? 'Pure veg. ' : ''}{hoursText(a)}. Delivery in {a.eta_minutes} min{a.packaging_fee > 0 && `, packaging ₹${a.packaging_fee}`}.</p>
+        <p>Owner: {a.owner_name}, {a.email}, {a.phone}. Applied {formatTime(a.created_at)}</p>
+        {a.status === 'approved' && <p className="status active">Approved. <Link to={`/admin/restaurants/${a.restaurant_id}`}>Open the restaurant</Link></p>}
+        {a.status === 'rejected' && <p className="status blocked">Rejected: {a.reject_reason}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
+        {a.status === 'pending' && (rejecting ? (
+          <form className="cancel-form" onSubmit={(e) => { e.preventDefault(); answer('reject', { reason: new FormData(e.currentTarget).get('reason') }); }}>
+            <Field label="Why are you rejecting it?" name="reason" autoFocus minLength={3} maxLength={200} hint="The owner sees this by email, when email is set up." />
+            <div className="row"><button className="button" disabled={busy}>Reject</button><button type="button" className="link" onClick={() => setRejecting(false)}>Back</button></div>
+          </form>
+        ) : (
+          <div className="row actions">
+            <button className="button" disabled={busy} onClick={() => answer('approve')}>Approve</button>
+            <button className="link danger" disabled={busy} onClick={() => setRejecting(true)}>Reject</button>
+          </div>
+        ))}
+      </div>
+    </li>
+  );
+}
+
+export function AdminApplications() {
+  const { data: list, error, reload } = useLoad('/admin/applications');
+  return (
+    <>
+      <Heading>Restaurant applications</Heading>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!list && !error && <p role="status">Loading applications…</p>}
+      {list?.length === 0 && <p>Owners apply from the “Add your restaurant” page. Their applications appear here.</p>}
+      <ul className="applications">{list?.map((a) => <Application key={a.id} a={a} onDone={reload} />)}</ul>
+    </>
+  );
+}
+
+const weekText = (start) => {
+  const from = new Date(`${start}T00:00:00+05:30`);
+  const to = new Date(from.getTime() + 6 * 86_400_000);
+  const day = (d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+  return `${day(from)} to ${day(to)}`;
+};
+
+export function KitchenPayouts() {
+  const { data, error } = useLoad('/kitchen/payouts');
+  return (
+    <>
+      <Heading>Payouts</Heading>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!data && !error && <p role="status">Loading payouts…</p>}
+      {data && (
+        <>
+          <p>Each week runs Monday to Sunday and is paid the next Monday. Tomato keeps {data.percent}% of food sales from delivered orders; packaging charges are yours in full. Discounts and Gold savings are paid by Tomato, except Food Rescue, where you get the rescue price.</p>
+          <div className="table-scroll">
+            <table className="payouts">
+              <thead><tr><th scope="col">Week</th><th scope="col">Orders</th><th scope="col">Food sales</th><th scope="col">Packaging</th><th scope="col">Commission</th><th scope="col">Payout</th></tr></thead>
+              <tbody>
+                {data.weeks.map((w, i) => (
+                  <tr key={w.week}>
+                    <th scope="row">{weekText(w.week)}{i === 0 && <small> (this week, so far)</small>}</th>
+                    <td>{w.orders}</td><td>₹{w.sales}</td><td>₹{w.packaging}</td><td>−₹{w.commission}</td><td><strong>₹{w.payout}</strong></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
+  );
+}

@@ -12,6 +12,8 @@ const NEARBY_KM = 3;
 const PER_KM = 6;
 const FREE_DELIVERY_FROM = 499;
 const TAX_PERCENT = 5;
+/** Tomato's share of a restaurant's food sales. */
+export const COMMISSION_PERCENT = 20;
 const MAX_QUANTITY = 20;
 const MAX_LINES = 30;
 const MAX_TIP = 500;

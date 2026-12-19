@@ -25,6 +25,7 @@ import { Collection } from './pages/Collections.jsx';
 import { Dining, KitchenBookings } from './pages/Dining.jsx';
 import Foodie from './pages/Foodie.jsx';
 import GiftCards from './pages/GiftCards.jsx';
+import { AdminApplications, KitchenPayouts, Partner } from './pages/Partners.jsx';
 import Home from './pages/Home.jsx';
 import Invoice from './pages/Invoice.jsx';
 import Login from './pages/Login.jsx';
@@ -65,7 +66,7 @@ function Layout() {
           {user?.role === 'admin' && <span className="role">Admin</span>}
           {user
             ? <button className="link" onClick={onLogout}>Log out</button>
-            : <><Link to="/login">Log in</Link><Link className="button" to="/signup">Sign up</Link></>}
+            : <><Link className="wide-only" to="/partner">Add restaurant</Link><Link to="/login">Log in</Link><Link className="button" to="/signup">Sign up</Link></>}
         </nav>
       </header>
       {error && <p className="wrap error" role="alert">{error}</p>}
@@ -82,6 +83,7 @@ function AdminLayout() {
         <NavLink to="/admin" end>Orders</NavLink>
         <NavLink to="/admin/dashboard">Dashboard</NavLink>
         <NavLink to="/admin/support">Help requests</NavLink>
+        <NavLink to="/admin/applications">Applications</NavLink>
         <NavLink to="/admin/restaurants">Restaurants</NavLink>
         <NavLink to="/admin/agents">Agents</NavLink>
         <NavLink to="/admin/customers">Customers</NavLink>
@@ -100,6 +102,7 @@ function KitchenLayout() {
         <NavLink to="/kitchen/bookings">Table bookings</NavLink>
         <NavLink to="/kitchen/menu">Menu</NavLink>
         <NavLink to="/kitchen/history">Past orders</NavLink>
+        <NavLink to="/kitchen/payouts">Payouts</NavLink>
         <NavLink to="/kitchen/reviews">Reviews</NavLink>
         <NavLink to="/kitchen/account">Account</NavLink>
       </nav>
@@ -135,6 +138,7 @@ export default function App() {
             </Route>
             <Route path="reset-password" element={<ResetPassword />} />
             <Route path="foodies/:id" element={<Foodie />} />
+            <Route path="partner" element={<Partner />} />
             <Route element={<RequireRole role="customer" />}>
               <Route path="account" element={<Account />} />
               <Route path="wallet" element={<Wallet />} />
@@ -154,6 +158,7 @@ export default function App() {
                 <Route path="bookings" element={<KitchenBookings />} />
                 <Route path="menu" element={<KitchenMenu />} />
                 <Route path="history" element={<KitchenHistory />} />
+                <Route path="payouts" element={<KitchenPayouts />} />
                 <Route path="reviews" element={<KitchenReviews />} />
                 <Route path="account" element={<KitchenAccount />} />
               </Route>
@@ -163,6 +168,7 @@ export default function App() {
                 <Route index element={<AdminOrders />} />
                 <Route path="dashboard" element={<AdminDashboard />} />
                 <Route path="support" element={<AdminSupport />} />
+                <Route path="applications" element={<AdminApplications />} />
                 <Route path="restaurants" element={<AdminRestaurants />} />
                 <Route path="restaurants/:id" element={<AdminRestaurant />} />
                 <Route path="agents" element={<AdminAgents />} />

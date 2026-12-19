@@ -5,6 +5,7 @@ import { adminOrderRoutes } from './admin-orders.js';
 import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
+import { adminApplicationRoutes } from './partners.js';
 import { isId, text } from './input.js';
 import { disconnectUser, notifyAccount, notifyChange } from './live.js';
 import { restaurantLoginRoutes } from './restaurant-logins.js';
@@ -16,6 +17,7 @@ adminRoutes.use(requireRole('admin'));
 adminRoutes.use('/orders', adminOrderRoutes);
 adminRoutes.use('/dashboard', adminDashboardRoutes);
 adminRoutes.use('/support', adminSupportRoutes);
+adminRoutes.use('/applications', adminApplicationRoutes);
 adminRoutes.use('/restaurants/:id/login', restaurantLoginRoutes);
 adminRoutes.use(adminCatalogRoutes);
 

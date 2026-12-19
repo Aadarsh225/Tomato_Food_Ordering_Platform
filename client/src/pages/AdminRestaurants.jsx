@@ -9,7 +9,8 @@ import { useAction, useLoad } from '../hooks.js';
 import PhotoInput from '../PhotoInput.jsx';
 import PinPicker from '../PinPicker.jsx';
 
-export function RestaurantForm({ restaurant: r, submit, onSave, onClose }) {
+/** Also the partner sign-up form, which uploads without an admin login, starts closed, and adds the owner's fields as children. */
+export function RestaurantForm({ restaurant: r, submit, onSave, onClose, uploadTo = '/admin/photos', partner = false, children }) {
   const { busy, error, run } = useAction();
   const [uploading, setUploading] = useState(false);
   const [pin, setPin] = useState(() => (hasPin(r) ? { lat: r.lat, lng: r.lng } : null));
@@ -24,7 +25,7 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose }) {
         eta_minutes: Number(f.get('eta_minutes')), cost_for_two: Number(f.get('cost_for_two')),
         pure_veg: f.has('pure_veg'), is_open: f.has('is_open'),
         opens_at: f.get('opens_at'), closes_at: f.get('closes_at'), packaging_fee: Number(f.get('packaging_fee')),
-      });
+      }, f);
     });
   };
   return (
@@ -43,8 +44,9 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose }) {
       </div>
       <Field label="Packaging charge (₹)" name="packaging_fee" type="number" min={0} max={100} defaultValue={r?.packaging_fee ?? 0} hint="Added to each order. 0 for none" />
       <Checkbox label="Pure veg" name="pure_veg" defaultChecked={r?.pure_veg} />
-      <Checkbox label="Open for orders" name="is_open" defaultChecked={r?.taking_orders ?? true} />
-      <PhotoInput uploadTo="/admin/photos" initial={r?.image} required onBusy={setUploading} />
+      {!partner && <Checkbox label="Open for orders" name="is_open" defaultChecked={r?.taking_orders ?? true} />}
+      <PhotoInput uploadTo={uploadTo} initial={r?.image} required onBusy={setUploading} />
+      {children}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
         <button className="button" disabled={busy || uploading}>{submit}</button>

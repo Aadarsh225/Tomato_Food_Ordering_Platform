@@ -341,3 +341,19 @@ CREATE INDEX IF NOT EXISTS gift_cards_sender_idx ON gift_cards (sender_id);
 CREATE INDEX IF NOT EXISTS gift_cards_redeemed_idx ON gift_cards (redeemed_by);
 ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
 ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support', 'gift_sent', 'gift'));
+
+-- Restaurant owners apply here. Approving creates the restaurant and the owner's login.
+CREATE TABLE IF NOT EXISTS restaurant_applications (
+  id            SERIAL PRIMARY KEY,
+  -- The restaurant's details, checked as the admin's restaurant form checks them, in insert order.
+  details       JSONB NOT NULL,
+  owner_name    TEXT NOT NULL,
+  email         TEXT NOT NULL,
+  phone         TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  reject_reason TEXT,
+  restaurant_id INTEGER REFERENCES restaurants ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS restaurant_applications_pending_idx ON restaurant_applications (email) WHERE status = 'pending';

@@ -18,6 +18,7 @@ export default function Signup({ role }) {
         {isAgent
           ? <p>Here to order food? <Link to="/signup">Create a customer account</Link></p>
           : <p>Want to deliver? <Link to="/signup/agent">Apply as a delivery agent</Link></p>}
+        <p>Own a restaurant? <Link to="/partner">Add it to Tomato</Link></p>
       </>}
     >
       <Field label="Full name" name="name" autoComplete="name" minLength={2} maxLength={80} />

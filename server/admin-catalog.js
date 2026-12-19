@@ -14,7 +14,7 @@ adminCatalogRoutes.param('id', (req, res, next, id) => next(isId(id) ? undefined
 
 adminCatalogRoutes.post('/photos', receivePhoto);
 
-function readRestaurant(body) {
+export function readRestaurant(body) {
   if (!isPhoto(body?.image)) throw new HttpError(400, 'Add a photo of the restaurant.');
   return [
     readText(body.name, 'the restaurant name', 2, 80),

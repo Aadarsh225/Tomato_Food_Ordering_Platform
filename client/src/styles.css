@@ -654,3 +654,17 @@ form.book-table .pair + .pair, form.book-table .button { margin-top: .8rem; }
 .gift-code { margin-block: .6rem; font: 700 1.6rem/1.2 ui-monospace, monospace; letter-spacing: .08em; overflow-wrap: anywhere; }
 .code-text { font-family: ui-monospace, monospace; letter-spacing: .05em; user-select: all; }
 .gift-lists h2:not(:first-child) { margin-top: 2rem; }
+
+/* Restaurant partners */
+.partner-intro { max-width: 640px; margin-bottom: 1.5rem; }
+.owner-fields { display: grid; gap: .2rem; margin: 1rem 0; padding: 1rem 1.2rem; border: 1px solid var(--line); border-radius: 12px; }
+.owner-fields legend { padding-inline: .4rem; font-weight: 700; }
+.applications { display: grid; gap: 1.2rem; padding: 0 0 3rem; list-style: none; }
+.application { display: flex; gap: 1.2rem; padding: 1.1rem; border: 1px solid var(--line); border-radius: 16px; }
+.application > img { flex: none; width: 160px; height: 120px; object-fit: cover; border-radius: 12px; }
+.application > div { min-width: 0; overflow-wrap: anywhere; }
+.application h2 { margin: 0 0 .3rem; font-size: 1.2rem; }
+.application p { margin: 0 0 .5rem; }
+@media (max-width: 600px) { .application { flex-direction: column; } .application > img { width: 100%; height: auto; aspect-ratio: 4 / 3; } }
+table.payouts { min-width: 640px; font-variant-numeric: tabular-nums; }
+.payouts small { color: var(--muted); font-weight: 400; }

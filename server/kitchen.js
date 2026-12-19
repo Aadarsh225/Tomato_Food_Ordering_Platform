@@ -8,6 +8,7 @@ import { isId, readInt, readText } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
 import { MENU_COLUMNS, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { ITEMS, KITCHEN_MESSAGES, REJECT_REASONS, addEvent, cancelOrder, lockOrder, requireDue } from './order-actions.js';
+import { COMMISSION_PERCENT } from './pricing.js';
 import { reviewsOf } from './reviews.js';
 import { HOURS, OPEN_NOW, readHours } from './schedule.js';
 
@@ -51,6 +52,27 @@ kitchenRoutes.get('/history', async (req, res) => {
     [req.restaurant.id, KITCHEN],
   );
   res.json(rows);
+});
+
+// Weeks run Monday to Sunday in India. Food sales are the menu prices, less the half taken off a rescued order;
+// other discounts are Tomato's. Packaging charges go to the restaurant in full.
+kitchenRoutes.get('/payouts', async (req, res) => {
+  const { rows } = await query(
+    `SELECT to_char(w.week, 'YYYY-MM-DD') AS week, count(o.id)::int AS orders,
+       coalesce(sum(o.subtotal - CASE WHEN o.rescued_from IS NOT NULL THEN o.discount ELSE 0 END), 0)::int AS sales,
+       coalesce(sum((SELECT sum((f->>'amount')::int) FROM jsonb_array_elements(o.fees) f WHERE f->>'name' = 'Packaging')), 0)::int AS packaging
+     FROM generate_series(date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata') - interval '7 weeks', date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata'), interval '1 week') w(week)
+     LEFT JOIN orders o ON o.restaurant_id = $1 AND o.status = 'delivered' AND date_trunc('week', o.delivered_at AT TIME ZONE 'Asia/Kolkata') = w.week
+     GROUP BY w.week ORDER BY w.week DESC`,
+    [req.restaurant.id],
+  );
+  res.json({
+    percent: COMMISSION_PERCENT,
+    weeks: rows.map((w) => {
+      const commission = Math.round((w.sales * COMMISSION_PERCENT) / 100);
+      return { ...w, commission, payout: w.sales + w.packaging - commission };
+    }),
+  });
 });
 
 kitchenRoutes.get('/bookings', kitchenBookings);
