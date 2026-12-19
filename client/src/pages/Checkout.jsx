@@ -8,7 +8,7 @@ import { choicesText, lineKey, toOrder, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
 
-const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+export const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 const TIPS = [0, 20, 30, 50, 100];
 

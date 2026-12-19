@@ -708,3 +708,18 @@ body:has(.order-bar) .cart-bar { bottom: 5rem; }
 body:has(.order-bar) .toasts { bottom: 5rem; }
 .busy-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: 0 0 1rem; }
 .busy-controls small { flex-basis: 100%; color: var(--muted); }
+
+/* Day 36: paying the bill when dining out */
+.book-table .button + .button { margin-left: .6rem; }
+.pay-bill { max-width: 520px; }
+.pay-head { display: flex; align-items: center; gap: 1rem; }
+.pay-head img { width: 96px; height: 72px; border-radius: 12px; object-fit: cover; }
+.pay-head h1 { margin: 0; }
+.pay-bill .field { margin: 1rem 0; }
+.pay-bill .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.receipt { max-width: 420px; margin: 1rem auto; padding: 1.5rem; border: 2px solid var(--leaf); border-radius: 16px; text-align: center; }
+.receipt > svg { color: var(--leaf); }
+.receipt .bill { text-align: left; }
+.pay-bill .bill, .receipt .bill { margin: 1rem 0; }
+.receipt h1 { margin: .3rem 0 0; }
+.receipt p { margin: .4rem 0 1rem; }

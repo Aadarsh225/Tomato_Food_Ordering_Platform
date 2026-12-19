@@ -24,7 +24,8 @@ export function readHours(body) {
 export const isLateNight = (now = Date.now()) => !isWithinHours(((now + INDIA) % DAY) / MINUTE, '05:00', '23:00');
 
 /** True while a restaurant takes orders: its switch is on, it is within its hours and it has not paused. Needs the restaurant as `r`. */
-export const OPEN_NOW = "(r.is_open AND open_at(r.opens_at, r.closes_at, (now() AT TIME ZONE 'Asia/Kolkata')::time) AND NOT coalesce(r.paused_until > now(), false))";
+export const IN_HOURS = "(r.is_open AND open_at(r.opens_at, r.closes_at, (now() AT TIME ZONE 'Asia/Kolkata')::time))";
+export const OPEN_NOW = `(${IN_HOURS} AND NOT coalesce(r.paused_until > now(), false))`;
 /** The delivery time, with the minutes a busy kitchen has added. */
 export const ETA = 'r.eta_minutes + CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END AS eta_minutes';
 /** When a paused restaurant takes orders again, or null. */

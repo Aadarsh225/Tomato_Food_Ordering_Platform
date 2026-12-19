@@ -102,15 +102,15 @@ export function KitchenPayouts() {
       {!data && !error && <p role="status">Loading payouts…</p>}
       {data && (
         <>
-          <p>Each week runs Monday to Sunday and is paid the next Monday. Tomato keeps {data.percent}% of food sales from delivered orders; packaging charges are yours in full. Discounts and Gold savings are paid by Tomato, except Food Rescue, where you get the rescue price.</p>
+          <p>Each week runs Monday to Sunday and is paid the next Monday. Tomato keeps {data.percent}% of food sales from delivered orders and of dining bills paid through Tomato; packaging charges are yours in full. Coupons and Gold savings are paid by Tomato. Your own deals, your dining discount and Food Rescue prices come off your sales.</p>
           <div className="table-scroll">
             <table className="payouts">
-              <thead><tr><th scope="col">Week</th><th scope="col">Orders</th><th scope="col">Food sales</th><th scope="col">Packaging</th><th scope="col">Commission</th><th scope="col">Payout</th></tr></thead>
+              <thead><tr><th scope="col">Week</th><th scope="col">Orders</th><th scope="col">Food sales</th><th scope="col">Dining</th><th scope="col">Packaging</th><th scope="col">Commission</th><th scope="col">Payout</th></tr></thead>
               <tbody>
                 {data.weeks.map((w, i) => (
                   <tr key={w.week}>
                     <th scope="row">{weekText(w.week)}{i === 0 && <small> (this week, so far)</small>}</th>
-                    <td>{w.orders}</td><td>₹{w.sales}</td><td>₹{w.packaging}</td><td>−₹{w.commission}</td><td><strong>₹{w.payout}</strong></td>
+                    <td>{w.orders}</td><td>₹{w.sales}</td><td>₹{w.dining}</td><td>₹{w.packaging}</td><td>−₹{w.commission}</td><td><strong>₹{w.payout}</strong></td>
                   </tr>
                 ))}
               </tbody>

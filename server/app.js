@@ -5,6 +5,7 @@ import { adminRoutes } from './admin.js';
 import { agentRoutes } from './agent.js';
 import { authRoutes, ensureAdmin, loadUser } from './auth.js';
 import { bookingRoutes } from './bookings.js';
+import { diningBillRoutes } from './dining-bills.js';
 import { chatRoutes } from './chat.js';
 import { ensureDatabase, query } from './db.js';
 import { HttpError } from './errors.js';
@@ -80,6 +81,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/wallet', walletRoutes);
   app.use('/api/support', supportRoutes);
   app.use('/api/bookings', bookingRoutes);
+  app.use('/api/dining-bills', diningBillRoutes);
   app.use('/api/foodies', foodieRoutes);
   app.use('/api/rescue', rescueRoutes);
   app.use('/api/partners', partnerRoutes);

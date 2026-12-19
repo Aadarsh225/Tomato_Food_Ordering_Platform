@@ -24,7 +24,7 @@ import Checkout from './pages/Checkout.jsx';
 import { KitchenAccount, KitchenHistory, KitchenMenu, KitchenReviews } from './pages/KitchenPages.jsx';
 import KitchenOrders from './pages/KitchenOrders.jsx';
 import { Collection } from './pages/Collections.jsx';
-import { Dining, KitchenBookings } from './pages/Dining.jsx';
+import { Dining, KitchenBills, KitchenBookings, PayBill } from './pages/Dining.jsx';
 import Foodie from './pages/Foodie.jsx';
 import GiftCards from './pages/GiftCards.jsx';
 import { AdminApplications, KitchenPayouts, Partner } from './pages/Partners.jsx';
@@ -104,6 +104,7 @@ function KitchenLayout() {
       <nav className="admin-nav" aria-label="Restaurant">
         <NavLink to="/kitchen" end>Orders</NavLink>
         <NavLink to="/kitchen/bookings">Table bookings</NavLink>
+        <NavLink to="/kitchen/bills">Dining bills</NavLink>
         <NavLink to="/kitchen/menu">Menu</NavLink>
         <NavLink to="/kitchen/history">Past orders</NavLink>
         <NavLink to="/kitchen/payouts">Payouts</NavLink>
@@ -148,6 +149,7 @@ export default function App() {
               <Route path="wallet" element={<Wallet />} />
               <Route path="gold" element={<Gold />} />
               <Route path="dining" element={<Dining />} />
+              <Route path="restaurants/:id/pay" element={<PayBill />} />
               <Route path="gift-cards" element={<GiftCards />} />
               <Route path="checkout" element={<Checkout />} />
               <Route path="orders" element={<OrderList />} />
@@ -160,6 +162,7 @@ export default function App() {
               <Route element={<KitchenLayout />}>
                 <Route index element={<KitchenOrders />} />
                 <Route path="bookings" element={<KitchenBookings />} />
+                <Route path="bills" element={<KitchenBills />} />
                 <Route path="menu" element={<KitchenMenu />} />
                 <Route path="history" element={<KitchenHistory />} />
                 <Route path="payouts" element={<KitchenPayouts />} />

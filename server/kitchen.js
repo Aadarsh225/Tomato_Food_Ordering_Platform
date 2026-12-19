@@ -3,6 +3,7 @@ import { requireRole } from './auth.js';
 import { answerBooking, kitchenBookings } from './bookings.js';
 import { pool, query, transaction } from './db.js';
 import { DEAL, readDeal } from './deals.js';
+import { kitchenBills } from './dining-bills.js';
 import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, readInt, readText } from './input.js';
@@ -59,11 +60,13 @@ kitchenRoutes.get('/history', async (req, res) => {
 
 // Weeks run Monday to Sunday in India. Food sales are the menu prices, less the restaurant's own deal and the half
 // taken off a rescued order; other discounts are Tomato's. Packaging charges go to the restaurant in full.
+// Dining is bills paid at the table, less the restaurant's dining discount; Gold's extra is Tomato's.
 kitchenRoutes.get('/payouts', async (req, res) => {
   const { rows } = await query(
     `SELECT to_char(w.week, 'YYYY-MM-DD') AS week, count(o.id)::int AS orders,
        coalesce(sum(o.subtotal - o.deal_discount - CASE WHEN o.rescued_from IS NOT NULL THEN o.discount ELSE 0 END), 0)::int AS sales,
-       coalesce(sum((SELECT sum((f->>'amount')::int) FROM jsonb_array_elements(o.fees) f WHERE f->>'name' = 'Packaging')), 0)::int AS packaging
+       coalesce(sum((SELECT sum((f->>'amount')::int) FROM jsonb_array_elements(o.fees) f WHERE f->>'name' = 'Packaging')), 0)::int AS packaging,
+       (SELECT coalesce(sum(b.amount - b.discount), 0)::int FROM dining_bills b WHERE b.restaurant_id = $1 AND date_trunc('week', b.created_at AT TIME ZONE 'Asia/Kolkata') = w.week) AS dining
      FROM generate_series(date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata') - interval '7 weeks', date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata'), interval '1 week') w(week)
      LEFT JOIN orders o ON o.restaurant_id = $1 AND o.status = 'delivered' AND date_trunc('week', o.delivered_at AT TIME ZONE 'Asia/Kolkata') = w.week
      GROUP BY w.week ORDER BY w.week DESC`,
@@ -72,13 +75,14 @@ kitchenRoutes.get('/payouts', async (req, res) => {
   res.json({
     percent: COMMISSION_PERCENT,
     weeks: rows.map((w) => {
-      const commission = Math.round((w.sales * COMMISSION_PERCENT) / 100);
-      return { ...w, commission, payout: w.sales + w.packaging - commission };
+      const commission = Math.round(((w.sales + w.dining) * COMMISSION_PERCENT) / 100);
+      return { ...w, commission, payout: w.sales + w.dining + w.packaging - commission };
     }),
   });
 });
 
 kitchenRoutes.get('/bookings', kitchenBookings);
+kitchenRoutes.get('/bills', kitchenBills);
 kitchenRoutes.post('/bookings/:id/:answer', answerBooking);
 
 kitchenRoutes.put('/hours', async (req, res) => {

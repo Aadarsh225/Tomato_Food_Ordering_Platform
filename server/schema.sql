@@ -387,3 +387,22 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS deal_text TEXT;
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS busy_minutes INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS busy_until TIMESTAMPTZ;
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS paused_until TIMESTAMPTZ;
+
+-- A bill paid at the restaurant's table through Tomato, with the dining discount.
+CREATE TABLE IF NOT EXISTS dining_bills (
+  id            SERIAL PRIMARY KEY,
+  customer_id   INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  amount        INTEGER NOT NULL CHECK (amount BETWEEN 100 AND 20000),
+  -- The dining discount is the restaurant's; the Gold discount is Tomato's.
+  discount      INTEGER NOT NULL,
+  gold_discount INTEGER NOT NULL DEFAULT 0,
+  paid          INTEGER NOT NULL,
+  paid_from     TEXT NOT NULL CHECK (paid_from IN ('wallet', 'demo')),
+  request_id    TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (customer_id, request_id)
+);
+CREATE INDEX IF NOT EXISTS dining_bills_restaurant_idx ON dining_bills (restaurant_id, id DESC);
+ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
+ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support', 'gift_sent', 'gift', 'tip', 'dining'));
