@@ -24,6 +24,7 @@ import KitchenOrders from './pages/KitchenOrders.jsx';
 import { Collection } from './pages/Collections.jsx';
 import { Dining, KitchenBookings } from './pages/Dining.jsx';
 import Foodie from './pages/Foodie.jsx';
+import GiftCards from './pages/GiftCards.jsx';
 import Home from './pages/Home.jsx';
 import Invoice from './pages/Invoice.jsx';
 import Login from './pages/Login.jsx';
@@ -139,6 +140,7 @@ export default function App() {
               <Route path="wallet" element={<Wallet />} />
               <Route path="gold" element={<Gold />} />
               <Route path="dining" element={<Dining />} />
+              <Route path="gift-cards" element={<GiftCards />} />
               <Route path="checkout" element={<Checkout />} />
               <Route path="orders" element={<OrderList />} />
               <Route path="orders/:id" element={<OrderDetails />} />

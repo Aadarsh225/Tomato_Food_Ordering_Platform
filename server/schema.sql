@@ -323,3 +323,21 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS rescue_until TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS rescue_price INTEGER;
 -- On the new order. Unique, so a cancelled order is rescued once.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS rescued_from INTEGER UNIQUE REFERENCES orders;
+
+-- Gift cards are bought with the wallet or a payment, and redeemed once into someone's wallet.
+CREATE TABLE IF NOT EXISTS gift_cards (
+  id              SERIAL PRIMARY KEY,
+  code            TEXT NOT NULL UNIQUE,
+  amount          INTEGER NOT NULL CHECK (amount BETWEEN 250 AND 5000),
+  sender_id       INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  recipient_name  TEXT NOT NULL,
+  recipient_email TEXT,
+  message         TEXT NOT NULL DEFAULT '',
+  redeemed_by     INTEGER REFERENCES users ON DELETE SET NULL,
+  redeemed_at     TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS gift_cards_sender_idx ON gift_cards (sender_id);
+CREATE INDEX IF NOT EXISTS gift_cards_redeemed_idx ON gift_cards (redeemed_by);
+ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
+ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support', 'gift_sent', 'gift'));

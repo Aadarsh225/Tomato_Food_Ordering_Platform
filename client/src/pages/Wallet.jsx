@@ -10,7 +10,7 @@ import { useAction, useLoad } from '../hooks.js';
 const AMOUNTS = [100, 200, 500, 1000];
 const kinds = {
   added: 'Money added', order: 'Paid for an order', refund: 'Refund', support: 'Refund from support', gold: 'Tomato Gold',
-  welcome: 'Welcome reward', invite: 'A friend you invited ordered',
+  welcome: 'Welcome reward', invite: 'A friend you invited ordered', gift_sent: 'Gift card you sent', gift: 'Gift card added',
 };
 const longDate = (value) => new Date(value).toLocaleDateString('en-IN', { dateStyle: 'long' });
 
@@ -61,6 +61,7 @@ export function Wallet() {
               </>
             ) : <p>Money cannot be added yet. Refunds and rewards still arrive here.</p>}
           </section>
+          <p><Link to="/gift-cards">Send a gift card, or add one you received</Link></p>
           <Invite invite={w.invite} />
         </div>
         <section>

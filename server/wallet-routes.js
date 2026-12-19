@@ -1,9 +1,11 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { Router } from 'express';
 import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
-import { readInt } from './input.js';
+import { readInt, readText, text } from './input.js';
+import { createLimiter } from './limiter.js';
+import { mailIsSetUp, sendMail } from './mail.js';
 import { notifyOwnPages } from './live.js';
 import { razorpayIsSetUp } from './payments.js';
 import { GOLD } from './pricing.js';
@@ -66,4 +68,72 @@ walletRoutes.post('/gold', async (req, res) => {
   });
   notifyOwnPages(req.user.id);
   res.status(204).end();
+});
+
+// Without 0, O, 1, I and L, which are easy to mix up when typed.
+const CODE_LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const newCode = () => Array.from({ length: 12 }, (_, i) => (i && i % 4 === 0 ? '-' : '') + CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
+const wrongCodes = createLimiter(10, 15 * 60_000);
+
+walletRoutes.get('/gift-cards', async (req, res) => {
+  const columns = 'g.id, g.amount, g.recipient_name, g.message, g.redeemed_at, g.created_at';
+  const [sent, received] = await Promise.all([
+    query(`SELECT ${columns}, g.code, g.recipient_email FROM gift_cards g WHERE g.sender_id = $1 ORDER BY g.id DESC LIMIT 50`, [req.user.id]),
+    query(`SELECT ${columns}, split_part(u.name, ' ', 1) AS sender_name FROM gift_cards g JOIN users u ON u.id = g.sender_id WHERE g.redeemed_by = $1 ORDER BY g.redeemed_at DESC LIMIT 50`, [req.user.id]),
+  ]);
+  res.json({ sent: sent.rows, received: received.rows, can_pay_demo: !razorpayIsSetUp(), can_email: mailIsSetUp() });
+});
+
+walletRoutes.post('/gift-cards', async (req, res) => {
+  const body = req.body ?? {};
+  const amount = readInt(body.amount, 'The amount', 250, 5000);
+  const recipientName = readText(body.recipientName, 'their name', 2, 60);
+  const email = text(body.recipientEmail).toLowerCase() || null;
+  if (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new HttpError(400, 'Enter a valid email address, or leave it empty.');
+  const message = readText(body.message, 'a message', 0, 200);
+  if (!['wallet', 'demo'].includes(body.from)) throw new HttpError(400, 'Choose how you want to pay.');
+  if (body.from === 'demo') requireDemo();
+  const code = newCode();
+  await transaction(async (db) => {
+    await lockCustomer(db, req.user.id);
+    if (body.from === 'wallet') {
+      if (await walletBalance(db, req.user.id) < amount) throw new HttpError(409, 'Your wallet does not have enough money.');
+      await addEntry(db, req.user.id, -amount, 'gift_sent');
+    }
+    await db.query('INSERT INTO gift_cards (code, amount, sender_id, recipient_name, recipient_email, message) VALUES ($1, $2, $3, $4, $5, $6)', [code, amount, req.user.id, recipientName, email, message]);
+  });
+  notifyOwnPages(req.user.id);
+  // The card is bought even if the email fails, since the sender can share the code themselves.
+  let emailed = false;
+  if (email && mailIsSetUp()) {
+    const from = req.user.name.split(' ')[0];
+    emailed = await sendMail({
+      to: email,
+      subject: `${from} sent you a ₹${amount} Tomato gift card`,
+      text: `Hi ${recipientName},\n\n${from} sent you a Tomato gift card worth ₹${amount}.${message ? `\n\n"${message}"` : ''}\n\nYour code: ${code}\n\nLog in to Tomato, open Wallet and choose Gift cards to add it to your wallet.`,
+    }).then(() => true, (err) => { console.error('Gift card email failed:', err.message); return false; });
+  }
+  res.status(201).json({ code, emailed });
+});
+
+walletRoutes.post('/gift-cards/redeem', async (req, res) => {
+  const key = String(req.user.id);
+  if (wrongCodes.isReached(key)) throw new HttpError(429, 'Too many wrong codes. Try again in 15 minutes.');
+  const typed = text(req.body?.code).toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const code = typed.length === 12 ? typed.match(/.{4}/g).join('-') : '';
+  const amount = await transaction(async (db) => {
+    await lockCustomer(db, req.user.id);
+    const { rows: [card] } = await db.query('SELECT id, amount, redeemed_by FROM gift_cards WHERE code = $1 FOR UPDATE', [code]);
+    if (!card) {
+      wrongCodes.add(key);
+      throw new HttpError(404, 'That code is not a Tomato gift card. Check it and try again.');
+    }
+    if (card.redeemed_by) throw new HttpError(409, 'This gift card has already been used.');
+    if (await walletBalance(db, req.user.id) + card.amount > MAX_BALANCE) throw new HttpError(409, `A wallet can hold up to ₹${MAX_BALANCE}. Spend some first, then add this card.`);
+    await db.query('UPDATE gift_cards SET redeemed_by = $1, redeemed_at = now() WHERE id = $2', [req.user.id, card.id]);
+    await addEntry(db, req.user.id, card.amount, 'gift');
+    return card.amount;
+  });
+  notifyOwnPages(req.user.id);
+  res.json({ amount });
 });
