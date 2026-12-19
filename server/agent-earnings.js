@@ -18,7 +18,7 @@ export async function weekOfEarnings(agentId, weeksAgo) {
       [agentId, weeksAgo],
     ),
     query(
-      `SELECT o.id, o.area, o.agent_earning, o.tip, o.distance_km, o.delivered_at, r.name AS restaurant_name,
+      `SELECT o.id, o.area, o.agent_earning, o.tip + o.tip_after AS tip, o.distance_km, o.delivered_at, r.name AS restaurant_name,
          CASE WHEN o.payment_method = 'cod' THEN o.total END AS cash
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
        WHERE o.agent_id = $1 AND o.status = 'delivered' AND ${DAY} BETWEEN ${monday} AND ${monday} + 6

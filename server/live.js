@@ -1,5 +1,6 @@
 import { Server } from 'socket.io';
 import { findUser } from './auth.js';
+import { query } from './db.js';
 
 let io;
 const userRoom = (id) => `user:${id}`;
@@ -35,7 +36,17 @@ export function notifyChange(customerId) {
 export const sendLocation = (customerId, location) => io?.to(['admins', userRoom(customerId)]).emit('location', location);
 
 /** Shows one person a notification: { title, body, url }, with `chat` set to the order ID for a chat message. */
-export const notifyUser = (userId, note) => io?.to(userRoom(userId)).emit('notify', note);
+let saving = Promise.resolve();
+export function notifyUser(userId, note) {
+  const send = () => io?.to(userRoom(userId)).emit('notify', note);
+  if (note.chat) return send();
+  // Saved first, so the page that reloads on this note already finds it. Saved one at a time, so notes keep their order. Only the latest 100 are kept.
+  saving = saving.then(() => query(
+    `WITH added AS (INSERT INTO notifications (user_id, title, body, url) VALUES ($1, $2, $3, $4) RETURNING id)
+     DELETE FROM notifications WHERE user_id = $1 AND id < (SELECT id FROM notifications WHERE user_id = $1 ORDER BY id DESC OFFSET 99 LIMIT 1)`,
+    [userId, note.title, note.body ?? '', note.url ?? '/'],
+  )).catch((err) => console.error('Could not save a notification:', err.message)).then(send);
+}
 /** Tells one person's own pages to reload. */
 export const notifyOwnPages = (userId) => io?.to(userRoom(userId)).emit('changed');
 export const notifyAccount = (userId) => io?.to(userRoom(userId)).emit('account');

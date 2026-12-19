@@ -3,6 +3,7 @@ import { BrowserRouter, Link, NavLink, Outlet, Route, Routes, useLocation, useNa
 import { AuthProvider, CustomerArea, GuestOnly, RequireRole, homeFor, useAuth } from './auth.jsx';
 import { CartProvider, useCart } from './cart.jsx';
 import Heading from './Heading.jsx';
+import Inbox from './Inbox.jsx';
 import { LiveConnection } from './live.jsx';
 import Notifications from './Notifications.jsx';
 import { PlaceProvider } from './place.jsx';
@@ -64,6 +65,7 @@ function Layout() {
             : <span className="role">Delivery agent</span>)}
           {user?.role === 'restaurant' && <span className="role">Restaurant</span>}
           {user?.role === 'admin' && <span className="role">Admin</span>}
+          {user && <Inbox key={user.id} />}
           {user
             ? <button className="link" onClick={onLogout}>Log out</button>
             : <><Link className="wide-only" to="/partner">Add restaurant</Link><Link to="/login">Log in</Link><Link className="button" to="/signup">Sign up</Link></>}

@@ -4,16 +4,16 @@ import { requireRole } from './auth.js';
 import { unreadBy } from './chat.js';
 import { pool, query, transaction } from './db.js';
 import { HttpError } from './errors.js';
-import { isId, text } from './input.js';
-import { notifyChange } from './live.js';
+import { isId, readInt, text } from './input.js';
+import { notifyChange, notifyUser } from './live.js';
 import { receiveCustomerPhoto } from './menu.js';
 import { ITEMS, addEvent, cancelOrder, lockOrder } from './order-actions.js';
-import { confirmPayment, openPayment, paymentOptions } from './payments.js';
-import { availableDishes, priceCart, priceItem } from './pricing.js';
+import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
+import { MAX_TIP, availableDishes, priceCart, priceItem } from './pricing.js';
 import { requireRateable, saveReview } from './reviews.js';
 import { OPEN_NOW, openSlots, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
-import { addEntry, lockCustomer } from './wallet.js';
+import { addEntry, lockCustomer, walletBalance } from './wallet.js';
 
 export const orderRoutes = Router();
 
@@ -143,7 +143,7 @@ orderRoutes.post('/', async (req, res) => {
 
 const orderSelect = `
   SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,
-    o.distance_km, o.delivery_fee, o.fees, o.tax, o.tip, o.total, o.coupon_code, o.rescued_from, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
+    o.distance_km, o.delivery_fee, o.fees, o.tax, o.tip, o.tip_after, o.total, o.coupon_code, o.rescued_from, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by, o.scheduled_for,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,
     ${ITEMS}, ${unreadBy('customer')},
@@ -161,7 +161,9 @@ orderRoutes.get('/:id', async (req, res) => {
   const { rows } = isId(req.params.id) ? await query(`${orderSelect} AND o.id = $2`, [req.user.id, req.params.id]) : { rows: [] };
   if (!rows[0]) throw new HttpError(404, 'Order not found.');
   const events = await query('SELECT status, created_at FROM order_events WHERE order_id = $1 ORDER BY id', [rows[0].id]);
-  res.json({ ...rows[0], events: events.rows, tracking: await trackingFor(rows[0].id) });
+  const o = rows[0];
+  const canTip = o.status === 'delivered' && Boolean(o.agent_name) && !o.tip_after && new Date(o.delivered_at) > Date.now() - TIP_DAYS * 86_400_000;
+  res.json({ ...o, events: events.rows, tracking: await trackingFor(o.id), can_tip: canTip, can_pay_demo: !razorpayIsSetUp() });
 });
 
 /** A past order as a new cart, at current prices. Dishes no longer offered are named in `missing`. */
@@ -208,6 +210,31 @@ orderRoutes.post('/:id/cancel', async (req, res) => {
     await cancelOrder(db, order.id, 'Cancelled by the customer');
   });
   notifyChange(req.user.id);
+  res.status(204).end();
+});
+
+const TIP_DAYS = 7;
+// Once per order, within a week of delivery. It goes straight to the agent's earnings.
+orderRoutes.post('/:id/tip', async (req, res) => {
+  const amount = readInt(req.body?.amount, 'The tip', 10, MAX_TIP);
+  const { from } = req.body;
+  if (!['wallet', 'demo'].includes(from)) throw new HttpError(400, 'Choose how you want to pay.');
+  // shortcut: with Razorpay set up, only the wallet can pay a tip; add a Razorpay order here before going live.
+  if (from === 'demo' && razorpayIsSetUp()) throw new HttpError(409, 'Pay the tip from your wallet.');
+  const order = await transaction(async (db) => {
+    await lockCustomer(db, req.user.id);
+    const o = await lockMyOrder(db, req);
+    if (o.status !== 'delivered' || !o.agent_id || o.delivered_at < Date.now() - TIP_DAYS * 86_400_000) throw new HttpError(409, `You can add a tip for ${TIP_DAYS} days after a delivery.`);
+    if (o.tip_after) throw new HttpError(409, 'You have already added a tip for this delivery.');
+    if (from === 'wallet') {
+      if (await walletBalance(db, req.user.id) < amount) throw new HttpError(409, 'Your wallet does not have enough money.');
+      await addEntry(db, req.user.id, -amount, 'tip', o.id);
+    }
+    await db.query('UPDATE orders SET tip_after = $1, agent_earning = agent_earning + $1 WHERE id = $2', [amount, o.id]);
+    return o;
+  });
+  notifyChange(req.user.id);
+  notifyUser(order.agent_id, { title: `You got a ₹${amount} tip`, body: `${req.user.name.split(' ')[0]} added it after delivery, for order #${order.id}.`, url: '/agent/earnings' });
   res.status(204).end();
 });
 

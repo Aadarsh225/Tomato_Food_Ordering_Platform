@@ -357,3 +357,19 @@ CREATE TABLE IF NOT EXISTS restaurant_applications (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS restaurant_applications_pending_idx ON restaurant_applications (email) WHERE status = 'pending';
+
+-- Notifications are kept, so people can look back at them. Chat messages are not; the chat keeps those.
+CREATE TABLE IF NOT EXISTS notifications (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  url        TEXT NOT NULL DEFAULT '/',
+  read_at    TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, id DESC);
+-- A tip added after delivery. It goes to the agent like the tip at checkout, and is not part of the order's total.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS tip_after INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
+ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support', 'gift_sent', 'gift', 'tip'));

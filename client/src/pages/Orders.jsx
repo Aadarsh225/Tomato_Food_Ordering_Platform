@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import TrackMap from '../TrackMap.jsx';
 import { Bill, CallLink, VegMark, clock, formatSlot, formatTime, instructionsText, leaveAtDoor, paymentMethod, paymentState, statusLabels } from '../Bits.jsx';
 import Chat from '../Chat.jsx';
+import DemoPay from '../DemoPay.jsx';
 import { useCart } from '../cart.jsx';
 import { MINUTES_PER_KM, kmLeft } from '../geo.js';
 import Heading from '../Heading.jsx';
@@ -61,6 +62,31 @@ export function OrderList() {
         ))}
       </ul>
     </>
+  );
+}
+
+const TIPS = [20, 30, 50, 100];
+
+/** A thank-you tip for the delivery agent, added after the food has arrived. */
+function TipForm({ order, onDone }) {
+  const [amount, setAmount] = useState(TIPS[1]);
+  const [paying, setPaying] = useState(false);
+  const { busy, error, run } = useAction();
+  const tip = (from) => api(`/orders/${order.id}/tip`, { method: 'POST', body: { amount, from } }).then(onDone);
+  return (
+    <section className="tip-form" aria-labelledby="tip-title">
+      <h2 id="tip-title">Thank {order.agent_name} with a tip</h2>
+      <p>The whole tip goes to your delivery agent.</p>
+      <div className="filters" role="group" aria-label="Tip amount">
+        {TIPS.map((t) => <button type="button" key={t} className="chip" aria-pressed={t === amount} onClick={() => setAmount(t)}>₹{t}</button>)}
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <p className="actions">
+        <button className="button" disabled={busy} onClick={() => run(() => tip('wallet'))}>Pay ₹{amount} from wallet</button>
+        {order.can_pay_demo && <button className="button secondary" disabled={busy} onClick={() => setPaying(true)}>Pay ₹{amount} another way</button>}
+      </p>
+      {paying && <DemoPay amount={amount} what={`Tip for ${order.agent_name}`} onPay={() => tip('demo')} onClose={() => setPaying(false)} />}
+    </section>
   );
 }
 
@@ -157,6 +183,8 @@ export function OrderDetails() {
           )}
           {['delivered', 'cancelled'].includes(o.status) && <p><OrderAgain order={o} /></p>}
           {!unpaid && <p className="order-links">{o.status === 'delivered' && <Link to={`/orders/${o.id}/invoice`}>See the invoice</Link>}<Link to={`/orders/${o.id}/help`}>Get help with this order</Link></p>}
+          {o.can_tip && <TipForm order={o} onDone={reload} />}
+          {o.tip_after > 0 && <p className="tipped">You tipped {o.agent_name} ₹{o.tip_after} after delivery. Thank you!</p>}
           {o.status === 'delivered' && !o.review && <ReviewForm order={o} onSaved={reload} />}
           {o.review && (
             <div className="your-review">

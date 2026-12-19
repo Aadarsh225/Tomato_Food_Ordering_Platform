@@ -668,3 +668,20 @@ form.book-table .pair + .pair, form.book-table .button { margin-top: .8rem; }
 @media (max-width: 600px) { .application { flex-direction: column; } .application > img { width: 100%; height: auto; aspect-ratio: 4 / 3; } }
 table.payouts { min-width: 640px; font-variant-numeric: tabular-nums; }
 .payouts small { color: var(--muted); font-weight: 400; }
+
+/* Day 33: notification inbox and tips after delivery */
+.inbox { position: relative; display: inline-flex; }
+.bell { position: relative; display: inline-flex; align-items: center; padding: .3rem; }
+.bell .badge { position: absolute; top: -.2rem; right: -.35rem; min-width: 1.15rem; padding: 0 .25rem; border-radius: 999px; background: var(--fill); color: #fff; font-size: .7rem; line-height: 1.15rem; text-align: center; }
+.inbox-panel { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 50; width: min(360px, calc(100vw - 1.5rem)); max-height: 70vh; overflow-y: auto; padding: .8rem; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .15); text-align: left; }
+.inbox-panel h2 { margin: 0 0 .5rem; font-size: 1rem; }
+.inbox-panel ul { margin: 0; padding: 0; list-style: none; }
+.inbox-panel li a { display: grid; gap: .15rem; padding: .6rem .5rem; border-radius: 8px; color: inherit; text-decoration: none; }
+.inbox-panel li a:hover { background: var(--line); }
+.inbox-panel li.new strong::before { content: ''; display: inline-block; width: .5rem; height: .5rem; margin-right: .4rem; border-radius: 50%; background: var(--tomato); vertical-align: middle; }
+.inbox-panel time { color: var(--muted); font-size: .8rem; }
+.tip-form { margin: 1.2rem 0; padding: 1rem; border: 1px solid var(--line-strong); border-radius: 12px; }
+.tip-form h2 { margin-top: 0; font-size: 1.1rem; }
+.tip-form .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.tipped { color: var(--leaf); }
+@media (max-width: 600px) { .inbox-panel { position: fixed; top: 4rem; right: .75rem; left: .75rem; width: auto; } }
