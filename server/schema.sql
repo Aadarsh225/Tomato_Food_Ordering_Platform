@@ -417,3 +417,15 @@ CREATE TABLE IF NOT EXISTS agent_bonuses (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (agent_id, day, goal)
 );
+
+-- Banners at the top of the customer home page, shown from their first day to their last, in India.
+CREATE TABLE IF NOT EXISTS banners (
+  id         SERIAL PRIMARY KEY,
+  title      TEXT NOT NULL,
+  subtitle   TEXT NOT NULL DEFAULT '',
+  image      TEXT NOT NULL,
+  link       TEXT NOT NULL,
+  starts_on  DATE NOT NULL,
+  ends_on    DATE NOT NULL CHECK (ends_on >= starts_on),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

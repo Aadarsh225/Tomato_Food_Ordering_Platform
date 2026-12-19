@@ -12,6 +12,7 @@ import { InstallButton, ThemeButton } from './Theme.jsx';
 import Account from './pages/Account.jsx';
 import AdminOrders from './pages/AdminOrders.jsx';
 import AdminCoupons from './pages/AdminCoupons.jsx';
+import { AdminBanners, AdminReports } from './pages/AdminReports.jsx';
 import AdminCustomers from './pages/AdminCustomers.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
 import AdminRestaurant from './pages/AdminRestaurant.jsx';
@@ -92,6 +93,8 @@ function AdminLayout() {
         <NavLink to="/admin/agents">Agents</NavLink>
         <NavLink to="/admin/customers">Customers</NavLink>
         <NavLink to="/admin/coupons">Coupons</NavLink>
+        <NavLink to="/admin/banners">Banners</NavLink>
+        <NavLink to="/admin/reports">Reports</NavLink>
       </nav>
       <Outlet />
     </>
@@ -181,6 +184,8 @@ export default function App() {
                 <Route path="agents" element={<AdminAgents />} />
                 <Route path="customers" element={<AdminCustomers />} />
                 <Route path="coupons" element={<AdminCoupons />} />
+                <Route path="banners" element={<AdminBanners />} />
+                <Route path="reports" element={<AdminReports />} />
               </Route>
             </Route>
             <Route path="*" element={<NotFound />} />

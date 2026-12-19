@@ -33,6 +33,7 @@ function useExtra(path) {
 /** Offers, kinds of food and past orders. */
 export default function HomeShelves() {
   const { user } = useAuth();
+  const banners = useExtra('/banners');
   const offers = useExtra('/orders/coupons');
   const [veg] = useVegMode();
   const foods = useExtra(`/restaurants/foods${veg ? '?veg=1' : ''}`);
@@ -42,6 +43,20 @@ export default function HomeShelves() {
 
   return (
     <>
+      {banners.length > 0 && (
+        <section className="banners" aria-label="Featured">
+          <ul>
+            {banners.map((b) => (
+              <li key={b.id}>
+                <Link to={b.link}>
+                  <img src={b.image} alt="" width="640" height="480" />
+                  <span><strong>{b.title}</strong>{b.subtitle && <small>{b.subtitle}</small>}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {user?.role === 'customer' && <RescueShelf />}
       <Shelf title="Offers for you" className="promos">
         {offers.map((o) => (

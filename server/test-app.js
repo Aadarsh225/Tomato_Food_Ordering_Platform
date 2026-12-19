@@ -56,6 +56,7 @@ export function browser() {
     });
     const setCookie = res.headers.get('set-cookie');
     if (setCookie) cookie = setCookie.split(';')[0];
-    return { status: res.status, setCookie, data: res.status === 204 ? null : await res.json() };
+    const isJson = res.headers.get('content-type')?.includes('json');
+    return { status: res.status, setCookie, headers: res.headers, data: res.status === 204 ? null : isJson ? await res.json() : await res.text() };
   };
 }

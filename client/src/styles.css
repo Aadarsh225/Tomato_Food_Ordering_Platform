@@ -733,3 +733,19 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .incentives progress { width: 100%; height: .7rem; accent-color: var(--leaf-fill); }
 .incentives ul { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: .5rem 0 0; padding: 0; color: var(--muted); font-size: .9rem; list-style: none; }
 .incentives li.reached { color: var(--leaf); font-weight: 600; }
+
+/* Day 38: home page banners and admin reports */
+.banners { margin: 1rem 0 1.5rem; }
+.banners ul { display: flex; gap: 1rem; margin: 0; padding: 0 0 .4rem; overflow-x: auto; scroll-snap-type: x mandatory; list-style: none; }
+.banners li { flex: none; width: min(560px, 88vw); scroll-snap-align: start; }
+.banners a { position: relative; display: block; overflow: hidden; border-radius: 18px; color: #fff; text-decoration: none; aspect-ratio: 16 / 7; }
+.banners img { width: 100%; height: 100%; object-fit: cover; }
+.banners span { position: absolute; inset: auto 0 0; display: grid; gap: .2rem; padding: 2.5rem 1.2rem 1rem; background: linear-gradient(transparent, rgb(0 0 0 / .75)); }
+.banners strong { font-size: 1.5rem; line-height: 1.2; }
+.banners small { font-size: .95rem; }
+.banner-thumb { width: 96px; height: 54px; border-radius: 8px; object-fit: cover; }
+.report-range { max-width: 460px; }
+.reports { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin: 1rem 0; padding: 0; list-style: none; }
+.reports li { display: flex; flex-direction: column; align-items: start; padding: 1rem; border: 1px solid var(--line-strong); border-radius: 12px; }
+.reports h2 { margin: 0 0 .4rem; font-size: 1.1rem; }
+.reports p { flex: 1; color: var(--muted); }
