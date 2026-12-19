@@ -3,7 +3,7 @@ import { query, transaction } from './db.js';
 import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
-import { notifyChange } from './live.js';
+import { notifyChange, notifyUser } from './live.js';
 import { ACTIVE, ITEMS, KITCHEN_MESSAGES, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder, requireDue } from './order-actions.js';
 import { announceRescue, offerRescue } from './rescue.js';
 import { trackingFor } from './tracking.js';
@@ -69,13 +69,14 @@ adminOrderRoutes.post('/:id/status', async (req, res) => {
 
 /** For when the customer cannot give the agent their code. */
 adminOrderRoutes.post('/:id/complete', async (req, res) => {
-  const customerId = await transaction(async (db) => {
+  const { customerId, agentId, notes } = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
     if (order.status !== 'picked_up') throw new HttpError(409, 'Only an order that is on the way can be marked as delivered.');
-    await completeDelivery(db, order.id);
-    return order.customer_id;
+    const { agentId, notes } = await completeDelivery(db, order.id);
+    return { customerId: order.customer_id, agentId, notes };
   });
   notifyChange(customerId);
+  notes.forEach((note) => notifyUser(agentId, note));
   res.status(204).end();
 });
 

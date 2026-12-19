@@ -126,7 +126,7 @@ function Dashboard() {
   }
 
   if (!data) return loadError ? <p className="notice error" role="alert">{loadError}</p> : <p className="notice" role="status">Loading…</p>;
-  const { is_online: online, rating, position, delivery, offers, history, earnings } = data;
+  const { is_online: online, rating, position, delivery, offers, history, earnings, incentives } = data;
   return (
     <div className="agent">
       <div className="agent-head">
@@ -140,6 +140,7 @@ function Dashboard() {
         <span>All time <strong>₹{earnings.total}</strong> from {earnings.deliveries}</span>
         {rating !== null && <span>Your rating <Rating value={rating} /></span>}
       </p>
+      <Incentives incentives={incentives} />
       {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
 
       {delivery ? <Delivery delivery={delivery} busy={busy} act={act} /> : (
@@ -162,6 +163,29 @@ function Dashboard() {
         </ul>
       </section>
     </div>
+  );
+}
+
+const hourText = (h) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+
+/** Today's goals with a progress bar, and the rush-hour pay. */
+function Incentives({ incentives: { done, goals, peak } }) {
+  const next = goals.find((g) => !g.reached);
+  return (
+    <section className="incentives" aria-label="Bonuses">
+      {peak.amount > 0 && (
+        <p className={peak.until ? 'rush now' : 'rush'}>
+          {peak.until
+            ? <><strong>Rush hour:</strong> +₹{peak.amount} on every delivery until {hourText(peak.until)}</>
+            : <>Rush hours {peak.hours.map(([from, to]) => `${hourText(from)} to ${hourText(to)}`).join(' and ')}: +₹{peak.amount} on every delivery</>}
+        </p>
+      )}
+      <div className="goal">
+        <p>{next ? <>Finish <strong>{next.deliveries} deliveries</strong> today to earn <strong>₹{next.bonus}</strong> extra</> : <strong>All of today’s goals reached. Well done!</strong>}</p>
+        {next && <progress max={next.deliveries} value={done} aria-label={`${done} of ${next.deliveries} deliveries`} />}
+        <ul>{goals.map((g) => <li key={g.deliveries} className={g.reached ? 'reached' : ''}>{g.reached ? '✓ ' : ''}{g.deliveries} deliveries: ₹{g.bonus}</li>)}</ul>
+      </div>
+    </section>
   );
 }
 

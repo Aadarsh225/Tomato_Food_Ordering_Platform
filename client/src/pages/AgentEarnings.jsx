@@ -29,11 +29,11 @@ function Week({ data: { days, deliveries } }) {
       <DailyChart days={days.map((d) => ({ day: d.day, amount: d.earned, note: deliveriesText(d.deliveries) }))} />
       {worked.map((d) => (
         <section key={d.day} className="earning-day">
-          <div className="job-head"><h2>{weekday(d.day)}, {dayLabel(d.day)}</h2><strong>{rupees(d.earned)} from {deliveriesText(d.deliveries)}</strong></div>
+          <div className="job-head"><h2>{weekday(d.day)}, {dayLabel(d.day)}</h2><strong>{rupees(d.earned)} from {deliveriesText(d.deliveries)}{d.bonus > 0 && `, with a ${rupees(d.bonus)} goal bonus`}</strong></div>
           <ul className="lines">
             {deliveries.filter((o) => indiaDay(o.delivered_at) === d.day).map((o) => (
               <li key={o.id}>
-                <span className="grow">{o.restaurant_name} to {o.area}<br /><small>{[`#${o.id}`, clock(o.delivered_at), o.distance_km !== null && formatKm(o.distance_km), o.cash !== null && `${rupees(o.cash)} cash`, o.tip > 0 && `${rupees(o.tip)} tip`].filter(Boolean).join(', ')}</small></span>
+                <span className="grow">{o.restaurant_name} to {o.area}<br /><small>{[`#${o.id}`, clock(o.delivered_at), o.distance_km !== null && formatKm(o.distance_km), o.cash !== null && `${rupees(o.cash)} cash`, o.tip > 0 && `${rupees(o.tip)} tip`, o.peak_pay > 0 && `${rupees(o.peak_pay)} rush hour`].filter(Boolean).join(', ')}</small></span>
                 <span className="amount">{rupees(o.agent_earning)}</span>
               </li>
             ))}

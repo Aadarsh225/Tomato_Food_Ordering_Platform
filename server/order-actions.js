@@ -1,4 +1,5 @@
 import { HttpError } from './errors.js';
+import { payIncentives } from './incentives.js';
 import { addEntry, rewardInvite } from './wallet.js';
 
 export const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
@@ -71,4 +72,5 @@ export async function completeDelivery(db, orderId) {
   );
   await addEvent(db, orderId, 'delivered', 'Order delivered');
   await rewardInvite(db, orderId);
+  return payIncentives(db, orderId);
 }

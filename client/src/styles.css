@@ -723,3 +723,13 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .pay-bill .bill, .receipt .bill { margin: 1rem 0; }
 .receipt h1 { margin: .3rem 0 0; }
 .receipt p { margin: .4rem 0 1rem; }
+
+/* Day 37: agent goals and rush-hour pay */
+.incentives { display: grid; gap: .6rem; margin: 0 0 1rem; }
+.incentives .rush { margin: 0; padding: .6rem .9rem; border-radius: 10px; background: var(--soft); }
+.incentives .rush.now { background: var(--leaf-fill); color: #fff; }
+.incentives .goal { padding: .8rem .9rem; border: 1px solid var(--line-strong); border-radius: 12px; }
+.incentives .goal p { margin: 0 0 .5rem; }
+.incentives progress { width: 100%; height: .7rem; accent-color: var(--leaf-fill); }
+.incentives ul { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: .5rem 0 0; padding: 0; color: var(--muted); font-size: .9rem; list-style: none; }
+.incentives li.reached { color: var(--leaf); font-weight: 600; }

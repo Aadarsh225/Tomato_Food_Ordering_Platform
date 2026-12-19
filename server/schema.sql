@@ -406,3 +406,14 @@ CREATE TABLE IF NOT EXISTS dining_bills (
 CREATE INDEX IF NOT EXISTS dining_bills_restaurant_idx ON dining_bills (restaurant_id, id DESC);
 ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
 ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support', 'gift_sent', 'gift', 'tip', 'dining'));
+
+-- Paid by Tomato to agents: extra for each delivery in the lunch and dinner rush, and bonuses for daily goals.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS peak_pay INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS agent_bonuses (
+  agent_id   INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  day        DATE NOT NULL,
+  goal       INTEGER NOT NULL,
+  amount     INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (agent_id, day, goal)
+);

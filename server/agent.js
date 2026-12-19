@@ -7,7 +7,8 @@ import { OFFER_SECONDS, goOffline, offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { distanceKm, readPin } from './geo.js';
 import { isId, text } from './input.js';
-import { notifyChange } from './live.js';
+import { todaysIncentives } from './incentives.js';
+import { notifyChange, notifyUser } from './live.js';
 import { ACTIVE, ITEMS, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { agentEarning } from './pricing.js';
 import { agentRating } from './reviews.js';
@@ -24,7 +25,7 @@ const TODAY = "date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE
 
 agentRoutes.get('/', async (req, res) => {
   const me = req.user.id;
-  const [agent, delivery, history, earnings] = await Promise.all([
+  const [agent, delivery, history, earnings, incentives] = await Promise.all([
     query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating FROM users WHERE id = $1`, [me]),
     query(
       `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by,
@@ -41,12 +42,14 @@ agentRoutes.get('/', async (req, res) => {
       [me],
     ),
     query(
-      `SELECT coalesce(sum(agent_earning), 0)::int AS total, count(*)::int AS deliveries,
-         coalesce(sum(agent_earning) FILTER (WHERE delivered_at >= ${TODAY}), 0)::int AS today,
+      `SELECT coalesce(sum(agent_earning), 0)::int + (SELECT coalesce(sum(amount), 0)::int FROM agent_bonuses WHERE agent_id = $1) AS total, count(*)::int AS deliveries,
+         coalesce(sum(agent_earning) FILTER (WHERE delivered_at >= ${TODAY}), 0)::int
+           + (SELECT coalesce(sum(amount), 0)::int FROM agent_bonuses WHERE agent_id = $1 AND day = (now() AT TIME ZONE 'Asia/Kolkata')::date) AS today,
          count(*) FILTER (WHERE delivered_at >= ${TODAY})::int AS today_deliveries
        FROM orders WHERE agent_id = $1 AND status = 'delivered'`,
       [me],
     ),
+    todaysIncentives({ query }, me),
   ]);
 
   const { is_online, rating, lat, lng } = agent.rows[0];
@@ -71,7 +74,7 @@ agentRoutes.get('/', async (req, res) => {
   }));
   const [current] = delivery.rows;
   if (current) current.tracking = await trackingFor(current.id);
-  res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0] });
+  res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives });
 });
 
 agentRoutes.get('/earnings', async (req, res) => res.json(await weekOfEarnings(req.user.id, Number(req.query.weeksAgo ?? 0))));
@@ -163,7 +166,7 @@ agentRoutes.post('/orders/:id/deliver', async (req, res) => {
   if (code && !/^\d{4}$/.test(code)) throw new HttpError(400, 'Enter the 4-digit code from the customer.');
   const locked = 'Too many wrong codes. Ask an admin to complete this delivery.';
   // Returned, not thrown, so a wrong attempt is saved instead of rolled back.
-  const { problem, customerId } = await transaction(async (db) => {
+  const { problem, customerId, notes } = await transaction(async (db) => {
     const order = await lockMyDelivery(db, req.params.id, req.user.id, 'picked_up', 'Pick up the order first.');
     // A paid order the customer asked to have left at the door needs no code.
     const atDoor = !code && order.instructions.includes('door') && order.payment_status === 'paid';
@@ -174,10 +177,11 @@ agentRoutes.post('/orders/:id/deliver', async (req, res) => {
       const left = MAX_CODE_ATTEMPTS - order.code_attempts - 1;
       return { problem: left ? `That code is wrong. ${left} ${left === 1 ? 'try' : 'tries'} left.` : locked, customerId: order.customer_id };
     }
-    await completeDelivery(db, order.id);
-    return { customerId: order.customer_id };
+    const { notes } = await completeDelivery(db, order.id);
+    return { customerId: order.customer_id, notes };
   });
   notifyChange(customerId);
+  notes?.forEach((note) => notifyUser(req.user.id, note));
   if (problem) throw new HttpError(409, problem);
   res.status(204).end();
 });

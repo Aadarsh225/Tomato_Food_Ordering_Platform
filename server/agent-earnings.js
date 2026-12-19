@@ -10,7 +10,9 @@ export async function weekOfEarnings(agentId, weeksAgo) {
   const monday = "(date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata')::date - 7 * $2::int)";
   const [days, deliveries] = await Promise.all([
     query(
-      `SELECT to_char(d.day, 'YYYY-MM-DD') AS day, coalesce(sum(o.agent_earning), 0)::int AS earned, count(o.id)::int AS deliveries,
+      `SELECT to_char(d.day, 'YYYY-MM-DD') AS day, count(o.id)::int AS deliveries,
+         (SELECT coalesce(sum(b.amount), 0)::int FROM agent_bonuses b WHERE b.agent_id = $1 AND b.day = d.day::date) AS bonus,
+         coalesce(sum(o.agent_earning), 0)::int + (SELECT coalesce(sum(b.amount), 0)::int FROM agent_bonuses b WHERE b.agent_id = $1 AND b.day = d.day::date) AS earned,
          coalesce(sum(o.total) FILTER (WHERE o.payment_method = 'cod'), 0)::int AS cash
        FROM generate_series(${monday}, ${monday} + 6, interval '1 day') AS d(day)
        LEFT JOIN orders o ON o.agent_id = $1 AND o.status = 'delivered' AND ${DAY} = d.day::date
@@ -18,7 +20,7 @@ export async function weekOfEarnings(agentId, weeksAgo) {
       [agentId, weeksAgo],
     ),
     query(
-      `SELECT o.id, o.area, o.agent_earning, o.tip + o.tip_after AS tip, o.distance_km, o.delivered_at, r.name AS restaurant_name,
+      `SELECT o.id, o.area, o.agent_earning, o.tip + o.tip_after AS tip, o.peak_pay, o.distance_km, o.delivered_at, r.name AS restaurant_name,
          CASE WHEN o.payment_method = 'cod' THEN o.total END AS cash
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
        WHERE o.agent_id = $1 AND o.status = 'delivered' AND ${DAY} BETWEEN ${monday} AND ${monday} + 6
