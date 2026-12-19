@@ -84,6 +84,52 @@ kitchenRoutes.get('/payouts', async (req, res) => {
   });
 });
 
+// Insights count delivered orders on the day of delivery in India; busy hours use when the order was placed.
+const INDIA = (column) => `(${column} AT TIME ZONE 'Asia/Kolkata')`;
+const SINCE = (column) => `${INDIA(column)}::date > ${INDIA('now()')}::date - $2::int`;
+
+kitchenRoutes.get('/insights', async (req, res) => {
+  const days = Number(req.query.days ?? 7);
+  if (![7, 30].includes(days)) throw new HttpError(400, 'Choose 7 or 30 days.');
+  const id = req.restaurant.id;
+  const DELIVERED = `o.restaurant_id = $1 AND o.status = 'delivered' AND ${SINCE('o.delivered_at')}`;
+  const [daily, dishes, hours, ratings, customers] = await Promise.all([
+    query(
+      `SELECT to_char(d.day, 'YYYY-MM-DD') AS day, ${SALES} AS sales, count(o.id)::int AS orders
+       FROM generate_series(${INDIA('now()')}::date - ($2::int - 1), ${INDIA('now()')}::date, interval '1 day') AS d(day)
+       LEFT JOIN orders o ON o.restaurant_id = $1 AND o.status = 'delivered' AND ${INDIA('o.delivered_at')}::date = d.day::date
+       GROUP BY d.day ORDER BY d.day`,
+      [id, days],
+    ),
+    query(
+      `SELECT i.name, sum(i.quantity)::int AS quantity, sum(i.price * i.quantity)::int AS sales
+       FROM order_items i JOIN orders o ON o.id = i.order_id WHERE ${DELIVERED}
+       GROUP BY i.name ORDER BY quantity DESC, i.name LIMIT 5`,
+      [id, days],
+    ),
+    query(
+      `SELECT extract(hour FROM ${INDIA('o.created_at')})::int AS hour, count(*)::int AS orders
+       FROM orders o WHERE ${DELIVERED} GROUP BY hour ORDER BY orders DESC, hour LIMIT 3`,
+      [id, days],
+    ),
+    // This period against the one just before it, so the restaurant can see the direction.
+    query(
+      `SELECT round(avg(rating) FILTER (WHERE ${SINCE('created_at')}), 1)::float AS now, count(*) FILTER (WHERE ${SINCE('created_at')})::int AS count,
+         round(avg(rating) FILTER (WHERE NOT ${SINCE('created_at')}), 1)::float AS before
+       FROM reviews WHERE restaurant_id = $1 AND ${INDIA('created_at')}::date > ${INDIA('now()')}::date - 2 * $2::int`,
+      [id, days],
+    ),
+    query(
+      `SELECT count(DISTINCT o.customer_id)::int AS total,
+         count(DISTINCT o.customer_id) FILTER (WHERE EXISTS (SELECT 1 FROM orders p WHERE p.restaurant_id = $1 AND p.customer_id = o.customer_id
+           AND p.status = 'delivered' AND p.delivered_at < o.delivered_at))::int AS returning
+       FROM orders o WHERE ${DELIVERED}`,
+      [id, days],
+    ),
+  ]);
+  res.json({ daily: daily.rows, dishes: dishes.rows, hours: hours.rows, ratings: ratings.rows[0], customers: customers.rows[0] });
+});
+
 kitchenRoutes.get('/bookings', kitchenBookings);
 kitchenRoutes.get('/bills', kitchenBills);
 kitchenRoutes.post('/bookings/:id/:answer', answerBooking);

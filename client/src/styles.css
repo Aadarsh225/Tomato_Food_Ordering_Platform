@@ -767,3 +767,9 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .share-tracking input { width: 100%; }
 .shared-tracking { max-width: 720px; }
 .shared-tracking .tracker { margin-top: 1rem; }
+
+/* Day 41: restaurant insights */
+.hours .meter { display: block; height: 6px; margin-top: .35rem; border-radius: 0 4px 4px 0; background: var(--fill); }
+.insight { margin: 1rem 0 0; padding-top: .8rem; border-top: 1px solid var(--line); }
+/* Seven day labels do not fit side by side on a phone, so every other one is left out. */
+@media (max-width: 480px) { .chart .day.odd { display: none; } }

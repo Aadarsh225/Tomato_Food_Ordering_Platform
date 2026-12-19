@@ -1,0 +1,82 @@
+import { useState } from 'react';
+import DailyChart, { dayLabel, rupees } from '../DailyChart.jsx';
+import Heading from '../Heading.jsx';
+import { useLoad } from '../hooks.js';
+
+const ordersText = (n) => `${n} ${n === 1 ? 'order' : 'orders'}`;
+const hourText = (h) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+
+function ratingTrend({ now, before }, days) {
+  if (now === null || before === null || now === before) return before === null ? '' : `, the same as the ${days} days before`;
+  return `, ${now > before ? 'up' : 'down'} from ${before.toFixed(1)} the ${days} days before`;
+}
+
+/** How the restaurant is doing: sales by day, best dishes, busiest hours, ratings and returning customers. */
+export default function KitchenInsights() {
+  const [days, setDays] = useState(7);
+  const { data, error } = useLoad(`/kitchen/insights?days=${days}`);
+  const sales = data?.daily.reduce((sum, d) => sum + d.sales, 0);
+  const orders = data?.daily.reduce((sum, d) => sum + d.orders, 0);
+  const busiest = data?.hours[0]?.orders;
+  const { ratings, customers } = data ?? {};
+  return (
+    <>
+      <Heading>Insights</Heading>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!data && !error && <p role="status">Loading insights…</p>}
+      <div className="filters" role="group" aria-label="Period">
+        {[7, 30].map((n) => <button key={n} className="chip" aria-pressed={days === n} onClick={() => setDays(n)}>Last {n} days</button>)}
+      </div>
+      {data && (
+        <>
+          <dl className="stats">
+            <div><dt>Food sales</dt><dd>{rupees(sales)}</dd></div>
+            <div><dt>Delivered orders</dt><dd>{orders}</dd></div>
+            <div><dt>Average order</dt><dd>{orders ? rupees(Math.round(sales / orders)) : '–'}</dd></div>
+            <div><dt>Rating</dt><dd>{ratings.now === null ? '–' : `${ratings.now.toFixed(1)} ★`}</dd></div>
+          </dl>
+          <section className="dash-section">
+            <h2>Food sales per day</h2>
+            <p>Menu prices of delivered orders, after your own deals. Delivery, fees and tax are left out.</p>
+            {sales > 0 ? <DailyChart days={data.daily.map((d) => ({ day: d.day, amount: d.sales, note: ordersText(d.orders) }))} /> : <p>No sales in this period yet. Delivered orders will appear here.</p>}
+            <details>
+              <summary>Show as a table</summary>
+              <table className="compact">
+                <thead><tr><th>Day</th><th>Food sales</th><th>Orders</th></tr></thead>
+                <tbody>{data.daily.map((d) => <tr key={d.day}><td>{dayLabel(d.day)}</td><td>{rupees(d.sales)}</td><td>{d.orders}</td></tr>)}</tbody>
+              </table>
+            </details>
+          </section>
+          <div className="dash-lists">
+            <section>
+              <h2>Top dishes</h2>
+              {data.dishes.length === 0 && <p>No delivered orders in this period.</p>}
+              <ul className="lines">{data.dishes.map((d) => <li key={d.name}><span className="grow">{d.name}<br /><small>{rupees(d.sales)}</small></span><span className="amount">{d.quantity} sold</span></li>)}</ul>
+            </section>
+            <section>
+              <h2>Busiest hours</h2>
+              {data.hours.length === 0 && <p>No delivered orders in this period.</p>}
+              <ul className="lines hours">
+                {data.hours.map((h) => (
+                  <li key={h.hour}>
+                    <span className="grow">{hourText(h.hour)} to {hourText((h.hour + 1) % 24)}<span className="meter" style={{ width: `${(h.orders / busiest) * 100}%` }} /></span>
+                    <span className="amount">{ordersText(h.orders)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section>
+              <h2>Ratings</h2>
+              <p className="insight">{ratings.count === 0 ? 'No ratings in this period.' : `${ratings.now.toFixed(1)} ★ from ${ratings.count} ${ratings.count === 1 ? 'rating' : 'ratings'}${ratingTrend(ratings, days)}.`}</p>
+            </section>
+            <section>
+              <h2>Customers</h2>
+              <p className="insight">{customers.total === 0 ? 'No customers in this period.'
+                : `${customers.returning} of ${customers.total} ${customers.total === 1 ? 'customer had' : 'customers had'} ordered from you before (${Math.round((customers.returning / customers.total) * 100)}%).`}</p>
+            </section>
+          </div>
+        </>
+      )}
+    </>
+  );
+}

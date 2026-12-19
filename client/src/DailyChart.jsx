@@ -25,7 +25,7 @@ export default function DailyChart({ days }) {
             <div className="bar" style={{ height: `${(d.amount / top) * 100}%` }}>{i === best && <span className="bar-label">{rupees(d.amount)}</span>}</div>
             <div className="chart-tip"><strong>{rupees(d.amount)}</strong><br />{d.note}, {dayLabel(d.day)}</div>
             {/* Counted back from today, so the latest day is always labelled. */}
-            {(days.length - 1 - i) % labelEvery === 0 && <span className="day">{dayLabel(d.day)}</span>}
+            {(days.length - 1 - i) % labelEvery === 0 && <span className={`day${(days.length - 1 - i) % 2 ? ' odd' : ''}`}>{dayLabel(d.day)}</span>}
           </div>
         ))}
       </div>

@@ -32,6 +32,7 @@ import { AdminApplications, KitchenPayouts, Partner } from './pages/Partners.jsx
 import Home from './pages/Home.jsx';
 import Invoice from './pages/Invoice.jsx';
 import Login from './pages/Login.jsx';
+import KitchenInsights from './pages/KitchenInsights.jsx';
 import { OrderDetails, OrderList, SharedTracking } from './pages/Orders.jsx';
 import { ForgotPassword, ResetPassword } from './pages/ResetPassword.jsx';
 import Restaurant from './pages/Restaurant.jsx';
@@ -110,6 +111,7 @@ function KitchenLayout() {
         <NavLink to="/kitchen/bills">Dining bills</NavLink>
         <NavLink to="/kitchen/menu">Menu</NavLink>
         <NavLink to="/kitchen/history">Past orders</NavLink>
+        <NavLink to="/kitchen/insights">Insights</NavLink>
         <NavLink to="/kitchen/payouts">Payouts</NavLink>
         <NavLink to="/kitchen/reviews">Reviews</NavLink>
         <NavLink to="/kitchen/account">Account</NavLink>
@@ -169,6 +171,7 @@ export default function App() {
                 <Route path="bills" element={<KitchenBills />} />
                 <Route path="menu" element={<KitchenMenu />} />
                 <Route path="history" element={<KitchenHistory />} />
+                <Route path="insights" element={<KitchenInsights />} />
                 <Route path="payouts" element={<KitchenPayouts />} />
                 <Route path="reviews" element={<KitchenReviews />} />
                 <Route path="account" element={<KitchenAccount />} />
