@@ -196,6 +196,25 @@ function DishResults({ q, veg, params, setFilter }) {
   );
 }
 
+const NEAR_KM = 10;
+const SHELF_SIZE = 8;
+
+/** Rows picked for this customer: their favourite kind of food, what is popular nearby this week, and new restaurants. */
+function PickShelves({ restaurants, favourites, near }) {
+  const { data } = useLoad('/restaurants/picks');
+  if (!data) return null;
+  const byId = new Map(restaurants.map((r) => [r.id, r]));
+  const pick = (ids) => ids.map((id) => byId.get(id)).filter(Boolean);
+  const cards = (list) => list.slice(0, SHELF_SIZE).map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} />);
+  return (
+    <>
+      {data.because && <Shelf title={`Because you ordered ${data.because.food}`} className="picks">{cards(pick(data.because.ids).sort((a, b) => b.is_open - a.is_open))}</Shelf>}
+      <Shelf title={near ? 'Trending near you this week' : 'Trending this week'} className="picks">{cards(pick(data.trending).filter((r) => !near || r.km <= NEAR_KM))}</Shelf>
+      <Shelf title="New on Tomato" className="picks">{cards(pick(data.new))}</Shelf>
+    </>
+  );
+}
+
 export default function Home() {
   const [params, setFilter, clearFilters] = useFilters();
   const [restaurants, setRestaurants] = useState(null);
@@ -260,6 +279,7 @@ export default function Home() {
       {!filtered && !showMap && (
         <>
           <HomeShelves />
+          {restaurants && <PickShelves restaurants={shown} favourites={favourites} near={Boolean(places.place)} />}
           {restaurants && <CollectionsShelf restaurants={restaurants} />}
           <Shelf title="Top rated" className="top-rated">{topRated.map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} />)}</Shelf>
         </>

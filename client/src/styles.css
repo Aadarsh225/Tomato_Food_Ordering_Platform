@@ -528,7 +528,7 @@ p.map { display: grid; place-items: center; }
 .past h3 a:hover { color: var(--tomato); }
 .past p:not(.error) { overflow: hidden; margin-bottom: .6rem; color: var(--muted); font-size: .92rem; text-overflow: ellipsis; white-space: nowrap; }
 .past .button { padding: .4rem .9rem; }
-.top-rated .card { width: min(250px, 74vw); }
+.top-rated .card, .picks .card { width: min(250px, 74vw); }
 .card .offer-tag { width: fit-content; margin-top: -2.3rem; margin-left: .7rem; padding: .15rem .6rem; border-radius: 8px; background: var(--fill); color: #fff; font-size: .88rem; font-weight: 600; position: relative; }
 .card .offer-tag + h3 { margin-top: 1.36rem; }
 .card.closed .offer-tag { display: none; }

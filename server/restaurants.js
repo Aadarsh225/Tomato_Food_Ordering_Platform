@@ -63,6 +63,37 @@ restaurantRoutes.get('/foods', async (req, res) => {
 });
 
 /**
+ * Restaurant ids for the personal home page rows; the page already has the restaurants. `because` is the kind
+ * of food the customer has ordered most in the last 90 days, and who serves it.
+ */
+restaurantRoutes.get('/picks', async (req, res) => {
+  const customerId = req.user?.role === 'customer' ? req.user.id : null;
+  const [favourite, trending, fresh] = await Promise.all([
+    customerId && query(
+      `SELECT min(m.category) AS food FROM order_items i JOIN orders o ON o.id = i.order_id JOIN menu_items m ON m.id = i.menu_item_id
+       WHERE o.customer_id = $1 AND o.status = 'delivered' AND o.delivered_at > now() - interval '90 days' AND lower(m.category) <> ALL($2)
+       GROUP BY lower(m.category) ORDER BY sum(i.quantity) DESC, max(o.delivered_at) DESC LIMIT 1`,
+      [customerId, VAGUE],
+    ),
+    query(
+      `SELECT restaurant_id AS id FROM orders WHERE status = 'delivered' AND delivered_at > now() - interval '7 days'
+       GROUP BY restaurant_id ORDER BY count(*) DESC, restaurant_id LIMIT 12`,
+    ),
+    // The restaurants Tomato opened with are not new, so only those added a day or more later count.
+    query(
+      `SELECT id FROM restaurants WHERE created_at > now() - interval '30 days'
+         AND created_at > (SELECT min(created_at) FROM restaurants) + interval '1 day' ORDER BY created_at DESC LIMIT 12`,
+    ),
+  ]);
+  const food = favourite?.rows[0]?.food;
+  const because = food ? {
+    food,
+    ids: (await query('SELECT DISTINCT restaurant_id AS id FROM menu_items WHERE lower(category) = lower($1) AND is_available ORDER BY 1', [food])).rows.map((r) => r.id),
+  } : null;
+  res.json({ because, trending: trending.rows.map((r) => r.id), new: fresh.rows.map((r) => r.id) });
+});
+
+/**
  * What to show under the search box. With ?q=, the dishes, restaurants and cuisines whose names
  * contain it, those starting with it first. Without, the dishes ordered most in the last 30 days.
  * Searches are not stored.
