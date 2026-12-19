@@ -9,6 +9,8 @@ import HomeShelves, { Shelf } from '../HomeShelves.jsx';
 import { PlaceSelect, usePlace } from '../place.jsx';
 import RestaurantCard from '../RestaurantCard.jsx';
 import { CollectionsShelf } from './Collections.jsx';
+import { MenuItem } from './Restaurant.jsx';
+import { useLoad } from '../hooks.js';
 import { VegModeSwitch, useVegMode } from '../VegMode.jsx';
 
 const CityMap = lazy(() => import('../CityMap.jsx'));
@@ -161,6 +163,39 @@ function RestaurantMap({ restaurants, home, favourites }) {
   );
 }
 
+const DISH_FILTERS = [['tags', 'healthy', 'Healthy'], ['tags', 'spicy', 'Spicy'], ['without', 'nuts', 'No nuts'], ['without', 'dairy', 'No dairy'], ['without', 'gluten', 'No gluten']];
+
+/** Matching dishes from every restaurant, each with its Add button. */
+function DishResults({ q, veg, params, setFilter }) {
+  const chosen = (key) => (params.get(key) ?? '').split(',').filter(Boolean);
+  const toggle = (key, tag) => {
+    const list = chosen(key);
+    setFilter(key, (list.includes(tag) ? list.filter((t) => t !== tag) : [...list, tag]).join(','));
+  };
+  const { data: dishes, error } = useLoad(`/restaurants/dishes?q=${encodeURIComponent(q)}${veg ? '&veg=1' : ''}&tags=${chosen('tags')}&without=${chosen('without')}`);
+  return (
+    <>
+      <div className="filters" role="group" aria-label="Dish filters">
+        {DISH_FILTERS.map(([key, tag, label]) => <button key={label} className="chip" aria-pressed={chosen(key).includes(tag)} onClick={() => toggle(key, tag)}>{label}</button>)}
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!dishes && !error && <p role="status">Loading dishes…</p>}
+      {dishes && <h2 role="status">{dishes.length === 0 ? 'No dishes found' : `${dishes.length} ${dishes.length === 1 ? 'dish' : 'dishes'}`}</h2>}
+      {dishes?.length === 0 && <p>Try another dish, or fewer filters.</p>}
+      <ul className="menu dish-results">
+        {dishes?.map((d) => (
+          <MenuItem
+            key={d.id}
+            item={d}
+            restaurant={{ id: d.restaurant_id, name: d.restaurant_name, taking_orders: d.taking_orders }}
+            from={<p className="from"><Link to={`/restaurants/${d.restaurant_id}?tab=menu`}>{d.restaurant_name}</Link>, {d.restaurant_area} · {d.eta_minutes} min{!d.is_open && ' · closed now'}</p>}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export default function Home() {
   const [params, setFilter, clearFilters] = useFilters();
   const [restaurants, setRestaurants] = useState(null);
@@ -171,6 +206,7 @@ export default function Home() {
   const open = params.has('open');
   const sort = params.get('sort') ?? '';
   const showMap = params.get('view') === 'map';
+  const showDishes = Boolean(q) && params.get('show') === 'dishes';
   const places = usePlace();
   const favourites = useFavourites();
   const onlyFavourites = params.has('favourites') && favourites.ids !== null;
@@ -229,9 +265,16 @@ export default function Home() {
         </>
       )}
 
-      {error && <p className="error" role="alert">{error}</p>}
-      {!error && !restaurants && <p role="status">Loading restaurants…</p>}
-      {!error && restaurants && (
+      {q && (
+        <div className="filters show-tabs" role="group" aria-label="Show">
+          <button className="chip" aria-pressed={!showDishes} onClick={() => setFilter('show', '')}>Restaurants</button>
+          <button className="chip" aria-pressed={showDishes} onClick={() => setFilter('show', 'dishes')}>Dishes</button>
+        </div>
+      )}
+      {showDishes && <DishResults q={q} veg={vegMode} params={params} setFilter={setFilter} />}
+      {!showDishes && error && <p className="error" role="alert">{error}</p>}
+      {!showDishes && !error && !restaurants && <p role="status">Loading restaurants…</p>}
+      {!showDishes && !error && restaurants && (
         <>
           <div className="title-row results">
           <h2 role="status">

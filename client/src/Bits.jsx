@@ -79,3 +79,17 @@ export const paymentMethod = (o) => (o.payment_method === 'cod' ? 'Cash on deliv
 export const paymentState = { paid: 'paid', refund_due: 'refund on its way', refunded: 'refunded' };
 /** What an agent must do about payment. */
 export const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');
+
+/** Dish tags, in the order the server keeps them. The last three say what a dish contains. */
+export const TAG_LABELS = { spicy: 'Spicy', healthy: 'Healthy', nuts: 'Contains nuts', dairy: 'Contains dairy', gluten: 'Contains gluten' };
+const ALLERGENS = ['nuts', 'dairy', 'gluten'];
+
+/** "Spicy" and "Healthy" as badges. */
+export const DishBadges = ({ tags = [] }) => tags.filter((t) => !ALLERGENS.includes(t)).map((t) => <span key={t} className={`dish-tag ${t}`}>{TAG_LABELS[t]}</span>);
+
+/** "Contains nuts, dairy · 450 kcal", or nothing. */
+export function DishNote({ tags = [], calories }) {
+  const contains = tags.filter((t) => ALLERGENS.includes(t));
+  const parts = [contains.length > 0 && `Contains ${contains.join(', ')}`, calories && `${calories} kcal`].filter(Boolean);
+  return parts.length > 0 && <p className="dish-note">{parts.join(' · ')}</p>;
+}

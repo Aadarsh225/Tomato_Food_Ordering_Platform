@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId } from './input.js';
-import { MENU_COLUMNS } from './menu.js';
+import { DISH_TAGS, MENU_COLUMNS } from './menu.js';
 import { DEAL } from './deals.js';
 import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
 import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL } from './schedule.js';
@@ -67,6 +67,28 @@ restaurantRoutes.get('/foods', async (req, res) => {
  * contain it, those starting with it first. Without, the dishes ordered most in the last 30 days.
  * Searches are not stored.
  */
+const tagsOf = (value) => (typeof value === 'string' && value ? value.split(',').filter((t) => DISH_TAGS.includes(t)) : []);
+
+// Dishes from every restaurant that match ?q=. ?tags= keeps dishes with all of those tags; ?without= drops dishes
+// that contain any of those. Open restaurants first, then the most ordered.
+restaurantRoutes.get('/dishes', async (req, res) => {
+  const words = (typeof req.query.q === 'string' ? req.query.q.slice(0, 80).toLowerCase() : '').split(/\s+/).filter(Boolean);
+  if (!words.length) return res.json([]);
+  const { rows } = await query(
+    `SELECT menu_items.*, ${dishRating}, r.name AS restaurant_name, r.area AS restaurant_area, ${ETA}, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders
+     FROM (SELECT ${MENU_COLUMNS}, restaurant_id FROM menu_items) menu_items JOIN restaurants r ON r.id = menu_items.restaurant_id
+     WHERE menu_items.is_available AND ${hasAllWords("concat_ws(' ', menu_items.name, menu_items.category)")}
+       AND (NOT $2 OR menu_items.is_veg) AND menu_items.tags @> $3::text[] AND NOT menu_items.tags && $4::text[]
+     ORDER BY ${OPEN_NOW} DESC,
+       (SELECT coalesce(sum(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+        WHERE oi.menu_item_id = menu_items.id AND o.status NOT IN ('cancelled', 'awaiting_payment') AND o.created_at > now() - interval '30 days') DESC,
+       menu_items.is_bestseller DESC, menu_items.price, menu_items.id
+     LIMIT 60`,
+    [words, req.query.veg === '1', tagsOf(req.query.tags), tagsOf(req.query.without)],
+  );
+  res.json(rows);
+});
+
 restaurantRoutes.get('/suggest', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80).toLowerCase() : '';
   const veg = req.query.veg === '1';

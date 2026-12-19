@@ -429,3 +429,7 @@ CREATE TABLE IF NOT EXISTS banners (
   ends_on    DATE NOT NULL CHECK (ends_on >= starts_on),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- What a dish is like (spicy, healthy) and what it contains (nuts, dairy, gluten), and its calories if known.
+ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS calories INTEGER CHECK (calories BETWEEN 10 AND 3000);

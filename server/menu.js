@@ -61,7 +61,15 @@ export async function lockRestaurant(db, id) {
 
 /** The columns of a dish that its restaurant's menu shows. */
 export const MENU_COLUMNS = `id, category, name, description, price, image, is_veg, is_bestseller, is_available,
-  coalesce(sizes, '[]') AS sizes, coalesce(addons, '[]') AS addons`;
+  coalesce(sizes, '[]') AS sizes, coalesce(addons, '[]') AS addons, tags, calories`;
+
+/** Tags a restaurant can give a dish. The last three say what it contains. */
+export const DISH_TAGS = ['spicy', 'healthy', 'nuts', 'dairy', 'gluten'];
+
+function readTags(tags = []) {
+  if (!Array.isArray(tags) || !tags.every((t) => DISH_TAGS.includes(t)) || new Set(tags).size !== tags.length) throw new HttpError(400, 'Choose the dish tags again.');
+  return DISH_TAGS.filter((t) => tags.includes(t));
+}
 
 function readOptions(list, what, minPrice, max) {
   if (list === undefined) return [];
@@ -92,6 +100,8 @@ function readItem(body, restaurant) {
     flag(body.is_available, 'available'),
     JSON.stringify(sizes),
     JSON.stringify(readOptions(body.addons, 'add-on', 0, 10)),
+    readTags(body.tags),
+    body.calories === null || body.calories === undefined ? null : readInt(body.calories, 'The calories', 10, 3000),
   ];
 }
 
@@ -100,8 +110,8 @@ const dishNotFound = () => new HttpError(404, 'Dish not found.');
 export const addDish = (restaurantId, body) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, restaurantId);
   const { rows } = await db.query(
-    `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, restaurant_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+    `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, tags, calories, restaurant_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
     [...readItem(body, restaurant), restaurant.id],
   );
   return rows[0];
@@ -114,7 +124,7 @@ export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, item.restaurant_id);
   await db.query(
     `UPDATE menu_items SET category = $1, name = $2, description = $3, price = $4, image = $5,
-       is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10 WHERE id = $11`,
+       is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10, tags = $11, calories = $12 WHERE id = $13`,
     [...readItem(body, restaurant), id],
   );
 });

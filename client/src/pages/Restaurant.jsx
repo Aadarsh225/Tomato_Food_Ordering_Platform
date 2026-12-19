@@ -2,7 +2,7 @@ import { ArrowLeft, BadgePercent, Clock, Leaf, MapPin, Search } from 'lucide-rea
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { QuantityControl, VegMark, closedText, hoursText } from '../Bits.jsx';
+import { DishBadges, DishNote, QuantityControl, VegMark, closedText, hoursText } from '../Bits.jsx';
 import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
@@ -56,7 +56,8 @@ function ChooseDish({ item, onAdd, onClose }) {
   );
 }
 
-function MenuItem({ item, restaurant }) {
+/** A dish with its Add button. `from` shows which restaurant it is from, as in dish search. */
+export function MenuItem({ item, restaurant, from }) {
   const { cart, add, quantityOf } = useCart();
   const [choosing, setChoosing] = useState(false);
   const key = lineKey({ id: item.id });
@@ -71,12 +72,15 @@ function MenuItem({ item, restaurant }) {
           <VegMark isVeg={item.is_veg} />
           {item.is_bestseller && <span className="bestseller">Bestseller</span>}
           {restaurant.deal?.dish_id === item.id && <span className="free-tag">Free above ₹{restaurant.deal.min}</span>}
+          <DishBadges tags={item.tags} />
         </p>
         <h3>{item.name}</h3>
+        {from}
         <p className="price">{item.sizes.length > 0 && 'From '}₹{item.price}</p>
         {item.rating !== null && <p><Rating value={item.rating} count={item.rating_count} /></p>}
         {orderedText(item.ordered_recently) && <p className="ordered">{orderedText(item.ordered_recently)}</p>}
         <p>{item.description}</p>
+        <DishNote tags={item.tags} calories={item.calories} />
         {!item.is_available && <strong>Sold out</strong>}
         {canOrder && hasChoices && (
           <>

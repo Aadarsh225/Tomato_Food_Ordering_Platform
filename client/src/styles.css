@@ -749,3 +749,13 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .reports li { display: flex; flex-direction: column; align-items: start; padding: 1rem; border: 1px solid var(--line-strong); border-radius: 12px; }
 .reports h2 { margin: 0 0 .4rem; font-size: 1.1rem; }
 .reports p { flex: 1; color: var(--muted); }
+
+/* Day 39: dish search and dish tags */
+.dish-tag { padding: .05rem .45rem; border-radius: 6px; font-size: .8rem; font-weight: 600; }
+.dish-tag.spicy { background: var(--soft); color: var(--danger); }
+.dish-tag.healthy { background: var(--soft); color: var(--leaf); }
+.dish .dish-note { font-size: .85rem; }
+.dish .from { margin: 0; font-size: .9rem; }
+.dish-tags { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 0 0 1rem; padding: .6rem .8rem; border: 1px solid var(--line-strong); border-radius: 10px; }
+.dish-tags legend { padding: 0 .3rem; font-weight: 600; }
+.show-tabs { margin-top: .5rem; }

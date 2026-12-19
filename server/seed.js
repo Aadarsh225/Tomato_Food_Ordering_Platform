@@ -104,6 +104,17 @@ const offers = [
 const image = (name) => `/images/${name}.jpg`;
 
 /** Adds sample data to a new database. Coupons are checked too, so deleting every restaurant does not bring the samples back. */
+// Tags and calories for some sample dishes, for new databases only.
+const dishTags = {
+  'Chicken Dum Biryani': [['spicy', 'dairy'], 780], 'Veg Dum Biryani': [['spicy', 'dairy', 'nuts'], 620], 'Chicken Seekh Skewers': [['spicy'], 410],
+  'Mughlai Chicken Curry': [['spicy', 'dairy', 'nuts'], 560], Margherita: [['dairy', 'gluten'], 850], 'Double Pepperoni': [['spicy', 'dairy', 'gluten'], 1080],
+  'Four Cheese': [['dairy', 'gluten'], 1020], 'Penne Arrabbiata': [['spicy', 'dairy', 'gluten'], 640], 'Mint Lemonade': [['healthy'], 120],
+  'Double Smash Burger': [['dairy', 'gluten'], 920], 'Parmesan Fries': [['dairy'], 480], 'Masala Dosa': [['healthy'], 390], 'Steamed Idli': [['healthy'], 210],
+  'Butter Chicken': [['dairy', 'nuts'], 690], 'Paneer Tikka': [['spicy', 'dairy'], 430], 'Veg Hakka Noodles': [['spicy', 'gluten'], 520],
+  'Rainbow Buddha Bowl': [['healthy', 'nuts'], 450], 'Salmon Poke Bowl': [['healthy'], 520], 'Garden Tacos': [['healthy', 'spicy', 'gluten'], 380],
+  'Chocolate Drip Cake': [['dairy', 'gluten', 'nuts'], 640], 'Fudge Brownie Stack': [['dairy', 'gluten', 'nuts'], 590],
+};
+
 export async function seedIfEmpty() {
   await transaction(async (db) => {
     const { rowCount } = await db.query('(SELECT 1 FROM restaurants LIMIT 1) UNION ALL (SELECT 1 FROM coupons LIMIT 1)');
@@ -117,9 +128,9 @@ export async function seedIfEmpty() {
       );
       for (const [category, name, description, price, photo, isVeg, isBestseller] of r.items) {
         await db.query(
-          `INSERT INTO menu_items (restaurant_id, category, name, description, price, image, is_veg, is_bestseller)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-          [rows[0].id, category, name, description, price, image(photo), isVeg, isBestseller],
+          `INSERT INTO menu_items (restaurant_id, category, name, description, price, image, is_veg, is_bestseller, tags, calories)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [rows[0].id, category, name, description, price, image(photo), isVeg, isBestseller, dishTags[name]?.[0] ?? [], dishTags[name]?.[1] ?? null],
         );
       }
     }

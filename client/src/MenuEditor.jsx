@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from './api.js';
 import { Field } from './AuthForm.jsx';
-import { Checkbox, VegMark } from './Bits.jsx';
+import { Checkbox, TAG_LABELS, VegMark } from './Bits.jsx';
 import { useAction } from './hooks.js';
 import PhotoInput from './PhotoInput.jsx';
 
@@ -36,7 +36,7 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
     run(() => onSave({
       name: f.get('name'), category: f.get('category'), description: f.get('description'), price: Number(f.get('price')), image: f.get('image') || null,
       is_veg: pureVeg || f.get('diet') === 'veg', is_bestseller: f.has('is_bestseller'), is_available: f.has('is_available'),
-      sizes: options('size'), addons: options('addon'),
+      sizes: options('size'), addons: options('addon'), tags: f.getAll('tags'), calories: f.get('calories') ? Number(f.get('calories')) : null,
     }));
   };
   return (
@@ -58,6 +58,13 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
           </select>
         </label>
       )}
+      <fieldset className="dish-tags">
+        <legend>Tags (optional)</legend>
+        {Object.entries(TAG_LABELS).map(([tag, label]) => (
+          <label key={tag}><input type="checkbox" name="tags" value={tag} defaultChecked={item?.tags?.includes(tag)} /> {label}</label>
+        ))}
+      </fieldset>
+      <Field label="Calories (optional)" name="calories" type="number" min={10} max={3000} required={false} defaultValue={item?.calories ?? ''} hint="For one plate, in kcal" />
       <Checkbox label="Bestseller" name="is_bestseller" defaultChecked={item?.is_bestseller} />
       <Checkbox label="Available to order" name="is_available" defaultChecked={item?.is_available ?? true} />
       <PhotoInput uploadTo={uploadTo} initial={item?.image} onBusy={setUploading} />
@@ -100,7 +107,7 @@ export default function MenuEditor({ restaurant: r, base, addTo, reload }) {
               : (
                 <li key={item.id}>
                   {item.image ? <img src={item.image} alt="" width="640" height="480" loading="lazy" /> : <span className="no-photo">No photo</span>}
-                  <span className="grow"><VegMark isVeg={item.is_veg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
+                  <span className="grow"><VegMark isVeg={item.is_veg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
                   <span className="item-actions">
                     <button className="link" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item.id)}>Edit</button>
                     <button className="link" disabled={action.busy} onClick={() => setAvailable(item)}>{item.is_available ? 'Mark sold out' : 'Mark available'}</button>
