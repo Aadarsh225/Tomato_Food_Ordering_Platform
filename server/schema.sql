@@ -382,3 +382,8 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_min INTEGER NOT NULL DEFAU
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_dish_id INTEGER REFERENCES menu_items ON DELETE SET NULL;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS deal_discount INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS deal_text TEXT;
+
+-- A busy kitchen adds minutes to its delivery time for an hour, or stops new orders for half an hour.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS busy_minutes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS busy_until TIMESTAMPTZ;
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS paused_until TIMESTAMPTZ;

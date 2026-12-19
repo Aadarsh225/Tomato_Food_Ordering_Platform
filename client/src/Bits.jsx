@@ -57,7 +57,8 @@ export const formatHour = (time) => {
 };
 export const hoursText = (r) => (r.opens_at === r.closes_at ? 'Open 24 hours' : `${formatHour(r.opens_at)} to ${formatHour(r.closes_at)}`);
 /** For a restaurant that is not taking orders now. */
-export const closedText = (r) => (r.taking_orders ? `Opens at ${formatHour(r.opens_at)}` : 'Closed now');
+export const closedText = (r) => (r.paused_until ? `Busy right now, taking orders again at ${clock(r.paused_until)}`
+  : r.taking_orders ? `Opens at ${formatHour(r.opens_at)}` : 'Closed now');
 
 /** Opens the phone's dialler. The number is shown too, because most computers cannot call. */
 export function CallLink({ who, phone }) {

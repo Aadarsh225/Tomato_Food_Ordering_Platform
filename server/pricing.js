@@ -3,7 +3,7 @@ import { DEAL, dealDiscount } from './deals.js';
 import { distanceKm } from './geo.js';
 import { isId, readInt, text } from './input.js';
 import { MENU_COLUMNS } from './menu.js';
-import { HOURS, OPEN_NOW, isLateNight } from './schedule.js';
+import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL, isLateNight } from './schedule.js';
 import { walletBalance } from './wallet.js';
 
 // For trips up to NEARBY_KM. Each further kilometre, or part of one, adds PER_KM to both.
@@ -99,7 +99,7 @@ export async function priceCart(db, body, address, customerId = null) {
   const tip = readInt(body.tip ?? 0, 'The tip', 0, MAX_TIP);
   if (!isId(body.restaurantId)) throw new HttpError(404, 'Restaurant not found.');
   const { rows: [found] } = await db.query(
-    `SELECT r.id, r.name, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders, r.eta_minutes, ${HOURS}, r.packaging_fee, r.lat, r.lng, ${DEAL}
+    `SELECT r.id, r.name, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders, ${ETA}, ${PAUSED_UNTIL}, ${HOURS}, r.packaging_fee, r.lat, r.lng, ${DEAL}
      FROM restaurants r WHERE r.id = $1`,
     [body.restaurantId],
   );

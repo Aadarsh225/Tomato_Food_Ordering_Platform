@@ -112,7 +112,7 @@ const STALE_AFTER = 90_000;
 const HANDOVER_MINUTES = 5;
 
 /** When the food should arrive. The kitchen's own cooking time is better than the restaurant's usual one. */
-function dueAt(order) {
+export function dueAt(order) {
   const booked = order.scheduled_for ? new Date(order.scheduled_for).getTime() : 0;
   if (!order.ready_by) return booked || new Date(order.created_at).getTime() + order.eta_minutes * 60_000;
   // Roads are longer than the straight line. Without pins, assume a typical trip.

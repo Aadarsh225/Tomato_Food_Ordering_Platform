@@ -96,6 +96,25 @@ const columns = [
   ['Booked for later', (o) => !o.is_due],
 ];
 
+/** For a rush: more time on each delivery for an hour, or no new orders for half an hour. */
+function BusyControls({ restaurant: r, reload }) {
+  const { busy, error, run } = useAction();
+  const send = (path, body) => run(async () => { await api(path, { method: 'PUT', body }); await reload(); });
+  return (
+    <div className="busy-controls">
+      <span>Busy kitchen?</span>
+      <div className="filters" role="group" aria-label="Extra delivery time">
+        {[0, 10, 20].map((m) => (
+          <button key={m} type="button" className="chip" aria-pressed={r.busy_minutes === m} disabled={busy} onClick={() => send('/kitchen/busy', { minutes: m })}>{m ? `+${m} min` : 'Normal time'}</button>
+        ))}
+      </div>
+      <button className="button secondary" disabled={busy} onClick={() => send('/kitchen/pause', { paused: !r.paused_until })}>{r.paused_until ? 'Take orders again' : 'Pause new orders for 30 min'}</button>
+      {r.busy_minutes > 0 && <small>Customers see {r.busy_minutes} extra minutes until {clock(r.busy_until)}.</small>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 export default function KitchenOrders() {
   const { data, error, reload } = useLoad('/kitchen');
   const now = useNow();
@@ -114,11 +133,14 @@ export default function KitchenOrders() {
         <button className={r.is_open ? 'button secondary' : 'button'} disabled={opening.busy} onClick={toggle}>{r.is_open ? 'Stop taking orders' : 'Start taking orders'}</button>
       </div>
       <p className="earnings">
-        <span className={r.is_open_now ? 'status active' : 'status blocked'}>{!r.is_open ? 'Closed. Customers cannot order' : r.is_open_now ? 'Open for orders' : `Closed until ${formatHour(r.opens_at)}. Customers can book for later`}</span>
+        <span className={r.is_open_now ? 'status active' : 'status blocked'}>{!r.is_open ? 'Closed. Customers cannot order'
+          : r.paused_until ? `Paused until ${clock(r.paused_until)}. Customers can book for later`
+            : r.is_open_now ? 'Open for orders' : `Closed until ${formatHour(r.opens_at)}. Customers can book for later`}</span>
         <span>Hours <strong>{hoursText(r)}</strong></span>
         <span>Delivered today <strong>{today.orders}</strong></span>
         <span>Food sales today <strong>₹{today.sales}</strong></span>
       </p>
+      {r.is_open && <BusyControls restaurant={r} reload={reload} />}
       {(opening.error || error) && <p className="error" role="alert">{opening.error || error}</p>}
       <div className="board">
         {columns.map(([title, belongs, empty]) => {

@@ -23,8 +23,12 @@ export function readHours(body) {
 /** Late night fees are charged from 11 pm to 5 am in India. */
 export const isLateNight = (now = Date.now()) => !isWithinHours(((now + INDIA) % DAY) / MINUTE, '05:00', '23:00');
 
-/** True while a restaurant takes orders: its switch is on and it is within its hours. Needs the restaurant as `r`. */
-export const OPEN_NOW = "(r.is_open AND open_at(r.opens_at, r.closes_at, (now() AT TIME ZONE 'Asia/Kolkata')::time))";
+/** True while a restaurant takes orders: its switch is on, it is within its hours and it has not paused. Needs the restaurant as `r`. */
+export const OPEN_NOW = "(r.is_open AND open_at(r.opens_at, r.closes_at, (now() AT TIME ZONE 'Asia/Kolkata')::time) AND NOT coalesce(r.paused_until > now(), false))";
+/** The delivery time, with the minutes a busy kitchen has added. */
+export const ETA = 'r.eta_minutes + CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END AS eta_minutes';
+/** When a paused restaurant takes orders again, or null. */
+export const PAUSED_UNTIL = 'CASE WHEN r.paused_until > now() THEN r.paused_until END AS paused_until';
 /** Opening hours as `HH:MM`, for a query on `r`. */
 export const HOURS = "to_char(r.opens_at, 'HH24:MI') AS opens_at, to_char(r.closes_at, 'HH24:MI') AS closes_at";
 

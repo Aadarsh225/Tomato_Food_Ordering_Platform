@@ -6,6 +6,7 @@ import Heading from './Heading.jsx';
 import Inbox from './Inbox.jsx';
 import { LiveConnection } from './live.jsx';
 import Notifications from './Notifications.jsx';
+import OrderBar from './OrderBar.jsx';
 import { PlaceProvider } from './place.jsx';
 import { InstallButton, ThemeButton } from './Theme.jsx';
 import Account from './pages/Account.jsx';
@@ -74,6 +75,7 @@ function Layout() {
       {error && <p className="wrap error" role="alert">{error}</p>}
       <Notifications />
       <main className="wrap" id="content" tabIndex={-1}><Outlet /></main>
+      {user?.role === 'customer' && <OrderBar key={user.id} />}
     </>
   );
 }

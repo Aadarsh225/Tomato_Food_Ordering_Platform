@@ -11,7 +11,7 @@ import { MENU_COLUMNS, addDish, flag, receivePhoto, removeDish, saveDish, setDis
 import { ITEMS, KITCHEN_MESSAGES, REJECT_REASONS, addEvent, cancelOrder, lockOrder, requireDue } from './order-actions.js';
 import { COMMISSION_PERCENT } from './pricing.js';
 import { reviewsOf } from './reviews.js';
-import { HOURS, OPEN_NOW, readHours } from './schedule.js';
+import { HOURS, OPEN_NOW, PAUSED_UNTIL, readHours } from './schedule.js';
 
 export const kitchenRoutes = Router();
 const KITCHEN = ['placed', 'confirmed', 'preparing', 'ready'];
@@ -19,7 +19,9 @@ const TODAY = "(o.delivered_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TI
 
 kitchenRoutes.use(requireRole('restaurant'));
 kitchenRoutes.use(async (req, res, next) => {
-  const { rows: [restaurant] } = await query(`SELECT r.id, r.name, r.area, r.image, r.pure_veg, r.is_open, ${OPEN_NOW} AS is_open_now, ${HOURS} FROM restaurants r WHERE r.owner_id = $1`, [req.user.id]);
+  const { rows: [restaurant] } = await query(`SELECT r.id, r.name, r.area, r.image, r.pure_veg, r.is_open, ${OPEN_NOW} AS is_open_now, ${HOURS}, ${PAUSED_UNTIL},
+    CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END AS busy_minutes, CASE WHEN r.busy_until > now() THEN r.busy_until END AS busy_until
+    FROM restaurants r WHERE r.owner_id = $1`, [req.user.id]);
   if (!restaurant) throw new HttpError(403, 'Your account is not linked to a restaurant.');
   req.restaurant = restaurant;
   next();
@@ -81,6 +83,25 @@ kitchenRoutes.post('/bookings/:id/:answer', answerBooking);
 
 kitchenRoutes.put('/hours', async (req, res) => {
   await query('UPDATE restaurants SET opens_at = $1, closes_at = $2 WHERE id = $3', [...readHours(req.body), req.restaurant.id]);
+  notifyChange();
+  res.status(204).end();
+});
+
+const BUSY_MINUTES = [0, 10, 20];
+
+/** Adds minutes to the delivery time customers see, for the next hour. 0 goes back to normal. */
+kitchenRoutes.put('/busy', async (req, res) => {
+  const minutes = req.body?.minutes;
+  if (!BUSY_MINUTES.includes(minutes)) throw new HttpError(400, 'Choose 0, 10 or 20 extra minutes.');
+  await query("UPDATE restaurants SET busy_minutes = $1, busy_until = CASE WHEN $1 > 0 THEN now() + interval '1 hour' END WHERE id = $2", [minutes, req.restaurant.id]);
+  notifyChange();
+  res.status(204).end();
+});
+
+/** Stops new orders for half an hour; orders booked for later still come in. */
+kitchenRoutes.put('/pause', async (req, res) => {
+  const paused = flag(req.body?.paused, 'paused');
+  await query("UPDATE restaurants SET paused_until = CASE WHEN $1 THEN now() + interval '30 minutes' END WHERE id = $2", [paused, req.restaurant.id]);
   notifyChange();
   res.status(204).end();
 });

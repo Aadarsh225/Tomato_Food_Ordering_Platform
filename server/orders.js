@@ -11,7 +11,7 @@ import { ITEMS, addEvent, cancelOrder, lockOrder } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
 import { MAX_TIP, availableDishes, priceCart, priceItem } from './pricing.js';
 import { requireRateable, saveReview } from './reviews.js';
-import { OPEN_NOW, openSlots, readSlot } from './schedule.js';
+import { ETA, OPEN_NOW, openSlots, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
 import { addEntry, lockCustomer, walletBalance } from './wallet.js';
 
@@ -47,7 +47,7 @@ orderRoutes.get('/coupons', async (req, res) => {
 /** Delivery times that can be booked at a restaurant. */
 orderRoutes.get('/slots', async (req, res) => {
   const { restaurantId } = req.query;
-  const { rows } = isId(restaurantId) ? await query('SELECT eta_minutes, opens_at, closes_at FROM restaurants WHERE id = $1', [restaurantId]) : { rows: [] };
+  const { rows } = isId(restaurantId) ? await query(`SELECT ${ETA}, opens_at, closes_at FROM restaurants r WHERE r.id = $1`, [restaurantId]) : { rows: [] };
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
   res.json(openSlots(rows[0]));
 });
@@ -101,7 +101,7 @@ orderRoutes.post('/', async (req, res) => {
 
     const bill = await priceCart(db, req.body, address, req.user.id);
     if (!bill.restaurant.taking_orders) throw new HttpError(409, `${bill.restaurant.name} is closed right now.`);
-    if (!bill.restaurant.is_open && !req.body.scheduledFor) throw new HttpError(409, `${bill.restaurant.name} is closed now. Book a delivery for later.`);
+    if (!bill.restaurant.is_open && !req.body.scheduledFor) throw new HttpError(409, `${bill.restaurant.name} is ${bill.restaurant.paused_until ? 'too busy for new orders' : 'closed'} now. Book a delivery for later.`);
     if (bill.unavailable.length) throw new HttpError(409, 'Some dishes are no longer available. Remove them from your cart to continue.');
     if (bill.coupon_error) throw new HttpError(409, bill.coupon_error);
     if (bill.total !== total) throw new HttpError(409, `The total has changed to ₹${bill.total}. Check the bill and order again.`);
@@ -151,6 +151,12 @@ const orderSelect = `
      FROM reviews v WHERE v.order_id = o.id) AS review
   FROM orders o JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users a ON a.id = o.agent_id
   WHERE o.customer_id = $1`;
+
+/** Orders on their way, for the bar shown on every page. */
+orderRoutes.get('/active', async (req, res) => {
+  const { rows } = await query(`${orderSelect} AND o.status IN ('placed', 'confirmed', 'preparing', 'ready', 'picked_up') ORDER BY o.id DESC LIMIT 3`, [req.user.id]);
+  res.json(rows);
+});
 
 orderRoutes.get('/', async (req, res) => {
   const { rows } = await query(`${orderSelect} ORDER BY o.id DESC LIMIT 100`, [req.user.id]);
