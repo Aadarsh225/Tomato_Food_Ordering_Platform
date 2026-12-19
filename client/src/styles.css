@@ -685,3 +685,13 @@ table.payouts { min-width: 640px; font-variant-numeric: tabular-nums; }
 .tip-form .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .tipped { color: var(--leaf); }
 @media (max-width: 600px) { .inbox-panel { position: fixed; top: 4rem; right: .75rem; left: .75rem; width: auto; } }
+
+/* Day 34: restaurant deals and "Complete your meal" */
+.deal-line { display: flex; align-items: center; gap: .3rem; color: var(--leaf); }
+.free-tag { padding: .05rem .45rem; border-radius: 6px; background: var(--leaf-fill); color: #fff; font-size: .8rem; font-weight: 600; }
+.deal-hint { margin: 1rem 0; padding: .7rem .9rem; border-radius: 10px; background: var(--soft); font-weight: 600; }
+.complete-meal { margin-top: 1.5rem; }
+.complete-meal ul { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.complete-meal li { display: flex; align-items: center; gap: .8rem; padding: .5rem; border: 1px solid var(--line); border-radius: 12px; }
+.complete-meal img { width: 72px; height: 54px; border-radius: 8px; object-fit: cover; }
+.deal-form select { width: 100%; }

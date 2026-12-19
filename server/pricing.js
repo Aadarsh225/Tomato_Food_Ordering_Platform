@@ -1,4 +1,5 @@
 import { HttpError } from './errors.js';
+import { DEAL, dealDiscount } from './deals.js';
 import { distanceKm } from './geo.js';
 import { isId, readInt, text } from './input.js';
 import { MENU_COLUMNS } from './menu.js';
@@ -98,12 +99,12 @@ export async function priceCart(db, body, address, customerId = null) {
   const tip = readInt(body.tip ?? 0, 'The tip', 0, MAX_TIP);
   if (!isId(body.restaurantId)) throw new HttpError(404, 'Restaurant not found.');
   const { rows: [found] } = await db.query(
-    `SELECT r.id, r.name, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders, r.eta_minutes, ${HOURS}, r.packaging_fee, r.lat, r.lng
+    `SELECT r.id, r.name, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders, r.eta_minutes, ${HOURS}, r.packaging_fee, r.lat, r.lng, ${DEAL}
      FROM restaurants r WHERE r.id = $1`,
     [body.restaurantId],
   );
   if (!found) throw new HttpError(404, 'Restaurant not found.');
-  const { lat, lng, packaging_fee, ...restaurant } = found;
+  const { lat, lng, packaging_fee, deal, ...restaurant } = found;
   const km = distanceKm(address, { lat, lng });
   // Rounded first, so the fee always agrees with the distance shown.
   const distance_km = km === null ? null : Math.round(km * 10) / 10;
@@ -118,14 +119,16 @@ export async function priceCart(db, body, address, customerId = null) {
   });
 
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
-  const coupon = await applyCoupon(db, text(body.couponCode).toUpperCase(), subtotal, restaurant.id);
+  // The restaurant's deal comes first; a coupon and Gold work on what is left.
+  const deal_discount = dealDiscount(deal, lines, subtotal, dishes);
+  const coupon = await applyCoupon(db, text(body.couponCode).toUpperCase(), subtotal - deal_discount, restaurant.id);
   const { rows: [member] } = await db.query('SELECT 1 FROM users WHERE id = $1 AND gold_until > now()', [customerId]);
   const usualFee = subtotal >= FREE_DELIVERY_FROM ? 0 : deliveryFee(distance_km);
-  const goldDiscount = Math.min(Math.floor(((subtotal - coupon.discount) * GOLD.percent) / 100), GOLD.max_discount);
+  const goldDiscount = Math.min(Math.floor(((subtotal - deal_discount - coupon.discount) * GOLD.percent) / 100), GOLD.max_discount);
   const goldSaving = goldDiscount + (subtotal >= GOLD.free_delivery_from ? usualFee : 0);
   const gold_discount = member ? goldDiscount : 0;
   const delivery_fee = member && subtotal >= GOLD.free_delivery_from ? 0 : usualFee;
-  const food = subtotal - coupon.discount - gold_discount;
+  const food = subtotal - deal_discount - coupon.discount - gold_discount;
   const tax = Math.round((food * TAX_PERCENT) / 100);
   // Fees for bad weather and late hours are for deliveries now, not booked ones.
   const deliversNow = !body.scheduledFor;
@@ -145,7 +148,7 @@ export async function priceCart(db, body, address, customerId = null) {
   const wallet_balance = customerId ? await walletBalance(db, customerId) : 0;
   const wallet_used = body.useWallet === true ? Math.min(wallet_balance, full) : 0;
   return {
-    restaurant, lines, unavailable, subtotal, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
+    restaurant, lines, unavailable, subtotal, deal, deal_discount, deal_text: deal_discount ? deal.text : null, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
     gold_saved: member ? goldSaving : 0, gold_could_save: member ? 0 : goldSaving, wallet_balance, wallet_used, total: full - wallet_used,
   };
 }

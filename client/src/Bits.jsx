@@ -29,6 +29,7 @@ export function Bill({ bill }) {
   return (
     <dl className="bill">
       <dt>Item total</dt><dd>₹{bill.subtotal}</dd>
+      {bill.deal_discount > 0 && <><dt>{bill.deal_text}</dt><dd className="saving">−₹{bill.deal_discount}</dd></>}
       {bill.discount > 0 && <><dt>{bill.rescued_from ? 'Food Rescue, half price' : `Discount (${bill.coupon_code})`}</dt><dd className="saving">−₹{bill.discount}</dd></>}
       {bill.gold_discount > 0 && <><dt>Tomato Gold</dt><dd className="saving">−₹{bill.gold_discount}</dd></>}
       <dt>Delivery{bill.distance_km != null && ` (${formatKm(bill.distance_km)})`}</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : 'Free'}</dd>

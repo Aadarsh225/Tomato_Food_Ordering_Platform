@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { requireRole } from './auth.js';
 import { answerBooking, kitchenBookings } from './bookings.js';
-import { query, transaction } from './db.js';
+import { pool, query, transaction } from './db.js';
+import { DEAL, readDeal } from './deals.js';
 import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, readInt, readText } from './input.js';
@@ -54,12 +55,12 @@ kitchenRoutes.get('/history', async (req, res) => {
   res.json(rows);
 });
 
-// Weeks run Monday to Sunday in India. Food sales are the menu prices, less the half taken off a rescued order;
-// other discounts are Tomato's. Packaging charges go to the restaurant in full.
+// Weeks run Monday to Sunday in India. Food sales are the menu prices, less the restaurant's own deal and the half
+// taken off a rescued order; other discounts are Tomato's. Packaging charges go to the restaurant in full.
 kitchenRoutes.get('/payouts', async (req, res) => {
   const { rows } = await query(
     `SELECT to_char(w.week, 'YYYY-MM-DD') AS week, count(o.id)::int AS orders,
-       coalesce(sum(o.subtotal - CASE WHEN o.rescued_from IS NOT NULL THEN o.discount ELSE 0 END), 0)::int AS sales,
+       coalesce(sum(o.subtotal - o.deal_discount - CASE WHEN o.rescued_from IS NOT NULL THEN o.discount ELSE 0 END), 0)::int AS sales,
        coalesce(sum((SELECT sum((f->>'amount')::int) FROM jsonb_array_elements(o.fees) f WHERE f->>'name' = 'Packaging')), 0)::int AS packaging
      FROM generate_series(date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata') - interval '7 weeks', date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata'), interval '1 week') w(week)
      LEFT JOIN orders o ON o.restaurant_id = $1 AND o.status = 'delivered' AND date_trunc('week', o.delivered_at AT TIME ZONE 'Asia/Kolkata') = w.week
@@ -155,8 +156,18 @@ kitchenRoutes.put('/reviews/:id/reply', async (req, res) => {
 });
 
 kitchenRoutes.get('/menu', async (req, res) => {
-  const { rows } = await query(`SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 ORDER BY id`, [req.restaurant.id]);
-  res.json({ ...req.restaurant, menu: rows });
+  const [menu, deal] = await Promise.all([
+    query(`SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 ORDER BY id`, [req.restaurant.id]),
+    query(`SELECT ${DEAL} FROM restaurants r WHERE r.id = $1`, [req.restaurant.id]),
+  ]);
+  res.json({ ...req.restaurant, menu: menu.rows, deal: deal.rows[0].deal });
+});
+
+kitchenRoutes.put('/deal', async (req, res) => {
+  const deal = await readDeal(pool, req.body, req.restaurant.id);
+  await query('UPDATE restaurants SET deal_kind = $1, deal_amount = $2, deal_max = $3, deal_min = $4, deal_dish_id = $5 WHERE id = $6', [...deal, req.restaurant.id]);
+  notifyChange();
+  res.status(204).end();
 });
 
 kitchenRoutes.post('/photos', receivePhoto);

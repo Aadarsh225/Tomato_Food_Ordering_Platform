@@ -16,8 +16,60 @@ export function KitchenMenu() {
       <Heading>Menu</Heading>
       {error && <p className="error" role="alert">{error}</p>}
       {!r && !error && <p role="status">Loading menu…</p>}
+      {r && <DealForm restaurant={r} reload={reload} />}
       {r && <MenuEditor restaurant={r} base="/kitchen" addTo="/kitchen/items" reload={reload} />}
     </>
+  );
+}
+
+const DEAL_KINDS = { '': 'No deal', percent: 'Percent off', flat: 'Flat amount off', free_dish: 'A free dish' };
+
+/** The restaurant's own deal. Customers get it without a code, and it comes off the restaurant's payout. */
+function DealForm({ restaurant: r, reload }) {
+  const [kind, setKind] = useState(r.deal?.kind ?? '');
+  const { busy, error, run } = useAction();
+  const [saved, setSaved] = useState(false);
+  const save = (event) => {
+    event.preventDefault();
+    const f = new FormData(event.currentTarget);
+    const num = (name) => (f.get(name) === null ? undefined : Number(f.get(name)));
+    setSaved(false);
+    run(async () => {
+      await api('/kitchen/deal', { method: 'PUT', body: { kind: kind || null, amount: num('amount'), max: num('max'), min: num('min'), dishId: num('dishId') } });
+      await reload();
+      setSaved(true);
+    });
+  };
+  const d = r.deal ?? {};
+  return (
+    <form className="edit-form deal-form" onSubmit={save}>
+      <h2>Your deal</h2>
+      <p>{r.deal ? <>Customers see <strong>{r.deal.text}</strong>. </> : 'No deal is running. '}It is taken off without a code, and comes off your payout.</p>
+      <label className="field"><span>Kind of deal</span>
+        <select value={kind} onChange={(e) => setKind(e.target.value)}>
+          {Object.entries(DEAL_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <div className="pair">
+        {kind === 'percent' && <>
+          <Field label="Percent off" name="amount" type="number" min={5} max={60} required defaultValue={d.kind === kind ? d.amount : 20} />
+          <Field label="Up to (₹)" name="max" type="number" min={20} max={500} required defaultValue={d.max ?? 100} />
+        </>}
+        {kind === 'flat' && <Field label="Amount off (₹)" name="amount" type="number" min={10} max={300} required defaultValue={d.kind === kind ? d.amount : 75} />}
+        {kind === 'free_dish' && (
+          <label className="field"><span>Free dish</span>
+            <select name="dishId" required defaultValue={d.dish_id ?? ''}>
+              <option value="" disabled>Choose a dish</option>
+              {r.menu.filter((m) => m.is_available).map((m) => <option key={m.id} value={m.id}>{m.name}, ₹{m.price}</option>)}
+            </select>
+          </label>
+        )}
+        {kind && <Field label="On orders above (₹)" name="min" type="number" min={0} max={2000} required defaultValue={d.kind === kind ? d.min : 299} />}
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {saved && <p role="status">{kind ? 'Your deal is live.' : 'Your deal has ended.'}</p>}
+      <div className="row"><button className="button" disabled={busy}>{kind ? 'Save deal' : r.deal ? 'End deal' : 'Save'}</button></div>
+    </form>
   );
 }
 

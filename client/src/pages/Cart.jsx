@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { Bill, QuantityControl, VegMark, closedText } from '../Bits.jsx';
 import { choicesText, lineKey, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
+import { useLoad } from '../hooks.js';
 import { usePlace } from '../place.jsx';
 
 function Coupons({ bill }) {
@@ -38,6 +39,40 @@ function Coupons({ bill }) {
         ))}
       </ul>
     </>
+  );
+}
+
+/** How close the cart is to the restaurant's own deal. */
+function DealHint({ bill, cart }) {
+  const { deal } = bill;
+  if (!deal || bill.deal_discount) return null;
+  const free = deal.kind === 'free_dish';
+  const freeInCart = free && cart.items.some((item) => item.id === deal.dish_id);
+  if (free && !freeInCart) return <p className="deal-hint">Add {deal.dish} to your cart: it is free on orders above ₹{deal.min}.</p>;
+  // A free dish counts on its own, so the rest of the food has to reach the minimum.
+  const short = deal.min - bill.subtotal + (free ? bill.lines.find((line) => line.id === deal.dish_id)?.price ?? 0 : 0);
+  return short > 0 && <p className="deal-hint">Add ₹{short} more to get {free ? `${deal.dish} free` : deal.text.replace(/ above ₹\d+$/, '')}.</p>;
+}
+
+/** Dishes that go with the cart, from menu sections it does not have yet. */
+function CompleteMeal({ cart }) {
+  const { add } = useCart();
+  const ids = [...new Set(cart.items.map((item) => item.id))].join(',');
+  const { data } = useLoad(`/restaurants/${cart.restaurantId}/suggestions?items=${ids}`);
+  if (!data?.length) return null;
+  return (
+    <section className="complete-meal" aria-labelledby="complete-title">
+      <h2 id="complete-title">Complete your meal</h2>
+      <ul>
+        {data.map((dish) => (
+          <li key={dish.id}>
+            {dish.image && <img src={dish.image} alt="" width="96" height="72" loading="lazy" />}
+            <span className="grow"><VegMark isVeg={dish.is_veg} /> {dish.name}<br /><small>₹{dish.price}</small></span>
+            <button className="button secondary" aria-label={`Add ${dish.name}`} onClick={() => add({ id: cart.restaurantId, name: cart.restaurantName }, dish)}>Add</button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -76,6 +111,8 @@ export default function Cart() {
               </li>
             ))}
           </ul>
+          {bill && <DealHint bill={bill} cart={cart} />}
+          <CompleteMeal cart={cart} />
         </section>
         <aside className="panel">
           <h2>Coupon</h2>

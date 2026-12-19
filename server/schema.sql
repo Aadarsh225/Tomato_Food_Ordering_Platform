@@ -373,3 +373,12 @@ CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, id 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS tip_after INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
 ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support', 'gift_sent', 'gift', 'tip'));
+
+-- A restaurant's own deal, taken off automatically. The restaurant pays for it, so it comes off its payout.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_kind TEXT CHECK (deal_kind IN ('percent', 'flat', 'free_dish'));
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_amount INTEGER;
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_max INTEGER;
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_min INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_dish_id INTEGER REFERENCES menu_items ON DELETE SET NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS deal_discount INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS deal_text TEXT;

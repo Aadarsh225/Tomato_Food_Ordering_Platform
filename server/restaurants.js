@@ -3,6 +3,7 @@ import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId } from './input.js';
 import { MENU_COLUMNS } from './menu.js';
+import { DEAL } from './deals.js';
 import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
 import { HOURS, OPEN_NOW } from './schedule.js';
 
@@ -12,7 +13,7 @@ export const restaurantRoutes = Router();
 const columns = `r.id, r.name, r.cuisines, r.area, r.image, r.eta_minutes, r.cost_for_two, r.pure_veg, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders,
   ${HOURS}, r.packaging_fee, r.lat, r.lng, ${restaurantRating},
   (SELECT json_build_object('code', c.code, 'description', c.description, 'percent_off', c.percent_off, 'max_discount', c.max_discount)
-   FROM coupons c WHERE c.restaurant_id = r.id AND c.is_active ORDER BY c.max_discount DESC, c.code LIMIT 1) AS offer`;
+   FROM coupons c WHERE c.restaurant_id = r.id AND c.is_active ORDER BY c.max_discount DESC, c.code LIMIT 1) AS offer, ${DEAL}`;
 
 const CUISINES = (table) => `regexp_split_to_array(lower(trim(${table}.cuisines)), '\\s*,\\s*')`;
 /** SQL that is true when every word in $1 appears in the given text. */
@@ -98,6 +99,24 @@ restaurantRoutes.get('/suggest', async (req, res) => {
      ) found
      ORDER BY position($1 IN lower(name)) = 1 DESC, length(name), name LIMIT 8`,
     [q, veg],
+  );
+  res.json(rows);
+});
+
+// "Complete your meal": popular dishes from menu sections not yet in the cart. Dishes with sizes are left out,
+// so each one can be added with a single tap.
+restaurantRoutes.get('/:id/suggestions', async (req, res) => {
+  if (!isId(req.params.id)) throw new HttpError(404, 'Restaurant not found.');
+  const inCart = String(req.query.items ?? '').split(',').filter(isId).slice(0, 30).map(Number);
+  const { rows } = await query(
+    `SELECT ${MENU_COLUMNS} FROM menu_items
+     WHERE restaurant_id = $1 AND is_available AND (sizes IS NULL OR jsonb_array_length(sizes) = 0) AND id <> ALL($2::int[])
+       AND lower(category) NOT IN (SELECT lower(c.category) FROM menu_items c WHERE c.id = ANY($2::int[]))
+     ORDER BY (SELECT coalesce(sum(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+               WHERE oi.menu_item_id = menu_items.id AND o.status NOT IN ('cancelled', 'awaiting_payment') AND o.created_at > now() - interval '30 days') DESC,
+       is_bestseller DESC, price, id
+     LIMIT 4`,
+    [req.params.id, inCart],
   );
   res.json(rows);
 });

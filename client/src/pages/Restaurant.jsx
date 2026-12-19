@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, Leaf, MapPin, Search } from 'lucide-react';
+import { ArrowLeft, BadgePercent, Clock, Leaf, MapPin, Search } from 'lucide-react';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -70,6 +70,7 @@ function MenuItem({ item, restaurant }) {
         <p className="tags">
           <VegMark isVeg={item.is_veg} />
           {item.is_bestseller && <span className="bestseller">Bestseller</span>}
+          {restaurant.deal?.dish_id === item.id && <span className="free-tag">Free above ₹{restaurant.deal.min}</span>}
         </p>
         <h3>{item.name}</h3>
         <p className="price">{item.sizes.length > 0 && 'From '}₹{item.price}</p>
@@ -192,6 +193,7 @@ export default function Restaurant() {
             {r.opens_at !== r.closes_at && <span>{hoursText(r)}</span>}
             {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> Pure veg</span>}
           </p>
+          {r.deal && <p className="offer-line deal-line"><BadgePercent size={18} aria-hidden /><span><strong>{r.deal.text}</strong>, taken off at checkout, no code needed</span></p>}
           {r.offer && <p className="offer-line">{r.offer.description}. Use code <strong>{r.offer.code}</strong></p>}
           {!r.is_open && <p className="closed-note">{closedText(r)}. {r.taking_orders ? 'You can order now and book a delivery for later.' : 'You can still look through the menu.'}</p>}
         </div>
