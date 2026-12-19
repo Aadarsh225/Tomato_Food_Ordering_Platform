@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { weekOfEarnings } from './agent-earnings.js';
+import { CASH_LIMIT, cashInHand, depositCash } from './cash.js';
 import { requireRole } from './auth.js';
 import { unreadBy } from './chat.js';
 import { query, transaction } from './db.js';
@@ -26,7 +27,7 @@ const TODAY = "date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE
 agentRoutes.get('/', async (req, res) => {
   const me = req.user.id;
   const [agent, delivery, history, earnings, incentives] = await Promise.all([
-    query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating FROM users WHERE id = $1`, [me]),
+    query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash FROM users WHERE id = $1`, [me]),
     query(
       `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by,
          o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
@@ -52,7 +53,7 @@ agentRoutes.get('/', async (req, res) => {
     todaysIncentives({ query }, me),
   ]);
 
-  const { is_online, rating, lat, lng } = agent.rows[0];
+  const { is_online, rating, lat, lng, cash } = agent.rows[0];
   // The customer's name, phone and full address stay hidden until the agent accepts.
   const offers = is_online && !delivery.rows.length
     ? await query(
@@ -62,8 +63,9 @@ agentRoutes.get('/', async (req, res) => {
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
        WHERE o.status = ANY($2) AND o.agent_id IS NULL AND (o.offered_to IS NULL OR o.offered_to = $1)
          AND NOT EXISTS (SELECT 1 FROM order_rejections j WHERE j.order_id = o.id AND j.agent_id = $1 AND NOT j.missed)
+         AND (o.payment_method <> 'cod' OR $3)
        ORDER BY o.offered_to IS NULL, o.id LIMIT 20`,
-      [me, OFFERABLE],
+      [me, OFFERABLE, cash < CASH_LIMIT],
     )
     : { rows: [] };
   const offerList = offers.rows.map(({ lat: fromLat, lng: fromLng, ...offer }) => ({
@@ -74,7 +76,14 @@ agentRoutes.get('/', async (req, res) => {
   }));
   const [current] = delivery.rows;
   if (current) current.tracking = await trackingFor(current.id);
-  res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives });
+  res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives, cash: { in_hand: cash, limit: CASH_LIMIT } });
+});
+
+/** A demo deposit of all the cash the agent holds. */
+agentRoutes.post('/cash/deposit', async (req, res) => {
+  const amount = await transaction((db) => depositCash(db, req.user.id));
+  notifyChange();
+  res.json({ amount });
 });
 
 agentRoutes.get('/earnings', async (req, res) => res.json(await weekOfEarnings(req.user.id, Number(req.query.weeksAgo ?? 0))));
@@ -113,6 +122,10 @@ agentRoutes.post('/orders/:id/accept', async (req, res) => {
     const agent = await lockAgent(db, req.user.id);
     if (!agent.is_online) throw new HttpError(409, 'Go online to accept orders.');
     if (agent.isBusy) throw new HttpError(409, 'Finish your current delivery first.');
+    if (order.payment_method === 'cod') {
+      const { rows: [{ cash }] } = await db.query(`SELECT ${cashInHand('$1::int')} AS cash`, [agent.id]);
+      if (cash >= CASH_LIMIT) throw new HttpError(409, `You are holding ₹${cash} in cash. Deposit it before taking cash orders.`);
+    }
     await db.query('UPDATE orders SET agent_id = $1, offered_to = NULL, offer_expires_at = NULL, agent_earning = $2 WHERE id = $3', [agent.id, agentEarning(order.distance_km) + order.tip + order.agent_bonus, order.id]);
     return order.customer_id;
   });

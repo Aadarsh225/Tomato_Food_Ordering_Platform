@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { adminCatalogRoutes } from './admin-catalog.js';
 import { adminDashboardRoutes } from './admin-dashboard.js';
 import { adminOrderRoutes } from './admin-orders.js';
+import { cashInHand } from './cash.js';
 import { adminBannerRoutes, adminReportRoutes } from './admin-reports.js';
 import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
@@ -26,7 +27,7 @@ adminRoutes.use(adminCatalogRoutes);
 
 const agentColumns = `id, name, email, phone, vehicle, status, is_online, lat, lng, created_at,
   EXISTS (SELECT 1 FROM orders o WHERE o.agent_id = users.id AND o.status NOT IN ('delivered', 'cancelled')) AS is_busy,
-  ${agentRating('users.id')} AS rating`;
+  ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash_in_hand`;
 
 adminRoutes.get('/agents', async (req, res) => {
   const { rows } = await query(

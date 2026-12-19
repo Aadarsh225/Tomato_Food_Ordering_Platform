@@ -436,3 +436,12 @@ ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS calories INTEGER CHECK (calories
 
 -- A secret link anyone can use to follow an order while it is on its way, without logging in.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS share_token TEXT UNIQUE;
+
+-- Cash an agent collected on cash-on-delivery orders and then paid in to Tomato.
+CREATE TABLE IF NOT EXISTS agent_deposits (
+  id         SERIAL PRIMARY KEY,
+  agent_id   INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  amount     INTEGER NOT NULL CHECK (amount > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS agent_deposits_agent_idx ON agent_deposits (agent_id);

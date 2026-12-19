@@ -773,3 +773,8 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .insight { margin: 1rem 0 0; padding-top: .8rem; border-top: 1px solid var(--line); }
 /* Seven day labels do not fit side by side on a phone, so every other one is left out. */
 @media (max-width: 480px) { .chart .day.odd { display: none; } }
+
+/* Day 42: agent cash in hand */
+.cash { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.5rem; margin-block: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--line); border-radius: 12px; }
+.cash p { margin: 0; }
+.cash.full { border-color: var(--fill); border-left-width: 4px; }

@@ -39,7 +39,7 @@ export default function AdminAgents() {
       {agents?.length > 0 && (
         <div className="table-scroll">
           <table className="stack">
-            <thead><tr><th>Name</th><th>Contact</th><th>Vehicle</th><th>Rating</th><th>Applied</th><th>Status</th><th>Action</th></tr></thead>
+            <thead><tr><th>Name</th><th>Contact</th><th>Vehicle</th><th>Rating</th><th>Cash in hand</th><th>Applied</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
               {agents.map((a) => (
                 <tr key={a.id}>
@@ -47,6 +47,7 @@ export default function AdminAgents() {
                   <td data-label="Contact">{a.phone}<br /><small>{a.email}</small></td>
                   <td data-label="Vehicle">{a.vehicle}</td>
                   <td data-label="Rating"><Rating value={a.rating} /></td>
+                  <td data-label="Cash in hand">₹{a.cash_in_hand.toLocaleString('en-IN')}{a.cash_in_hand >= 2500 && <><br /><small>Over the limit</small></>}</td>
                   <td data-label="Applied">{new Date(a.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
                   <td data-label="Status"><span className={`status ${a.status}`}>{statusLabels[a.status]}</span>{a.status === 'active' && <><br /><small>{a.is_busy ? 'On a delivery' : a.is_online ? 'Online' : 'Offline'}</small></>}</td>
                   <td data-label="Action" className="actions">

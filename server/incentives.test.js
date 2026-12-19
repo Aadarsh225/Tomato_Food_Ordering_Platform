@@ -74,6 +74,8 @@ test('daily goals pay a bonus once each, and rush-hour pay is added to the deliv
 
   // The second goal, reached through an admin completing the delivery.
   await deliveredEarlier(4);
+  // Nine cash orders are past the cash limit, so the agent pays the cash in before taking another.
+  assert.equal((await agent('POST', '/agent/cash/deposit')).status, 200);
   const tenth = await pickedUp();
   assert.equal((await admin('POST', `/admin/orders/${tenth}/complete`)).status, 204);
   const { rows } = await pool.query('SELECT goal, amount FROM agent_bonuses WHERE agent_id = $1 ORDER BY goal', [agentId]);

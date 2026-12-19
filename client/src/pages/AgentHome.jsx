@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { clock, formatSlot, formatTime, paymentText, statusLabels } from '../Bits.jsx';
 import { formatKm } from '../geo.js';
 import Delivery from '../Delivery.jsx';
+import DemoPay from '../DemoPay.jsx';
 import Heading from '../Heading.jsx';
 import PinPicker from '../PinPicker.jsx';
 import { useLiveReload } from '../live.jsx';
@@ -126,7 +127,7 @@ function Dashboard() {
   }
 
   if (!data) return loadError ? <p className="notice error" role="alert">{loadError}</p> : <p className="notice" role="status">Loading…</p>;
-  const { is_online: online, rating, position, delivery, offers, history, earnings, incentives } = data;
+  const { is_online: online, rating, position, delivery, offers, history, earnings, incentives, cash } = data;
   return (
     <div className="agent">
       <div className="agent-head">
@@ -141,6 +142,7 @@ function Dashboard() {
         {rating !== null && <span>Your rating <Rating value={rating} /></span>}
       </p>
       <Incentives incentives={incentives} />
+      <CashInHand cash={cash} onDeposit={load} />
       {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
 
       {delivery ? <Delivery delivery={delivery} busy={busy} act={act} /> : (
@@ -163,6 +165,24 @@ function Dashboard() {
         </ul>
       </section>
     </div>
+  );
+}
+
+const money = (n) => `₹${n.toLocaleString('en-IN')}`;
+
+/** Cash collected at the door. Past the limit, cash orders stop until it is deposited. */
+function CashInHand({ cash: { in_hand: amount, limit }, onDeposit }) {
+  const [paying, setPaying] = useState(false);
+  if (amount <= 0) return null;
+  const full = amount >= limit;
+  return (
+    <section className={full ? 'cash full' : 'cash'} aria-label="Cash in hand">
+      <p><strong>Cash in hand: {money(amount)}</strong><br />
+        {full ? `You have reached the ${money(limit)} limit, so you are not offered cash orders. Deposit it to get them again.`
+          : `Deposit it before it reaches ${money(limit)} to keep getting cash orders.`}</p>
+      <button className={full ? 'button' : 'button secondary'} onClick={() => setPaying(true)}>Deposit {money(amount)}</button>
+      {paying && <DemoPay amount={amount} what="Deposit cash from your deliveries" onPay={() => api('/agent/cash/deposit', { method: 'POST' }).then(onDeposit)} onClose={() => setPaying(false)} />}
+    </section>
   );
 }
 
