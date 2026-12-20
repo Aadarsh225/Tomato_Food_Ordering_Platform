@@ -61,7 +61,9 @@ kitchenRoutes.get('/history', async (req, res) => {
 // Weeks run Monday to Sunday in India. Food sales are the menu prices, less the restaurant's own deal and the half
 // taken off a rescued order; other discounts are Tomato's. Packaging charges go to the restaurant in full.
 // Dining is bills paid at the table, less the restaurant's dining discount; Gold's extra is Tomato's.
-export const SALES = "coalesce(sum(o.subtotal - o.deal_discount - CASE WHEN o.rescued_from IS NOT NULL THEN o.discount ELSE 0 END), 0)::int";
+// Dishes that ran out and were removed are taken off, at their menu price.
+export const SALES = `coalesce(sum(o.subtotal - o.deal_discount - CASE WHEN o.rescued_from IS NOT NULL THEN o.discount ELSE 0 END
+  - (SELECT coalesce(sum(x.price * x.quantity), 0) FROM order_items x WHERE x.order_id = o.id AND x.ran_out = 'removed')), 0)::int`;
 export const PACKAGING = "coalesce(sum((SELECT sum((f->>'amount')::int) FROM jsonb_array_elements(o.fees) f WHERE f->>'name' = 'Packaging')), 0)::int";
 /** What a restaurant is paid, from its sales, dining bills and packaging. */
 export function payout(row) {
@@ -177,6 +179,7 @@ async function changeOrder(req, res, stages, change) {
   });
   notifyChange(customerId);
   res.status(204).end();
+  return customerId;
 }
 
 /** Starts cooking. An admin may already have confirmed the order. */
@@ -205,8 +208,26 @@ kitchenRoutes.post('/orders/:id/more-time', async (req, res) => {
     db.query('UPDATE orders SET ready_by = greatest(ready_by, now()) + make_interval(mins => $1) WHERE id = $2', [minutes, order.id]));
 });
 
+/** Tells the customer a dish has run out, and takes it off the menu. The customer chooses to drop it or cancel. */
+kitchenRoutes.post('/orders/:id/items/:item/ran-out', async (req, res) => {
+  if (!isId(req.params.item)) throw new HttpError(404, 'That dish is not in this order.');
+  let dish;
+  const customerId = await changeOrder(req, res, ['placed', 'confirmed', 'preparing'], async (db, order) => {
+    const { rows: [line] } = await db.query(
+      "UPDATE order_items SET ran_out = 'waiting' WHERE id = $1 AND order_id = $2 AND ran_out IS NULL RETURNING name, menu_item_id",
+      [req.params.item, order.id],
+    );
+    if (!line) throw new HttpError(409, 'That dish is not in this order, or has already been marked.');
+    if (line.menu_item_id) await db.query('UPDATE menu_items SET is_available = FALSE WHERE id = $1 AND restaurant_id = $2', [line.menu_item_id, req.restaurant.id]);
+    dish = line.name;
+  });
+  notifyUser(customerId, { title: `${dish} has run out`, body: `${req.restaurant.name} cannot make it. Remove it and get your money back, or cancel the order.`, url: `/orders/${req.params.id}` });
+});
+
 kitchenRoutes.post('/orders/:id/ready', async (req, res) => {
   await changeOrder(req, res, ['preparing'], async (db, order) => {
+    const { rowCount: waiting } = await db.query("SELECT 1 FROM order_items WHERE order_id = $1 AND ran_out = 'waiting'", [order.id]);
+    if (waiting) throw new HttpError(409, 'The customer has not said what to do about the dish that ran out yet.');
     await db.query("UPDATE orders SET status = 'ready' WHERE id = $1", [order.id]);
     await addEvent(db, order.id, 'ready', KITCHEN_MESSAGES.ready);
   });

@@ -29,7 +29,7 @@ export default function Invoice() {
       </dl>
       <table className="compact">
         <thead><tr><th>Dish</th><th>Quantity</th><th>Price</th><th>Amount</th></tr></thead>
-        <tbody>{o.items.map((i) => <tr key={i.id}><td>{i.name}</td><td>{i.quantity}</td><td>₹{i.price}</td><td>₹{i.price * i.quantity}</td></tr>)}</tbody>
+        <tbody>{o.items.map((i) => <tr key={i.id}><td>{i.name}{i.ran_out && ' (ran out, refunded)'}</td><td>{i.quantity}</td><td>₹{i.price}</td><td>₹{i.price * i.quantity}</td></tr>)}</tbody>
       </table>
       <Bill bill={o} />
     </div>

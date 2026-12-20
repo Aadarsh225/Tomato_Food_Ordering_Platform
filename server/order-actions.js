@@ -14,7 +14,7 @@ export const KITCHEN_MESSAGES = {
 };
 
 /** SQL for an order's dishes. Each name includes its choices, as in "Margherita (Large, Olives)". */
-export const ITEMS = `(SELECT json_agg(json_build_object('id', i.id, 'dish_id', i.menu_item_id, 'dish', i.name, 'price', i.price, 'quantity', i.quantity, 'is_veg', i.is_veg,
+export const ITEMS = `(SELECT json_agg(json_build_object('id', i.id, 'dish_id', i.menu_item_id, 'dish', i.name, 'price', i.price, 'quantity', i.quantity, 'is_veg', i.is_veg, 'ran_out', i.ran_out,
     'name', i.name || coalesce(' (' || nullif(concat_ws(', ', i.size, nullif(array_to_string(i.addons, ', '), '')), '') || ')', '')) ORDER BY i.id)
   FROM order_items i WHERE i.order_id = o.id) AS items`;
 
@@ -42,6 +42,26 @@ export async function lockAgent(db, id) {
 
 export const addEvent = (db, orderId, status, message) =>
   db.query('INSERT INTO order_events (order_id, status, message) VALUES ($1, $2, $3)', [orderId, status, message]);
+
+/**
+ * Takes the dishes the customer agreed to drop off the order and puts what they paid for them in their wallet: each
+ * dish's share of the food after discounts, plus its tax. Delivery and fees stay, as the order still comes.
+ */
+export async function removeRanOut(db, order) {
+  const { rows: [{ removed, left }] } = await db.query(
+    `SELECT coalesce(sum(price * quantity) FILTER (WHERE ran_out = 'waiting'), 0)::int AS removed, count(*) FILTER (WHERE ran_out IS NULL)::int AS left
+     FROM order_items WHERE order_id = $1`,
+    [order.id],
+  );
+  if (!removed) throw new HttpError(409, 'There is nothing to remove from this order.');
+  if (!left) throw new HttpError(409, 'Every dish in this order has run out, so it can only be cancelled.');
+  const food = order.subtotal - order.deal_discount - order.discount - order.gold_discount + order.tax;
+  const refund = Math.round((removed * food) / order.subtotal);
+  await db.query("UPDATE order_items SET ran_out = 'removed' WHERE order_id = $1 AND ran_out = 'waiting'", [order.id]);
+  await db.query('UPDATE orders SET items_refund = items_refund + $1 WHERE id = $2', [refund, order.id]);
+  if (refund > 0) await addEntry(db, order.customer_id, refund, 'refund', order.id);
+  return refund;
+}
 
 /** A Razorpay payment is sent back by payments.js. Anything else that was paid goes to the customer's wallet. */
 export async function cancelOrder(db, orderId, reason) {

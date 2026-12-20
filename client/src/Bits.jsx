@@ -38,6 +38,7 @@ export function Bill({ bill }) {
       {bill.tip > 0 && <><dt>Tip for the delivery agent</dt><dd>₹{bill.tip}</dd></>}
       <dt className="total">Total</dt><dd className="total">₹{bill.total + bill.wallet_used}</dd>
       {bill.wallet_used > 0 && <><dt>From your wallet</dt><dd className="saving">−₹{bill.wallet_used}</dd><dt className="total">To pay</dt><dd className="total">₹{bill.total}</dd></>}
+      {bill.items_refund > 0 && <><dt>Refunded to your wallet for dishes that ran out</dt><dd className="saving">−₹{bill.items_refund}</dd></>}
       {bill.gold_saved > 0 && <dt className="gold-note">Gold saved you ₹{bill.gold_saved} on this order</dt>}
       {bill.gold_could_save > 0 && <dt className="gold-note"><Link to="/gold">Tomato Gold</Link> would save you ₹{bill.gold_could_save} on this order</dt>}
     </dl>

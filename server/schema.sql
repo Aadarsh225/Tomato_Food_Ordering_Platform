@@ -448,3 +448,7 @@ CREATE INDEX IF NOT EXISTS agent_deposits_agent_idx ON agent_deposits (agent_id)
 
 -- How far a restaurant delivers, in a straight line from its pin.
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS delivery_km INTEGER NOT NULL DEFAULT 12 CHECK (delivery_km BETWEEN 1 AND 30);
+
+-- A dish the kitchen ran out of after the order came in: waiting for the customer's answer, or removed and refunded.
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS ran_out TEXT CHECK (ran_out IN ('waiting', 'removed'));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS items_refund INTEGER NOT NULL DEFAULT 0;

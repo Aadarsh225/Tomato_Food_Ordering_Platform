@@ -24,6 +24,9 @@ const OPEN = "o.status = 'cancelled' AND o.rescue_until > now() AND NOT EXISTS (
  */
 export async function offerRescue(db, order) {
   if (!['preparing', 'ready'].includes(order.status)) return false;
+  // The kitchen cannot make the whole order again.
+  const { rowCount: ranOut } = await db.query('SELECT 1 FROM order_items WHERE order_id = $1 AND ran_out IS NOT NULL', [order.id]);
+  if (ranOut) return false;
   await db.query(`UPDATE orders SET rescue_until = now() + make_interval(mins => $1), rescue_price = $2 WHERE id = $3`, [MINUTES, rescuePrice(order.subtotal), order.id]);
   return true;
 }

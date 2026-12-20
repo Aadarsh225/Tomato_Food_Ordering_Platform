@@ -136,7 +136,7 @@ export default function Delivery({ delivery: d, busy, act }) {
         ))}
       <dl className="details">
         <dt>Order</dt><dd>#{d.id}</dd>
-        <dt>Items</dt><dd>{d.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</dd>
+        <dt>Items</dt><dd>{d.items.filter((i) => i.ran_out !== 'removed').map((i) => `${i.quantity} × ${i.name}`).join(', ')}</dd>
         <dt>Pick up from</dt><dd>{d.restaurant_name}, {d.restaurant_area}</dd>
         <dt>Deliver to</dt><dd>{receiver.name}{d.recipient_name && `, ordered by ${d.customer_name}`}<br />{d.address}, {d.area}</dd>
         <dt>Payment</dt><dd>{paymentText(d)}</dd>

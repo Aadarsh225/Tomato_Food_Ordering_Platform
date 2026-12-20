@@ -7,7 +7,7 @@ import { HttpError } from './errors.js';
 import { isId, readInt, text } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
 import { receiveCustomerPhoto } from './menu.js';
-import { ITEMS, addEvent, cancelOrder, lockOrder } from './order-actions.js';
+import { ITEMS, addEvent, cancelOrder, lockOrder, removeRanOut } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
 import { MAX_TIP, availableDishes, priceCart, priceItem } from './pricing.js';
 import { requireRateable, saveReview } from './reviews.js';
@@ -143,7 +143,7 @@ orderRoutes.post('/', async (req, res) => {
 
 const orderSelect = `
   SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.deal_discount, o.deal_text, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,
-    o.distance_km, o.delivery_fee, o.fees, o.tax, o.tip, o.tip_after, o.total, o.coupon_code, o.rescued_from, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
+    o.distance_km, o.delivery_fee, o.fees, o.tax, o.tip, o.tip_after, o.total, o.items_refund, o.coupon_code, o.rescued_from, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.eta_minutes, o.ready_by, o.scheduled_for,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,
     ${ITEMS}, ${unreadBy('customer')},
@@ -228,6 +228,23 @@ orderRoutes.post('/:id/cancel', async (req, res) => {
   });
   notifyChange(req.user.id);
   res.status(204).end();
+});
+
+/** The customer's answer when a dish has run out: drop it for a refund, or cancel the whole order. */
+orderRoutes.post('/:id/ran-out', async (req, res) => {
+  const { answer } = req.body ?? {};
+  if (!['remove', 'cancel'].includes(answer)) throw new HttpError(400, 'Choose to remove the dish or cancel the order.');
+  const refund = await transaction(async (db) => {
+    await lockCustomer(db, req.user.id);
+    const order = await lockMyOrder(db, req);
+    const { rowCount: waiting } = await db.query("SELECT 1 FROM order_items WHERE order_id = $1 AND ran_out = 'waiting'", [order.id]);
+    if (!waiting || !['placed', 'confirmed', 'preparing'].includes(order.status)) throw new HttpError(409, 'This order has already moved on. The page is now up to date.');
+    if (answer === 'remove') return removeRanOut(db, order);
+    await cancelOrder(db, order.id, 'A dish ran out and you cancelled the order');
+    return 0;
+  });
+  notifyChange(req.user.id);
+  res.json({ refund });
 });
 
 const TIP_DAYS = 7;

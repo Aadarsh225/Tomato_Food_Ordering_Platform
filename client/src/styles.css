@@ -778,3 +778,13 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .cash { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.5rem; margin-block: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--line); border-radius: 12px; }
 .cash p { margin: 0; }
 .cash.full { border-color: var(--fill); border-left-width: 4px; }
+
+/* Day 45: a dish runs out after ordering */
+.ran-out-ask { margin-bottom: 1.5rem; padding: 1rem 1.2rem; border: 1px solid var(--fill); border-left-width: 4px; border-radius: 12px; }
+.ran-out-ask h2 { margin: 0 0 .4rem; font-size: 1.15rem; }
+.ran-out-ask p { margin: .4rem 0; }
+.lines .ran-out .grow, .lines .ran-out .amount { color: var(--muted); }
+.lines .ran-out .amount { text-decoration: line-through; }
+.ticket small { color: var(--muted); }
+.ticket .link { margin-left: .5rem; }
+.ran-out-ask .actions { display: flex; flex-wrap: wrap; gap: .6rem; }

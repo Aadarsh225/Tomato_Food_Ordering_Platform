@@ -70,7 +70,19 @@ function Order({ order: o, reasons, now, reload }) {
       {!o.is_due && <p>You can start it from {formatSlot(o.starts_at)}.</p>}
       {isNew && o.is_due && !o.scheduled_for && <p>{age ? `Ordered ${age} min ago` : 'Ordered just now'}</p>}
       {o.status === 'preparing' && <CookingTime readyBy={o.ready_by} now={now} />}
-      <ul className="ticket">{o.items.map((i) => <li key={i.id}><strong>{i.quantity} ×</strong> {i.name}</li>)}</ul>
+      <ul className="ticket">
+        {o.items.map((i) => (
+          <li key={i.id}>
+            {i.ran_out === 'removed' ? <s><strong>{i.quantity} ×</strong> {i.name}</s> : <><strong>{i.quantity} ×</strong> {i.name}</>}
+            {i.ran_out === 'waiting' && <small> Ran out. Waiting for {o.customer_name} to answer.</small>}
+            {i.ran_out === 'removed' && <small> Ran out, removed</small>}
+            {!i.ran_out && o.status !== 'ready' && (
+              <button className="link" disabled={busy} aria-label={`${i.name} ran out, order ${o.id}`}
+                onClick={() => confirm(`Tell ${o.customer_name} that ${i.name} has run out? It will also be marked sold out on your menu.`) && act(`items/${i.id}/ran-out`)}>Ran out</button>
+            )}
+          </li>
+        ))}
+      </ul>
       {o.note && <p className="note">Note: {o.note}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {isNew && <NewOrderActions order={o} reasons={reasons} busy={busy} act={act} />}

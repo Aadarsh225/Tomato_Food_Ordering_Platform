@@ -132,6 +132,27 @@ function arrivalText(order, agent, now) {
   return now < due ? `Expected around ${clock(due)}` : 'This is taking longer than usual. Thanks for waiting.';
 }
 
+/** Asks what to do when the kitchen has run out of a dish: drop it for a refund, or cancel the order. */
+function RanOut({ order, onDone }) {
+  const { busy, error, run } = useAction();
+  const gone = order.items.filter((i) => i.ran_out === 'waiting');
+  if (!gone.length || !['placed', 'confirmed', 'preparing'].includes(order.status)) return null;
+  const allGone = order.items.every((i) => i.ran_out);
+  const names = gone.map((i) => i.dish).join(' and ');
+  const answer = (choice) => run(async () => { await api(`/orders/${order.id}/ran-out`, { method: 'POST', body: { answer: choice } }); await onDone(); });
+  return (
+    <section className="ran-out-ask" aria-labelledby="ran-out-title">
+      <h2 id="ran-out-title">{order.restaurant_name} has run out of {names}</h2>
+      <p>{allGone ? 'Nothing else is left in this order, so it can only be cancelled. Anything you paid comes back.' : `Remove ${gone.length === 1 ? 'it' : 'them'} and get what you paid for ${gone.length === 1 ? 'it' : 'them'} back in your wallet, or cancel the whole order.`}</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <p className="actions">
+        {!allGone && <button className="button" disabled={busy} onClick={() => answer('remove')}>Remove and get a refund</button>}
+        <button className={allGone ? 'button' : 'button secondary'} disabled={busy} onClick={() => answer('cancel')}>Cancel the order</button>
+      </p>
+    </section>
+  );
+}
+
 /** Makes a link that family or friends can open to follow the order without logging in. */
 function ShareTracking({ order }) {
   const [link, setLink] = useState('');
@@ -223,6 +244,7 @@ export function OrderDetails() {
       {(actionError || error) && <p className="error" role="alert">{actionError || error}</p>}
       <div className="split">
         <section>
+          <RanOut order={o} onDone={reload} />
           {active && <p className="arrival">{arrivalText(o, agent, now)}</p>}
           {active && o.tracking && <TrackMap tracking={o.tracking} agent={agent} />}
           {o.status === 'cancelled'
@@ -266,7 +288,13 @@ export function OrderDetails() {
         <aside className="panel">
           <h2><Link to={`/restaurants/${o.restaurant_id}`}>{o.restaurant_name}</Link></h2>
           <ul className="lines">
-            {o.items.map((i) => <li key={i.id}><VegMark isVeg={i.is_veg} /><span className="grow">{i.quantity} × {i.name}</span><span className="amount">₹{i.price * i.quantity}</span></li>)}
+            {o.items.map((i) => (
+              <li key={i.id} className={i.ran_out ? 'ran-out' : undefined}>
+                <VegMark isVeg={i.is_veg} />
+                <span className="grow">{i.quantity} × {i.name}{i.ran_out && <><br /><small>{i.ran_out === 'removed' ? 'Ran out, refunded' : 'Ran out'}</small></>}</span>
+                <span className="amount">₹{i.price * i.quantity}</span>
+              </li>
+            ))}
           </ul>
           <Bill bill={o} />
         </aside>
