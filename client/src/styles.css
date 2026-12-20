@@ -788,3 +788,9 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .ticket small { color: var(--muted); }
 .ticket .link { margin-left: .5rem; }
 .ran-out-ask .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+
+/* Day 47: agent shifts */
+.shift-day { margin-block: 1.5rem; }
+.shift-day h2 { margin-bottom: .3rem; }
+.shift-day .mine small { color: var(--leaf); font-weight: 600; }
+.shift-note { margin: .8rem 0; }

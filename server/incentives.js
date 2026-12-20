@@ -4,7 +4,7 @@ export const PEAK = { amount: Number(process.env.PEAK_PAY ?? 15), hours: [[12, 1
 export const GOALS = [{ deliveries: 5, bonus: 50 }, { deliveries: 10, bonus: 100 }];
 
 const INDIA_MINUTES = 330;
-const indiaHour = (date) => (((date.getTime() / 60_000 + INDIA_MINUTES) % 1440) + 1440) % 1440 / 60;
+export const indiaHour = (date) => (((date.getTime() / 60_000 + INDIA_MINUTES) % 1440) + 1440) % 1440 / 60;
 export const peakPay = (date, amount = PEAK.amount) => (peakUntil(date) === null ? 0 : amount);
 /** The end of the rush now going on, as an hour in India, or null. */
 export const peakUntil = (date) => PEAK.hours.find(([from, to]) => indiaHour(date) >= from && indiaHour(date) < to)?.[1] ?? null;

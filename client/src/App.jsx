@@ -19,6 +19,7 @@ import AdminRestaurant from './pages/AdminRestaurant.jsx';
 import AdminRestaurants from './pages/AdminRestaurants.jsx';
 import AdminAgents from './pages/AdminAgents.jsx';
 import AgentEarnings from './pages/AgentEarnings.jsx';
+import AgentShifts from './pages/AgentShifts.jsx';
 import AgentHome from './pages/AgentHome.jsx';
 import Cart from './pages/Cart.jsx';
 import Checkout from './pages/Checkout.jsx';
@@ -64,7 +65,7 @@ function Layout() {
           {homeFor(user) === '/' && <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>}
           {user?.role === 'customer' && <><Link className="wide-only" to="/dining">Dining</Link><Link className="wide-only" to="/gold">Gold</Link><Link className="wide-only" to="/wallet">Wallet</Link><Link to="/orders">Orders</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
           {user?.role === 'agent' && (user.status === 'active'
-            ? <><NavLink to="/agent" end>Orders</NavLink><NavLink to="/agent/earnings">Earnings</NavLink></>
+            ? <><NavLink to="/agent" end>Orders</NavLink><NavLink className="wide-only" to="/agent/shifts">Shifts</NavLink><NavLink to="/agent/earnings">Earnings</NavLink></>
             : <span className="role">Delivery agent</span>)}
           {user?.role === 'restaurant' && <span className="role">Restaurant</span>}
           {user?.role === 'admin' && <span className="role">Admin</span>}
@@ -163,7 +164,7 @@ export default function App() {
               <Route path="orders/:id/invoice" element={<Invoice />} />
               <Route path="orders/:id/help" element={<OrderHelp />} />
             </Route>
-            <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /><Route path="agent/earnings" element={<AgentEarnings />} /></Route>
+            <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /><Route path="agent/shifts" element={<AgentShifts />} /><Route path="agent/earnings" element={<AgentEarnings />} /></Route>
             <Route path="kitchen" element={<RequireRole role="restaurant" />}>
               <Route element={<KitchenLayout />}>
                 <Route index element={<KitchenOrders />} />

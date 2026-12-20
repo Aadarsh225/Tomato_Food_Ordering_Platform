@@ -4,6 +4,7 @@ import { distanceKm } from './geo.js';
 import { notifyChange } from './live.js';
 import { sendNotifications, tellOrdersDue } from './notify.js';
 import { OFFERABLE } from './order-actions.js';
+import { onShift, shiftNow } from './shifts.js';
 
 export const OFFER_SECONDS = 45;
 const CHECK_EVERY_MS = 2000;
@@ -21,17 +22,19 @@ export async function offerToNearest(db, orderId) {
     'SELECT r.lat, r.lng, o.payment_method FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1', [orderId],
   );
   const { rows: agents } = await db.query(
-    `SELECT u.id, u.lat, u.lng FROM users u
+    `SELECT u.id, u.lat, u.lng, ${onShift('u.id', '$4')} AS on_shift FROM users u
      WHERE u.role = 'agent' AND u.status = 'active' AND u.is_online
        AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.id <> $1 AND o.status NOT IN ('delivered', 'cancelled') AND u.id IN (o.agent_id, o.offered_to))
        AND NOT EXISTS (SELECT 1 FROM order_rejections j WHERE j.order_id = $1 AND j.agent_id = u.id)
        AND ($2 <> 'cod' OR ${cashInHand('u.id')} < $3)
      ORDER BY u.id`,
-    [orderId, restaurant.payment_method, CASH_LIMIT],
+    [orderId, restaurant.payment_method, CASH_LIMIT, shiftNow()?.key ?? null],
   );
   // Agents who have not said where they are come last.
   const far = (agent) => distanceKm(agent, restaurant) ?? Infinity;
-  const nearest = agents.reduce((best, agent) => (!best || far(agent) < far(best) ? agent : best), null);
+  // Agents on a booked shift come first.
+  const onShiftNow = agents.filter((agent) => agent.on_shift);
+  const nearest = (onShiftNow.length ? onShiftNow : agents).reduce((best, agent) => (!best || far(agent) < far(best) ? agent : best), null);
   await db.query(
     `UPDATE orders SET offered_to = $1, offer_expires_at = CASE WHEN $1::int IS NULL THEN NULL ELSE now() + make_interval(secs => $2) END WHERE id = $3`,
     [nearest?.id ?? null, OFFER_SECONDS, orderId],

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { clock, formatSlot, formatTime, paymentText, statusLabels } from '../Bits.jsx';
@@ -127,7 +128,7 @@ function Dashboard() {
   }
 
   if (!data) return loadError ? <p className="notice error" role="alert">{loadError}</p> : <p className="notice" role="status">Loading…</p>;
-  const { is_online: online, rating, position, delivery, offers, history, earnings, incentives, cash } = data;
+  const { is_online: online, rating, position, delivery, offers, history, earnings, incentives, cash, shift } = data;
   return (
     <div className="agent">
       <div className="agent-head">
@@ -142,6 +143,7 @@ function Dashboard() {
         {rating !== null && <span>Your rating <Rating value={rating} /></span>}
       </p>
       <Incentives incentives={incentives} />
+      <p className="shift-note">{shift ? <>You are on the <strong>{shift.label.toLowerCase()} shift</strong> until {hourText(shift.to)}, so you are offered orders first. <Link to="/agent/shifts">Your shifts</Link></> : <><Link to="/agent/shifts">Book a shift</Link> to be offered orders first.</>}</p>
       <CashInHand cash={cash} onDeposit={load} />
       {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
 

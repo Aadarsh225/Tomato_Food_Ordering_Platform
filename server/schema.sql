@@ -455,3 +455,13 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS items_refund INTEGER NOT NULL DEFAUL
 
 -- Cash orders this customer refused at the door since an admin last allowed cash. At the limit, they must pay online.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS cod_refusals INTEGER NOT NULL DEFAULT 0;
+
+-- Shifts agents book ahead (lunch, evening, dinner, by the day in India). Agents on a booked shift are offered orders first.
+CREATE TABLE IF NOT EXISTS agent_shifts (
+  agent_id   INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  day        DATE NOT NULL,
+  shift      TEXT NOT NULL CHECK (shift IN ('lunch', 'evening', 'dinner')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (agent_id, day, shift)
+);
+CREATE INDEX IF NOT EXISTS agent_shifts_day_idx ON agent_shifts (day, shift);

@@ -9,6 +9,7 @@ import { HttpError } from './errors.js';
 import { distanceKm, readPin } from './geo.js';
 import { isId, text } from './input.js';
 import { todaysIncentives } from './incentives.js';
+import { bookShift, cancelShift, onShift, shiftNow, shiftsFor } from './shifts.js';
 import { notifyChange, notifyUser } from './live.js';
 import { ACTIVE, COD_REFUSAL_LIMIT, ITEMS, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { agentEarning } from './pricing.js';
@@ -26,8 +27,9 @@ const TODAY = "date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE
 
 agentRoutes.get('/', async (req, res) => {
   const me = req.user.id;
+  const shift = shiftNow();
   const [agent, delivery, history, earnings, incentives] = await Promise.all([
-    query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash FROM users WHERE id = $1`, [me]),
+    query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash, ${onShift('users.id', '$2')} AS on_shift FROM users WHERE id = $1`, [me, shift?.key ?? null]),
     query(
       `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by,
          o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
@@ -53,7 +55,7 @@ agentRoutes.get('/', async (req, res) => {
     todaysIncentives({ query }, me),
   ]);
 
-  const { is_online, rating, lat, lng, cash } = agent.rows[0];
+  const { is_online, rating, lat, lng, cash, on_shift } = agent.rows[0];
   // The customer's name, phone and full address stay hidden until the agent accepts.
   const offers = is_online && !delivery.rows.length
     ? await query(
@@ -76,7 +78,7 @@ agentRoutes.get('/', async (req, res) => {
   }));
   const [current] = delivery.rows;
   if (current) current.tracking = await trackingFor(current.id);
-  res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives, cash: { in_hand: cash, limit: CASH_LIMIT } });
+  res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives, cash: { in_hand: cash, limit: CASH_LIMIT }, shift: on_shift ? shift : null });
 });
 
 /** A demo deposit of all the cash the agent holds. */
@@ -85,6 +87,10 @@ agentRoutes.post('/cash/deposit', async (req, res) => {
   notifyChange();
   res.json({ amount });
 });
+
+agentRoutes.get('/shifts', async (req, res) => res.json(await shiftsFor(req.user.id)));
+agentRoutes.post('/shifts', async (req, res) => { await bookShift(req.user.id, req.body); res.status(204).end(); });
+agentRoutes.delete('/shifts', async (req, res) => { await cancelShift(req.user.id, req.body); res.status(204).end(); });
 
 agentRoutes.get('/earnings', async (req, res) => res.json(await weekOfEarnings(req.user.id, Number(req.query.weeksAgo ?? 0))));
 
