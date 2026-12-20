@@ -7,7 +7,7 @@ import { HttpError } from './errors.js';
 import { isId, readInt, text } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
 import { receiveCustomerPhoto } from './menu.js';
-import { ITEMS, addEvent, cancelOrder, lockOrder, removeRanOut } from './order-actions.js';
+import { COD_REFUSAL_LIMIT, ITEMS, addEvent, cancelOrder, lockOrder, removeRanOut } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
 import { MAX_TIP, availableDishes, priceCart, priceItem } from './pricing.js';
 import { requireRateable, saveReview } from './reviews.js';
@@ -52,7 +52,10 @@ orderRoutes.get('/slots', async (req, res) => {
   res.json(openSlots(rows[0]));
 });
 
-orderRoutes.get('/payment-options', (req, res) => res.json(paymentOptions()));
+const codAllowed = async (db, customerId) => (await db.query('SELECT cod_refusals < $1 AS ok FROM users WHERE id = $2', [COD_REFUSAL_LIMIT, customerId])).rows[0].ok;
+const NO_COD = 'Cash on delivery is turned off for your account, because cash orders were refused at the door. Please pay online.';
+
+orderRoutes.get('/payment-options', async (req, res) => res.json({ ...paymentOptions(), cod: await codAllowed(pool, req.user.id) }));
 
 orderRoutes.use(requireRole('customer'));
 
@@ -110,6 +113,7 @@ orderRoutes.post('/', async (req, res) => {
 
     // Paid online, the order waits for the payment before the restaurant sees it.
     const isCovered = bill.total === 0;
+    if (paymentMethod === 'cod' && !isCovered && !await codAllowed(db, req.user.id)) throw new HttpError(409, NO_COD);
     if (instructions.includes('door') && paymentMethod === 'cod' && !isCovered) throw new HttpError(400, 'Pay online to have the food left at the door.');
     const gateway = isCovered ? 'wallet' : paymentMethod === 'online' ? paymentOptions().online : null;
     const mustPayFirst = gateway !== null && !isCovered;

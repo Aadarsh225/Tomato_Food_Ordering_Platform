@@ -452,3 +452,6 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS delivery_km INTEGER NOT NULL DE
 -- A dish the kitchen ran out of after the order came in: waiting for the customer's answer, or removed and refunded.
 ALTER TABLE order_items ADD COLUMN IF NOT EXISTS ran_out TEXT CHECK (ran_out IN ('waiting', 'removed'));
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS items_refund INTEGER NOT NULL DEFAULT 0;
+
+-- Cash orders this customer refused at the door since an admin last allowed cash. At the limit, they must pay online.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS cod_refusals INTEGER NOT NULL DEFAULT 0;

@@ -18,7 +18,7 @@ before(async () => {
   await admin('POST', `/admin/restaurants/${restaurantId}/login`, { ...person, email: 'k@example.com' });
   await kitchen('POST', '/auth/login', { email: 'k@example.com', password: 'password1' });
   cart = { restaurantId, items: [{ id: (await customer('GET', `/restaurants/${restaurantId}`)).data.menu[0].id, quantity: 1 }], addressId, total: 354, paymentMethod: 'online' };
-  assert.deepEqual((await customer('GET', '/orders/payment-options')).data, { online: 'demo', isTest: false });
+  assert.deepEqual((await customer('GET', '/orders/payment-options')).data, { online: 'demo', isTest: false, cod: true });
   demoId = await place();
 });
 after(() => razorpay.close());

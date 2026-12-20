@@ -69,7 +69,9 @@ export default function Checkout() {
   const payInCash = () => { setPaymentMethod('cod'); setInstructions((list) => list.filter((k) => k !== 'door')); };
   const [options, setOptions] = useState(null);
   // If this fails, ordering still works; only the description of online payment is missing.
-  useEffect(() => { api('/orders/payment-options').then(setOptions).catch(() => {}); }, []);
+  useEffect(() => {
+    api('/orders/payment-options').then((o) => { setOptions(o); if (!o.cod) setPaymentMethod('online'); }).catch(() => {});
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -137,7 +139,7 @@ export default function Checkout() {
             <h2>Pay with</h2>
             {lastBill?.wallet_balance > 0 && <Checkbox label={`Use my wallet (₹${lastBill.wallet_balance})`} checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />}
             {lastBill?.wallet_used > 0 && lastBill.total === 0 ? <p role="status">Your wallet covers this order.</p> : <ul className="options">
-              <li><label><input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={payInCash} /><span><strong>Cash on delivery</strong><br />Pay the delivery agent when your food arrives</span></label></li>
+              <li><label><input type="radio" name="payment" checked={paymentMethod === 'cod'} disabled={options?.cod === false} onChange={payInCash} /><span><strong>Cash on delivery</strong><br />{options?.cod === false ? 'Turned off for your account, because cash orders were refused at the door' : 'Pay the delivery agent when your food arrives'}</span></label></li>
               <li><label><input type="radio" name="payment" checked={paymentMethod === 'online'} onChange={() => setPaymentMethod('online')} /><span><strong>Pay online{options?.online === 'demo' && ' (demo)'}</strong><br />{options && (options.online === 'demo' ? 'No card is needed and no money is taken' : `UPI, card or net banking with Razorpay${options.isTest ? '. Test mode, so no money is taken' : ''}`)}</span></label></li>
             </ul>}
           </section>

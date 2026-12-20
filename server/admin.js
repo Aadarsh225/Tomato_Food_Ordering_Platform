@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { adminCatalogRoutes } from './admin-catalog.js';
 import { adminDashboardRoutes } from './admin-dashboard.js';
 import { adminOrderRoutes } from './admin-orders.js';
+import { COD_REFUSAL_LIMIT } from './order-actions.js';
 import { cashInHand } from './cash.js';
 import { adminBannerRoutes, adminReportRoutes } from './admin-reports.js';
 import { requireRole } from './auth.js';
@@ -70,7 +71,7 @@ adminRoutes.patch('/agents/:id', async (req, res) => {
 adminRoutes.get('/customers', async (req, res) => {
   const q = text(req.query.q).slice(0, 80).toLowerCase();
   const { rows } = await query(
-    `SELECT u.id, u.name, u.email, u.phone, u.status, u.created_at, count(o.id)::int AS orders,
+    `SELECT u.id, u.name, u.email, u.phone, u.status, u.cod_refusals, u.cod_refusals >= ${COD_REFUSAL_LIMIT} AS cash_off, u.created_at, count(o.id)::int AS orders,
        coalesce(sum(o.total + o.wallet_used) FILTER (WHERE o.status = 'delivered'), 0)::int AS spent
      FROM users u LEFT JOIN orders o ON o.customer_id = u.id
      WHERE u.role = 'customer' AND position($1 IN lower(concat_ws(' ', u.name, u.email, u.phone))) > 0
@@ -78,6 +79,13 @@ adminRoutes.get('/customers', async (req, res) => {
     [q],
   );
   res.json(rows);
+});
+
+/** Lets a customer pay in cash again, starting their count of refused orders from zero. */
+adminRoutes.post('/customers/:id/allow-cash', async (req, res) => {
+  const { rowCount } = isId(req.params.id) ? await query("UPDATE users SET cod_refusals = 0 WHERE id = $1 AND role = 'customer'", [req.params.id]) : { rowCount: 0 };
+  if (!rowCount) throw new HttpError(404, 'Customer not found.');
+  res.status(204).end();
 });
 
 // Orders already placed by a blocked customer still go ahead; an admin can cancel them.

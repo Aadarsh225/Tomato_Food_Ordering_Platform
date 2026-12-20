@@ -10,7 +10,7 @@ import { distanceKm, readPin } from './geo.js';
 import { isId, text } from './input.js';
 import { todaysIncentives } from './incentives.js';
 import { notifyChange, notifyUser } from './live.js';
-import { ACTIVE, ITEMS, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
+import { ACTIVE, COD_REFUSAL_LIMIT, ITEMS, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { agentEarning } from './pricing.js';
 import { agentRating } from './reviews.js';
 import { directionsFor, planRoute, saveLocation, trackingFor } from './tracking.js';
@@ -171,6 +171,24 @@ agentRoutes.post('/orders/:id/pickup', async (req, res) => {
     return order.customer_id;
   });
   notifyChange(customerId);
+  res.status(204).end();
+});
+
+/** The customer would not take or pay for a cash order. It is cancelled, and counts towards losing cash on delivery. */
+agentRoutes.post('/orders/:id/refused', async (req, res) => {
+  const { customerId, refusals } = await transaction(async (db) => {
+    const order = await lockMyDelivery(db, req.params.id, req.user.id, 'picked_up', 'Pick up the order first.');
+    if (order.payment_method !== 'cod' || order.payment_status === 'paid') throw new HttpError(409, 'This order is paid, so ask an admin for help instead.');
+    await cancelOrder(db, order.id, 'The order was refused at the door');
+    const { rows: [user] } = await db.query('UPDATE users SET cod_refusals = cod_refusals + 1 WHERE id = $1 RETURNING cod_refusals', [order.customer_id]);
+    return { customerId: order.customer_id, refusals: user.cod_refusals };
+  });
+  notifyChange(customerId);
+  notifyUser(customerId, {
+    title: 'Your order was refused at the door',
+    body: refusals >= COD_REFUSAL_LIMIT ? 'Cash on delivery is now turned off for your account. Please pay online for your next orders.' : 'If another cash order is refused, cash on delivery will be turned off for your account.',
+    url: `/orders/${req.params.id}`,
+  });
   res.status(204).end();
 });
 

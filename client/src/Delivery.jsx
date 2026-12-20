@@ -134,6 +134,10 @@ export default function Delivery({ delivery: d, busy, act }) {
             <button className="button" disabled={busy}>Complete delivery</button>
           </form>
         ))}
+      {pickedUp && d.payment_method === 'cod' && d.payment_status !== 'paid' && (
+        <p><button className="link danger" disabled={busy}
+          onClick={() => confirm(`Did ${receiver.name.split(' ')[0]} refuse to take or pay for the order? It will be cancelled.`) && act(`/agent/orders/${d.id}/refused`)}>Customer refused the order</button></p>
+      )}
       <dl className="details">
         <dt>Order</dt><dd>#{d.id}</dd>
         <dt>Items</dt><dd>{d.items.filter((i) => i.ran_out !== 'removed').map((i) => `${i.quantity} × ${i.name}`).join(', ')}</dd>
