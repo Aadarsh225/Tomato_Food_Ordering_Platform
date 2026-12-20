@@ -11,7 +11,7 @@ export const restaurantRoutes = Router();
 
 // is_open: taking orders now. taking_orders: the restaurant's own switch, so it can take bookings outside its hours.
 const columns = `r.id, r.name, r.cuisines, r.area, r.image, ${ETA}, ${PAUSED_UNTIL}, r.cost_for_two, r.pure_veg, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders,
-  ${HOURS}, r.packaging_fee, r.lat, r.lng, ${restaurantRating},
+  ${HOURS}, r.packaging_fee, r.delivery_km, r.lat, r.lng, ${restaurantRating},
   (SELECT json_build_object('code', c.code, 'description', c.description, 'percent_off', c.percent_off, 'max_discount', c.max_discount)
    FROM coupons c WHERE c.restaurant_id = r.id AND c.is_active ORDER BY c.max_discount DESC, c.code LIMIT 1) AS offer, ${DEAL}`;
 

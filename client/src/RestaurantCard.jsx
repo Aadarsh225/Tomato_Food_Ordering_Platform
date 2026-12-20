@@ -6,8 +6,9 @@ import { formatKm } from './geo.js';
 import { Rating } from './Ratings.jsx';
 
 export default function RestaurantCard({ r, favourites, as: Tag = 'li' }) {
+  const tooFar = r.km > r.delivery_km;
   return (
-    <Tag className={r.is_open ? 'card' : 'card closed'}>
+    <Tag className={r.is_open && !tooFar ? 'card' : 'card closed'}>
       <Link to={`/restaurants/${r.id}`}>
         <img src={r.image} alt="" width="640" height="480" />
         {r.deal ? <p className="offer-tag">{r.deal.text}</p> : r.offer && <p className="offer-tag">{r.offer.percent_off}% off up to ₹{r.offer.max_discount}</p>}
@@ -20,7 +21,7 @@ export default function RestaurantCard({ r, favourites, as: Tag = 'li' }) {
           <span><MapPin size={15} aria-hidden /> {r.area}{r.km !== null && `, ${formatKm(r.km)}`}</span>
           <span>₹{r.cost_for_two} for two</span>
           {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> Pure veg</span>}
-          {!r.is_open && <strong>{closedText(r)}</strong>}
+          {tooFar ? <strong>Too far to deliver</strong> : !r.is_open && <strong>{closedText(r)}</strong>}
         </p>
       </Link>
       <FavouriteButton favourites={favourites} restaurant={r} />

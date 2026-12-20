@@ -90,7 +90,8 @@ export function useBill(cart, addressId, tip = 0, useWallet = false, scheduledFo
     let stale = false;
     api('/orders/quote', { method: 'POST', body: JSON.parse(key) })
       .then((bill) => { if (!stale) setResult({ key, bill }); })
-      .catch((err) => { if (!stale) setResult({ key, error: err.message }); });
+      // Trying again only helps when the connection or the server failed, not when the order cannot be made.
+      .catch((err) => { if (!stale) setResult({ key, error: err.message, canRetry: !(err.status < 500) }); });
     return () => { stale = true; };
   }, [key, attempt]);
 
@@ -99,6 +100,7 @@ export function useBill(cart, addressId, tip = 0, useWallet = false, scheduledFo
     // Shown while the next bill loads, so the page does not jump.
     lastBill: result.bill ?? null,
     error: result.key === key ? result.error : '',
+    canRetry: result.canRetry,
     reload: () => setAttempt((n) => n + 1),
   };
 }

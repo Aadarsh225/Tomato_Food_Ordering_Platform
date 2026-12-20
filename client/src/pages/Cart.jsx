@@ -81,7 +81,7 @@ export default function Cart() {
   const { address } = usePlace();
   // Set when this cart was filled from a past order.
   const missing = useLocation().state?.missing;
-  const { bill, lastBill, error, reload } = useBill(cart, address?.id);
+  const { bill, lastBill, error, canRetry, reload } = useBill(cart, address?.id);
 
   if (!cart.items.length) {
     return <div className="notice"><Heading>Your cart is empty</Heading><p>Add dishes from a restaurant to start an order.</p><Link className="button" to="/">Browse restaurants</Link></div>;
@@ -118,7 +118,7 @@ export default function Cart() {
           <h2>Coupon</h2>
           <Coupons bill={bill} />
           <h2>Bill</h2>
-          {error && <p className="error" role="alert">{error} <button className="link" onClick={reload}>Try again</button></p>}
+          {error && <p className="error" role="alert">{error}{canRetry && <> <button className="link" onClick={reload}>Try again</button></>}</p>}
           {!error && (lastBill ? <Bill bill={lastBill} /> : <p role="status">Working out your bill…</p>)}
           {lastBill && (lastBill.distance_km == null
             ? lastBill.delivery_fee > 0 && <p>Delivery costs more for longer trips. You will see the exact fee when you choose an address.</p>

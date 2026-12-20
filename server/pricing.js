@@ -99,15 +99,18 @@ export async function priceCart(db, body, address, customerId = null) {
   const tip = readInt(body.tip ?? 0, 'The tip', 0, MAX_TIP);
   if (!isId(body.restaurantId)) throw new HttpError(404, 'Restaurant not found.');
   const { rows: [found] } = await db.query(
-    `SELECT r.id, r.name, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders, ${ETA}, ${PAUSED_UNTIL}, ${HOURS}, r.packaging_fee, r.lat, r.lng, ${DEAL}
+    `SELECT r.id, r.name, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders, ${ETA}, ${PAUSED_UNTIL}, ${HOURS}, r.packaging_fee, r.delivery_km, r.lat, r.lng, ${DEAL}
      FROM restaurants r WHERE r.id = $1`,
     [body.restaurantId],
   );
   if (!found) throw new HttpError(404, 'Restaurant not found.');
-  const { lat, lng, packaging_fee, deal, ...restaurant } = found;
+  const { lat, lng, packaging_fee, delivery_km, deal, ...restaurant } = found;
   const km = distanceKm(address, { lat, lng });
   // Rounded first, so the fee always agrees with the distance shown.
   const distance_km = km === null ? null : Math.round(km * 10) / 10;
+  if (distance_km > delivery_km) {
+    throw new HttpError(409, `${restaurant.name} delivers up to ${delivery_km} km, and this address is ${distance_km} km away. Choose a closer address or another restaurant.`);
+  }
 
   const dishes = await availableDishes(db, restaurant.id, items.map((item) => item.id));
   const lines = [];

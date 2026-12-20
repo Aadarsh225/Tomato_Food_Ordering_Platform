@@ -31,20 +31,23 @@ export function readRestaurant(body) {
   ];
 }
 
+// Set only by the admin, so a partner's application starts with the usual range.
+const readRange = (body) => readInt(body.delivery_km ?? 12, 'The delivery range', 1, 30);
+
 const nameTaken = () => new HttpError(409, 'Another restaurant already has this name.');
 
 adminCatalogRoutes.post('/restaurants', async (req, res) => {
   const { rows } = await query(
-    `INSERT INTO restaurants (name, cuisines, area, image, eta_minutes, cost_for_two, pure_veg, is_open, lat, lng, opens_at, closes_at, packaging_fee)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (name) DO NOTHING RETURNING id`,
-    readRestaurant(req.body),
+    `INSERT INTO restaurants (name, cuisines, area, image, eta_minutes, cost_for_two, pure_veg, is_open, lat, lng, opens_at, closes_at, packaging_fee, delivery_km)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT (name) DO NOTHING RETURNING id`,
+    [...readRestaurant(req.body), readRange(req.body)],
   );
   if (!rows[0]) throw nameTaken();
   res.status(201).json(rows[0]);
 });
 
 adminCatalogRoutes.put('/restaurants/:id', async (req, res) => {
-  const values = readRestaurant(req.body);
+  const values = [...readRestaurant(req.body), readRange(req.body)];
   await transaction(async (db) => {
     await lockRestaurant(db, req.params.id);
     if (req.body.pure_veg) {
@@ -55,7 +58,7 @@ adminCatalogRoutes.put('/restaurants/:id', async (req, res) => {
     if (taken) throw nameTaken();
     await db.query(
       `UPDATE restaurants SET name = $1, cuisines = $2, area = $3, image = $4, eta_minutes = $5,
-         cost_for_two = $6, pure_veg = $7, is_open = $8, lat = $9, lng = $10, opens_at = $11, closes_at = $12, packaging_fee = $13 WHERE id = $14`,
+         cost_for_two = $6, pure_veg = $7, is_open = $8, lat = $9, lng = $10, opens_at = $11, closes_at = $12, packaging_fee = $13, delivery_km = $14 WHERE id = $15`,
       [...values, req.params.id],
     );
   });

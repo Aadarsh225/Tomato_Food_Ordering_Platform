@@ -15,6 +15,6 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (res.status === 401 && path !== '/auth/login') window.dispatchEvent(new Event(SESSION_ENDED));
-  if (!res.ok) throw new Error(data?.error ?? 'Something went wrong. Please try again.');
+  if (!res.ok) throw Object.assign(new Error(data?.error ?? 'Something went wrong. Please try again.'), { status: res.status });
   return data;
 }

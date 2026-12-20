@@ -199,6 +199,7 @@ export default function Restaurant() {
           </p>
           {r.deal && <p className="offer-line deal-line"><BadgePercent size={18} aria-hidden /><span><strong>{r.deal.text}</strong>, taken off at checkout, no code needed</span></p>}
           {r.offer && <p className="offer-line">{r.offer.description}. Use code <strong>{r.offer.code}</strong></p>}
+          {km > r.delivery_km && <p className="closed-note">Too far to deliver to your address. {r.name} delivers up to {r.delivery_km} km.</p>}
           {!r.is_open && <p className="closed-note">{closedText(r)}. {r.taking_orders ? 'You can order now and book a delivery for later.' : 'You can still look through the menu.'}</p>}
         </div>
         <img src={r.image} alt="" width="640" height="480" />

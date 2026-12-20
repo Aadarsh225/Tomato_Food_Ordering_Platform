@@ -24,7 +24,7 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose, uploadT
         name: f.get('name'), cuisines: f.get('cuisines'), area: f.get('area'), image: f.get('image'),
         eta_minutes: Number(f.get('eta_minutes')), cost_for_two: Number(f.get('cost_for_two')),
         pure_veg: f.has('pure_veg'), is_open: f.has('is_open'),
-        opens_at: f.get('opens_at'), closes_at: f.get('closes_at'), packaging_fee: Number(f.get('packaging_fee')),
+        opens_at: f.get('opens_at'), closes_at: f.get('closes_at'), packaging_fee: Number(f.get('packaging_fee')), ...(!partner && { delivery_km: Number(f.get('delivery_km')) }),
       }, f);
     });
   };
@@ -43,6 +43,7 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose, uploadT
         <Field label="Closes at" name="closes_at" type="time" defaultValue={r?.closes_at ?? '00:00'} hint="The same time means open all day" />
       </div>
       <Field label="Packaging charge (₹)" name="packaging_fee" type="number" min={0} max={100} defaultValue={r?.packaging_fee ?? 0} hint="Added to each order. 0 for none" />
+      {!partner && <Field label="Delivery range (km)" name="delivery_km" type="number" min={1} max={30} defaultValue={r?.delivery_km ?? 12} hint="Straight-line distance from the restaurant" />}
       <Checkbox label="Pure veg" name="pure_veg" defaultChecked={r?.pure_veg} />
       {!partner && <Checkbox label="Open for orders" name="is_open" defaultChecked={r?.taking_orders ?? true} />}
       <PhotoInput uploadTo={uploadTo} initial={r?.image} required onBusy={setUploading} />

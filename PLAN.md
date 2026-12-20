@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-All 43 days are complete. See the [README](README.md) to run the app.
+All 44 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -71,6 +71,7 @@ All 43 days are complete. See the [README](README.md) to run the app.
 | 41 | Restaurant insights | Restaurants see food sales per day, top dishes, busiest hours, how their rating is changing and how many customers came back, for the last 7 or 30 days |
 | 42 | Agent cash in hand | Cash collected on cash-on-delivery orders is tracked per agent; past ₹2,500 they get no cash orders until they deposit it, and the admin sees who holds how much |
 | 43 | Personalised home page | New home page rows: Because you ordered (the customer's favourite kind of food), Trending near you this week, and New on Tomato |
+| 44 | Delivery range | Each restaurant delivers up to a set distance (12 km unless the admin changes it); restaurants out of range say Too far to deliver, and checkout refuses them |
 | Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included

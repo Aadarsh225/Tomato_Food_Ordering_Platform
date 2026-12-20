@@ -445,3 +445,6 @@ CREATE TABLE IF NOT EXISTS agent_deposits (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS agent_deposits_agent_idx ON agent_deposits (agent_id);
+
+-- How far a restaurant delivers, in a straight line from its pin.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS delivery_km INTEGER NOT NULL DEFAULT 12 CHECK (delivery_km BETWEEN 1 AND 30);
