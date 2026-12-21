@@ -5,6 +5,7 @@ import { api } from './api.js';
 import { useAuth } from './auth.jsx';
 import { CITIES, cityOf, currentPosition, hasPin } from './geo.js';
 import { useAction } from './hooks.js';
+import { translate as t } from './lang.jsx';
 
 const PlaceContext = createContext(null);
 const CITY_KEY = 'tomato-city';
@@ -49,20 +50,20 @@ export function PlaceSelect({ place: { place, isHere, address, addresses, pinned
   return (
     <div className="place">
       <label>
-        <MapPin size={18} aria-hidden /> <span>Deliver to</span>
+        <MapPin size={18} aria-hidden /> <span>{t('Deliver to')}</span>
         <select value={isHere ? 'here' : address?.id ?? ''} disabled={busy} onChange={(e) => change(e.target.value)}>
-          {!isHere && !address && <option value="" disabled>Choose a location</option>}
+          {!isHere && !address && <option value="" disabled>{t('Choose a location')}</option>}
           {pinned.map((a) => <option key={a.id} value={a.id}>{a.label}, {a.line}</option>)}
-          <option value="here">My current location</option>
+          <option value="here">{t('My current location')}</option>
         </select>
       </label>
       {!place && (
         <label>
-          <span>City</span>
-          <select value={city} onChange={(e) => chooseCity(e.target.value)}>{CITIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
+          <span>{t('City')}</span>
+          <select value={city} onChange={(e) => chooseCity(e.target.value)}>{CITIES.map((c) => <option key={c.slug} value={c.slug}>{t(c.name)}</option>)}</select>
         </label>
       )}
-      {busy && <span role="status">Finding you…</span>}
+      {busy && <span role="status">{t('Finding you…')}</span>}
       {addresses.length > 0 && !pinned.length && !isHere && <Link to="/account">Put your address on the map to see distances</Link>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>

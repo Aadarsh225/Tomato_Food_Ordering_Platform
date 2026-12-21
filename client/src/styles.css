@@ -564,7 +564,10 @@ p.map { display: grid; place-items: center; }
 .gold-card svg { flex: none; color: #f0c060; }
 .gold-status { display: flex; align-items: center; gap: .7rem; color: #f0c060; font-size: 1.25rem; font-weight: 700; }
 .account-links { display: flex; gap: 1.5rem; margin-top: 1.2rem; }
+.lang .short { display: none; }
+@media (max-width: 560px) { .lang .long { display: none; } .lang .short { display: inline; } }
 @media (max-width: 560px) { .topbar nav .wide-only { display: none; } .topbar nav { gap: .75rem; } .topbar nav .icon-button { width: 34px; } }
+@media (max-width: 400px) { .topbar nav { gap: .55rem; } }
 
 .order-links { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin-block: .8rem; }
 .plain { padding: 0; border: 0; }

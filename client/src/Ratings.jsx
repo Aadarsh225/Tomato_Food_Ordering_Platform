@@ -4,12 +4,13 @@ import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import { useAction } from './hooks.js';
 import { uploadPhoto } from './PhotoInput.jsx';
+import { translate as t } from './lang.jsx';
 
 const MAX_PHOTOS = 3;
 const PHOTO_WIDTH = 1280;
 
 export function Rating({ value, count }) {
-  if (value == null) return <span>New</span>;
+  if (value == null) return <span>{t('New')}</span>;
   return (
     <span className="rating">
       <Star size={15} aria-hidden fill="currentColor" /> <span className="sr-only">Rated </span>{value.toFixed(1)}{count !== undefined && ` (${count})`}

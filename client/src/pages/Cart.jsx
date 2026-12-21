@@ -7,6 +7,7 @@ import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
 import { usePlace } from '../place.jsx';
 import { GroupNote } from './Group.jsx';
+import { translate as t } from '../lang.jsx';
 
 function Coupons({ bill }) {
   const { cart, setCoupon } = useCart();
@@ -20,7 +21,7 @@ function Coupons({ bill }) {
     return (
       <p className="row">
         <span>{bill ? <><strong>{cart.couponCode}</strong> applied</> : 'Checking coupon…'}</span>
-        <button className="link danger" onClick={() => setCoupon('')}>Remove</button>
+        <button className="link danger" onClick={() => setCoupon('')}>{t('Remove')}</button>
       </p>
     );
   }
@@ -28,15 +29,15 @@ function Coupons({ bill }) {
   return (
     <>
       <form className="row coupon" onSubmit={apply}>
-        <input aria-label="Coupon code" placeholder="Coupon code" maxLength={30} value={code} onChange={(e) => setCode(e.target.value)} />
-        <button className="button secondary">Apply</button>
+        <input aria-label={t('Coupon code')} placeholder={t('Coupon code')} maxLength={30} value={code} onChange={(e) => setCode(e.target.value)} />
+        <button className="button secondary">{t('Apply')}</button>
       </form>
       {bill?.coupon_error && (
         <p className="row"><span className="error" role="alert">{bill.coupon_error}</span><button className="link" onClick={() => setCoupon('')}>Dismiss</button></p>
       )}
       <ul className="offers">
         {offers.map((o) => (
-          <li key={o.code}><span><strong>{o.code}</strong><br />{o.description}</span><button className="link" aria-label={`Use ${o.code}`} onClick={() => setCoupon(o.code)}>Use</button></li>
+          <li key={o.code}><span><strong>{o.code}</strong><br />{o.description}</span><button className="link" aria-label={`Use ${o.code}`} onClick={() => setCoupon(o.code)}>{t('Use')}</button></li>
         ))}
       </ul>
     </>
@@ -63,7 +64,7 @@ function CompleteMeal({ cart }) {
   if (!data?.length) return null;
   return (
     <section className="complete-meal" aria-labelledby="complete-title">
-      <h2 id="complete-title">Complete your meal</h2>
+      <h2 id="complete-title">{t('Complete your meal')}</h2>
       <ul>
         {data.map((dish) => (
           <li key={dish.id}>
@@ -85,7 +86,7 @@ export default function Cart() {
   const { bill, lastBill, error, canRetry, reload } = useBill(cart, address?.id);
 
   if (!cart.items.length) {
-    return <div className="notice"><Heading>Your cart is empty</Heading><p>Add dishes from a restaurant to start an order.</p><Link className="button" to="/">Browse restaurants</Link></div>;
+    return <div className="notice"><Heading>{t('Your cart is empty')}</Heading><p>{t('Add dishes from a restaurant to start an order.')}</p><Link className="button" to="/">{t('Browse restaurants')}</Link></div>;
   }
 
   const soldOut = new Set(bill?.unavailable);
@@ -94,10 +95,10 @@ export default function Cart() {
   const ready = bill && !closed && !soldOut.size && !bill.coupon_error;
   return (
     <>
-      <Heading>Your cart</Heading>
+      <Heading>{t('Your cart')}</Heading>
       <div className="split">
         <section>
-          <h2>From <Link to={`/restaurants/${cart.restaurantId}`}>{cart.restaurantName}</Link></h2>
+          <h2>{t('From')} <Link to={`/restaurants/${cart.restaurantId}`}>{cart.restaurantName}</Link></h2>
           <GroupNote restaurantId={cart.restaurantId} />
           {missing?.length > 0 && <p role="status">No longer available, so not added: {missing.join(', ')}.</p>}
           {closed && <p className="error" role="alert">This restaurant is closed right now.</p>}
@@ -106,9 +107,9 @@ export default function Cart() {
             {cart.items.map((item, index) => (
               <li key={lineKey(item)}>
                 <VegMark isVeg={item.is_veg} />
-                <span className="grow">{item.name}{choicesText(item) && <><br /><small>{choicesText(item)}</small></>}{soldOut.has(index) && <><br /><strong className="error">Not available now</strong></>}</span>
+                <span className="grow">{item.name}{choicesText(item) && <><br /><small>{choicesText(item)}</small></>}{soldOut.has(index) && <><br /><strong className="error">{t('Not available now')}</strong></>}</span>
                 {soldOut.has(index)
-                  ? <button className="link danger" onClick={() => setQuantity(lineKey(item), 0)}>Remove</button>
+                  ? <button className="link danger" onClick={() => setQuantity(lineKey(item), 0)}>{t('Remove')}</button>
                   : <><QuantityControl lineKey={lineKey(item)} name={item.name} /><span className="amount">₹{(currentPrice.get(index) ?? item.price) * item.quantity}</span></>}
               </li>
             ))}
@@ -117,17 +118,17 @@ export default function Cart() {
           <CompleteMeal cart={cart} />
         </section>
         <aside className="panel">
-          <h2>Coupon</h2>
+          <h2>{t('Coupon')}</h2>
           <Coupons bill={bill} />
-          <h2>Bill</h2>
+          <h2>{t('Bill')}</h2>
           {error && <p className="error" role="alert">{error}{canRetry && <> <button className="link" onClick={reload}>Try again</button></>}</p>}
           {!error && (lastBill ? <Bill bill={lastBill} /> : <p role="status">Working out your bill…</p>)}
           {lastBill && (lastBill.distance_km == null
             ? lastBill.delivery_fee > 0 && <p>Delivery costs more for longer trips. You will see the exact fee when you choose an address.</p>
             : <p>Delivering to {address?.label}, {address?.line}.</p>)}
           {ready
-            ? <Link className="button wide" to="/checkout">Continue to checkout</Link>
-            : <button className="button wide" disabled>Continue to checkout</button>}
+            ? <Link className="button wide" to="/checkout">{t('Continue to checkout')}</Link>
+            : <button className="button wide" disabled>{t('Continue to checkout')}</button>}
         </aside>
       </div>
     </>

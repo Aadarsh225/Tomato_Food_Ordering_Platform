@@ -14,6 +14,7 @@ import { usePlace } from '../place.jsx';
 import { Rating, Review } from '../Ratings.jsx';
 import RestaurantCard from '../RestaurantCard.jsx';
 import { VegModeSwitch, useVegMode } from '../VegMode.jsx';
+import { translate as t } from '../lang.jsx';
 
 const CityMap = lazy(() => import('../CityMap.jsx'));
 const TABS = { overview: 'Overview', menu: 'Menu', reviews: 'Reviews', photos: 'Photos' };
@@ -86,14 +87,14 @@ export function MenuItem({ item, restaurant, from }) {
         {!item.is_available && <strong>Sold out</strong>}
         {canOrder && hasChoices && (
           <>
-            <button className="button secondary" aria-label={`Add ${item.name}`} onClick={() => setChoosing(true)}>Add</button>
+            <button className="button secondary" aria-label={t('Add {name}', { name: item.name })} onClick={() => setChoosing(true)}>{t('Add')}</button>
             {inCart > 0 && <span className="in-cart">{inCart} in cart</span>}
           </>
         )}
         {choosing && <ChooseDish item={item} onAdd={(choice) => add(restaurant, choice)} onClose={() => setChoosing(false)} />}
         {canOrder && !hasChoices && (quantityOf(key) > 0
           ? <QuantityControl lineKey={key} name={item.name} />
-          : <button className="button secondary" aria-label={`Add ${item.name}`} onClick={() => add(restaurant, item)}>Add</button>)}
+          : <button className="button secondary" aria-label={t('Add {name}', { name: item.name })} onClick={() => add(restaurant, item)}>{t('Add')}</button>)}
       </div>
       {item.image && <img src={item.image} alt="" width="640" height="480" loading="lazy" />}
     </li>
@@ -121,20 +122,20 @@ function Overview({ r, place, favourites }) {
   return (
     <div className="overview">
       <section>
-        <h2>About</h2>
+        <h2>{t('About')}</h2>
         <dl className="details">
-          <dt>Cuisines</dt><dd>{r.cuisines}</dd>
-          <dt>Average cost</dt><dd>₹{r.cost_for_two} for two people</dd>
-          <dt>Hours</dt><dd>{hoursText(r)}</dd>
-          <dt>Food</dt><dd>{r.pure_veg ? 'Pure veg' : 'Veg and non-veg'}</dd>
+          <dt>{t('Cuisines')}</dt><dd>{r.cuisines}</dd>
+          <dt>{t('Average cost')}</dt><dd>₹{r.cost_for_two} for two people</dd>
+          <dt>{t('Hours')}</dt><dd>{hoursText(r)}</dd>
+          <dt>{t('Food')}</dt><dd>{r.pure_veg ? 'Pure veg' : 'Veg and non-veg'}</dd>
           {r.hygiene_rating && <><dt>Hygiene</dt><dd>{HYGIENE_LABELS[r.hygiene_rating]}, inspected on {new Date(r.hygiene_checked_on).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</dd></>}
           {r.fssai_licence && <><dt>Food licence</dt><dd>FSSAI {r.fssai_licence}</dd></>}
         </dl>
-        {popular.length > 0 && <><h2>Popular dishes</h2><p>{popular.map((m) => m.name).join(', ')}</p></>}
+        {popular.length > 0 && <><h2>{t('Popular dishes')}</h2><p>{popular.map((m) => m.name).join(', ')}</p></>}
       </section>
       {hasPin(r) && (
         <section>
-          <h2>Location</h2>
+          <h2>{t('Location')}</h2>
           <p>{r.area}, {cityName(r.city)}{distanceKm(place, r) !== null && `, ${formatKm(distanceKm(place, r))} away`}</p>
           <Suspense fallback={<div className="map-frame"><p className="map" role="status">Loading map…</p></div>}>
             <CityMap restaurants={[r]} home={place} selectedId={r.id} onSelect={() => {}} />
@@ -196,11 +197,11 @@ export default function Restaurant() {
           <p>{r.cuisines}</p>
           <p className="meta">
             <Rating value={r.rating} count={r.rating_count} />
-            <span><Clock size={15} aria-hidden /> {r.eta_minutes} min</span>
+            <span><Clock size={15} aria-hidden /> {t('{n} min', { n: r.eta_minutes })}</span>
             <span><MapPin size={15} aria-hidden /> {r.area}{km !== null && `, ${formatKm(km)} away`}</span>
-            <span>₹{r.cost_for_two} for two</span>
+            <span>{t('₹{n} for two', { n: r.cost_for_two })}</span>
             {r.opens_at !== r.closes_at && <span>{hoursText(r)}</span>}
-            {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> Pure veg</span>}
+            {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> {t('Pure veg')}</span>}
             {r.hygiene_rating && <span><ShieldCheck size={15} aria-hidden /> Hygiene: {HYGIENE_LABELS[r.hygiene_rating]}</span>}
           </p>
           {r.deal && <p className="offer-line deal-line"><BadgePercent size={18} aria-hidden /><span><strong>{r.deal.text}</strong>, taken off at checkout, no code needed</span></p>}
@@ -217,7 +218,7 @@ export default function Restaurant() {
       <nav className="admin-nav tabs" aria-label="Restaurant">
         {Object.entries(TABS).map(([key, label]) => (
           <Link key={key} to={key === 'menu' ? '?' : `?tab=${key}`} replace aria-current={tab === key ? 'page' : undefined}>
-            {label}{key === 'reviews' && r.rating_count > 0 && ` (${r.rating_count})`}{key === 'photos' && r.photos.length > 0 && ` (${r.photos.length})`}
+            {t(label)}{key === 'reviews' && r.rating_count > 0 && ` (${r.rating_count})`}{key === 'photos' && r.photos.length > 0 && ` (${r.photos.length})`}
           </Link>
         ))}
       </nav>
@@ -233,8 +234,8 @@ export default function Restaurant() {
         <div className="filters menu-tools">
           <label className="search">
             <Search size={18} aria-hidden />
-            <span className="sr-only">Search this menu</span>
-            <input type="search" value={search} maxLength={80} placeholder="Search this menu" onChange={(e) => setSearch(e.target.value)} />
+            <span className="sr-only">{t('Search this menu')}</span>
+            <input type="search" value={search} maxLength={80} placeholder={t('Search this menu')} onChange={(e) => setSearch(e.target.value)} />
           </label>
           {!r.pure_veg && <VegModeSwitch />}
         </div>

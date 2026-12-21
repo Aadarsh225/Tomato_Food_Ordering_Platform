@@ -7,6 +7,7 @@ import { Bill, Checkbox, INSTRUCTIONS, clock, dayOf } from '../Bits.jsx';
 import { choicesText, lineKey, toOrder, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
+import { translate as t } from '../lang.jsx';
 
 export const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -30,8 +31,8 @@ function DeliveryTime({ restaurantId, value, onChange, mustBook }) {
   return (
     <>
       <ul className="options">
-        {!mustBook && <li><label><input type="radio" name="when" checked={!value} onChange={() => onChange(null)} /><strong>As soon as possible</strong></label></li>}
-        <li><label><input type="radio" name="when" checked={Boolean(value)} onChange={open} /><span><strong>Schedule for later</strong><br />{mustBook ? 'The restaurant is closed now, so choose a time' : 'You can cancel until the restaurant starts'}</span></label></li>
+        {!mustBook && <li><label><input type="radio" name="when" checked={!value} onChange={() => onChange(null)} /><strong>{t('As soon as possible')}</strong></label></li>}
+        <li><label><input type="radio" name="when" checked={Boolean(value)} onChange={open} /><span><strong>{t('Schedule for later')}</strong><br />{mustBook ? 'The restaurant is closed now, so choose a time' : 'You can cancel until the restaurant starts'}</span></label></li>
       </ul>
       {error && <p className="error" role="alert">{error}</p>}
       {value && (
@@ -76,7 +77,7 @@ export default function Checkout() {
   const [error, setError] = useState('');
 
   if (!cart.items.length) {
-    return <div className="notice"><Heading>Your cart is empty</Heading><Link className="button" to="/">Browse restaurants</Link></div>;
+    return <div className="notice"><Heading>{t('Your cart is empty')}</Heading><Link className="button" to="/">{t('Browse restaurants')}</Link></div>;
   }
 
   async function placeOrder() {
@@ -102,15 +103,15 @@ export default function Checkout() {
   const needsCart = bill && (!bill.restaurant.taking_orders || bill.unavailable.length > 0 || bill.coupon_error);
   return (
     <>
-      <Heading>Checkout</Heading>
+      <Heading>{t('Checkout')}</Heading>
       <div className="split">
         <div>
           <section className="step">
-            <h2>Deliver to</h2>
+            <h2>{t('Deliver to')}</h2>
             <Addresses selectedId={addressId} preferredId={chosenId} onSelect={select} onPinMoved={reload} />
           </section>
           <section className="step">
-            <h2 id="instructions">Delivery instructions</h2>
+            <h2 id="instructions">{t('Delivery instructions')}</h2>
             <div className="filters" role="group" aria-labelledby="instructions">
               {Object.entries(INSTRUCTIONS).map(([key, label]) => (
                 <button key={key} className="chip" aria-pressed={instructions.includes(key)} disabled={key === 'door' && paymentMethod === 'cod' && lastBill?.total !== 0} onClick={() => toggleInstruction(key)}>{label}</button>
@@ -126,20 +127,20 @@ export default function Checkout() {
             )}
           </section>
           <section className="step">
-            <h2>When</h2>
+            <h2>{t('When')}</h2>
             <DeliveryTime restaurantId={cart.restaurantId} value={scheduledFor} onChange={setScheduledFor} mustBook={lastBill ? !lastBill.restaurant.is_open : false} />
           </section>
           <section className="step">
-            <h2 id="tip">Tip your delivery agent</h2>
+            <h2 id="tip">{t('Tip your delivery agent')}</h2>
             <div className="filters" role="group" aria-labelledby="tip">
-              {TIPS.map((amount) => <button key={amount} className="chip" aria-pressed={tip === amount} onClick={() => setTip(amount)}>{amount ? `₹${amount}` : 'No tip'}</button>)}
+              {TIPS.map((amount) => <button key={amount} className="chip" aria-pressed={tip === amount} onClick={() => setTip(amount)}>{amount ? `₹${amount}` : t('No tip')}</button>)}
             </div>
           </section>
           <section className="step">
-            <h2>Pay with</h2>
+            <h2>{t('Pay with')}</h2>
             {lastBill?.wallet_balance > 0 && <Checkbox label={`Use my wallet (₹${lastBill.wallet_balance})`} checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />}
             {lastBill?.wallet_used > 0 && lastBill.total === 0 ? <p role="status">Your wallet covers this order.</p> : <ul className="options">
-              <li><label><input type="radio" name="payment" checked={paymentMethod === 'cod'} disabled={options?.cod === false} onChange={payInCash} /><span><strong>Cash on delivery</strong><br />{options?.cod === false ? 'Turned off for your account, because cash orders were refused at the door' : 'Pay the delivery agent when your food arrives'}</span></label></li>
+              <li><label><input type="radio" name="payment" checked={paymentMethod === 'cod'} disabled={options?.cod === false} onChange={payInCash} /><span><strong>{t('Cash on delivery')}</strong><br />{options?.cod === false ? 'Turned off for your account, because cash orders were refused at the door' : 'Pay the delivery agent when your food arrives'}</span></label></li>
               <li><label><input type="radio" name="payment" checked={paymentMethod === 'online'} onChange={() => setPaymentMethod('online')} /><span><strong>Pay online{options?.online === 'demo' && ' (demo)'}</strong><br />{options && (options.online === 'demo' ? 'No card is needed and no money is taken' : `UPI, card or net banking with Razorpay${options.isTest ? '. Test mode, so no money is taken' : ''}`)}</span></label></li>
             </ul>}
           </section>
@@ -158,7 +159,7 @@ export default function Checkout() {
           {needsCart && <p>Something in your cart needs attention. <Link to="/cart">Review cart</Link></p>}
           {!addressId && <p>Save a delivery address to continue.</p>}
           <button className="button wide" disabled={busy || !bill || !addressId || Boolean(needsCart)} onClick={placeOrder}>
-            {busy ? 'Placing order…' : `Place order${bill ? ` · ₹${bill.total}` : ''}`}
+            {busy ? 'Placing order…' : `${t('Place order')}${bill ? ` · ₹${bill.total}` : ''}`}
           </button>
         </aside>
       </div>

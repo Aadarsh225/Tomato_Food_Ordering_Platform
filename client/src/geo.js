@@ -1,11 +1,12 @@
 import CITIES from './cities.json';
+import { translate } from './lang.jsx';
 
 // The server reads the same list, in server/geo.js. A place's city comes from its pin.
 export { CITIES };
 export const CITY_CENTER = CITIES[0].center;
 export const cityOf = (place) => (place?.lat == null ? null
   : CITIES.find((c) => place.lat >= c.south && place.lat < c.north && place.lng >= c.west && place.lng < c.east)?.slug ?? null);
-export const cityName = (slug) => CITIES.find((c) => c.slug === slug)?.name ?? '';
+export const cityName = (slug) => translate(CITIES.find((c) => c.slug === slug)?.name ?? '');
 
 export const hasPin = (place) => place?.lat != null && place?.lng != null;
 

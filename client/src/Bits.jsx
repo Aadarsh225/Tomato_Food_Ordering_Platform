@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { formatKm } from './geo.js';
 import { MAX_QUANTITY, useCart } from './cart.jsx';
+import { translate as t } from './lang.jsx';
 
 export function VegMark({ isVeg }) {
   const label = isVeg ? 'Vegetarian' : 'Non-vegetarian';
@@ -28,16 +29,16 @@ export function QuantityControl({ lineKey: id, name }) {
 export function Bill({ bill }) {
   return (
     <dl className="bill">
-      <dt>Item total</dt><dd>₹{bill.subtotal}</dd>
+      <dt>{t('Item total')}</dt><dd>₹{bill.subtotal}</dd>
       {bill.deal_discount > 0 && <><dt>{bill.deal_text}</dt><dd className="saving">−₹{bill.deal_discount}</dd></>}
       {bill.discount > 0 && <><dt>{bill.rescued_from ? 'Food Rescue, half price' : `Discount (${bill.coupon_code})`}</dt><dd className="saving">−₹{bill.discount}</dd></>}
       {bill.gold_discount > 0 && <><dt>Tomato Gold</dt><dd className="saving">−₹{bill.gold_discount}</dd></>}
-      <dt>Delivery{bill.distance_km != null && ` (${formatKm(bill.distance_km)})`}</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : 'Free'}</dd>
-      {bill.fees?.map((fee) => <Fragment key={fee.name}><dt>{fee.name}</dt><dd>₹{fee.amount}</dd></Fragment>)}
-      {bill.rescued_from ? <><dt>Tax</dt><dd>Included</dd></> : <><dt>Tax (5%)</dt><dd>₹{bill.tax}</dd></>}
-      {bill.tip > 0 && <><dt>Tip for the delivery agent</dt><dd>₹{bill.tip}</dd></>}
-      <dt className="total">Total</dt><dd className="total">₹{bill.total + bill.wallet_used}</dd>
-      {bill.wallet_used > 0 && <><dt>From your wallet</dt><dd className="saving">−₹{bill.wallet_used}</dd><dt className="total">To pay</dt><dd className="total">₹{bill.total}</dd></>}
+      <dt>{t('Delivery')}{bill.distance_km != null && ` (${formatKm(bill.distance_km)})`}</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : t('Free')}</dd>
+      {bill.fees?.map((fee) => <Fragment key={fee.name}><dt>{t(fee.name)}</dt><dd>₹{fee.amount}</dd></Fragment>)}
+      {bill.rescued_from ? <><dt>Tax</dt><dd>Included</dd></> : <><dt>{t('Tax (5%)')}</dt><dd>₹{bill.tax}</dd></>}
+      {bill.tip > 0 && <><dt>{t('Tip for the delivery agent')}</dt><dd>₹{bill.tip}</dd></>}
+      <dt className="total">{t('Total')}</dt><dd className="total">₹{bill.total + bill.wallet_used}</dd>
+      {bill.wallet_used > 0 && <><dt>{t('From your wallet')}</dt><dd className="saving">−₹{bill.wallet_used}</dd><dt className="total">{t('To pay')}</dt><dd className="total">₹{bill.total}</dd></>}
       {bill.items_refund > 0 && <><dt>Refunded to your wallet for dishes that ran out</dt><dd className="saving">−₹{bill.items_refund}</dd></>}
       {bill.gold_saved > 0 && <dt className="gold-note">Gold saved you ₹{bill.gold_saved} on this order</dt>}
       {bill.gold_could_save > 0 && <dt className="gold-note"><Link to="/gold">Tomato Gold</Link> would save you ₹{bill.gold_could_save} on this order</dt>}

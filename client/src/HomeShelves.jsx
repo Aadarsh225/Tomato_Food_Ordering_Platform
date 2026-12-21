@@ -5,13 +5,14 @@ import { useAuth } from './auth.jsx';
 import { OrderAgain } from './pages/Orders.jsx';
 import RescueShelf from './Rescue.jsx';
 import { useVegMode } from './VegMode.jsx';
+import { translate as t } from './lang.jsx';
 
 /** A titled row that scrolls sideways. Left out when it has nothing to show. */
 export function Shelf({ title, className = '', children }) {
   if (!children?.length) return null;
   return (
     <section className="shelf">
-      <h2>{title}</h2>
+      <h2>{t(title)}</h2>
       <ul className={className}>{children}</ul>
     </section>
   );

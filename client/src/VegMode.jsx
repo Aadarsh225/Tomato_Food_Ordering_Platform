@@ -1,5 +1,6 @@
 import { Leaf } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
+import { translate as t } from './lang.jsx';
 
 // Kept on this device, like the theme, so it also works before logging in.
 const KEY = 'veg-mode';
@@ -22,7 +23,7 @@ export function VegModeSwitch() {
   const [on, set] = useVegMode();
   return (
     <button className="chip veg-switch" role="switch" aria-checked={on} onClick={() => set(!on)}>
-      <Leaf size={16} aria-hidden /> Veg mode
+      <Leaf size={16} aria-hidden /> {t('Veg mode')}
     </button>
   );
 }

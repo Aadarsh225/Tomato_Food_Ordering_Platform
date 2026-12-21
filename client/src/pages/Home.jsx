@@ -12,6 +12,7 @@ import { CollectionsShelf } from './Collections.jsx';
 import { MenuItem } from './Restaurant.jsx';
 import { useLoad } from '../hooks.js';
 import { VegModeSwitch, useVegMode } from '../VegMode.jsx';
+import { translate as t } from '../lang.jsx';
 
 const CityMap = lazy(() => import('../CityMap.jsx'));
 
@@ -120,7 +121,7 @@ function SearchBox({ q, onSearch, veg }) {
         <span className="sr-only">Search restaurants and dishes</span>
         <input type="search" role="combobox" aria-expanded={shown} aria-controls="search-options" aria-autocomplete="list"
           aria-activedescendant={shown && options[active] ? `search-option-${active}` : undefined}
-          value={text} maxLength={80} placeholder="Search for biryani, pizza or a restaurant"
+          value={text} maxLength={80} placeholder={t('Search for biryani, pizza or a restaurant')}
           onChange={(e) => { setText(e.target.value); setOpen(true); setActive(-1); }}
           onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); setActive(-1); }} onKeyDown={onKeyDown} />
       </label>
@@ -254,7 +255,7 @@ export default function Home() {
 
   return (
     <>
-      <Heading>What are you hungry for?</Heading>
+      <Heading>{t('What are you hungry for?')}</Heading>
       <PlaceSelect place={places} />
       <div className="search-row">
         <SearchBox q={q} veg={vegMode} onSearch={(value) => setFilter('q', value)} />
@@ -262,20 +263,20 @@ export default function Home() {
       </div>
       <div className="filters" role="group" aria-label="Filters">
         <select aria-label="Cuisine" value={cuisine} onChange={(e) => setFilter('cuisine', e.target.value)}>
-          <option value="">All cuisines</option>
+          <option value="">{t('All cuisines')}</option>
           {cuisines.map((name) => <option key={name}>{name}</option>)}
         </select>
-        <select aria-label="Sort by" value={sort} onChange={(e) => setFilter('sort', e.target.value)}>
-          <option value="">Recommended</option>
-          <option value="nearest" disabled={!places.place}>Nearest first</option>
-          <option value="rating">Highest rated</option>
-          <option value="fastest">Fastest delivery</option>
-          <option value="cheapest">Lowest cost</option>
+        <select aria-label={t('Sort by')} value={sort} onChange={(e) => setFilter('sort', e.target.value)}>
+          <option value="">{t('Recommended')}</option>
+          <option value="nearest" disabled={!places.place}>{t('Nearest first')}</option>
+          <option value="rating">{t('Highest rated')}</option>
+          <option value="fastest">{t('Fastest delivery')}</option>
+          <option value="cheapest">{t('Lowest cost')}</option>
         </select>
-        <button className="chip" aria-pressed={veg} onClick={() => setFilter('veg', veg ? '' : '1')}>Pure veg</button>
-        <button className="chip" aria-pressed={open} onClick={() => setFilter('open', open ? '' : '1')}>Open now</button>
-        {favourites.ids && <button className="chip" aria-pressed={onlyFavourites} onClick={() => setFilter('favourites', onlyFavourites ? '' : '1')}>Favourites</button>}
-        {filtered && <button className="link" onClick={() => clearFilters(showMap)}>Clear all</button>}
+        <button className="chip" aria-pressed={veg} onClick={() => setFilter('veg', veg ? '' : '1')}>{t('Pure veg')}</button>
+        <button className="chip" aria-pressed={open} onClick={() => setFilter('open', open ? '' : '1')}>{t('Open now')}</button>
+        {favourites.ids && <button className="chip" aria-pressed={onlyFavourites} onClick={() => setFilter('favourites', onlyFavourites ? '' : '1')}>{t('Favourites')}</button>}
+        {filtered && <button className="link" onClick={() => clearFilters(showMap)}>{t('Clear all')}</button>}
       </div>
 
       {!filtered && !showMap && (
@@ -289,21 +290,21 @@ export default function Home() {
 
       {q && (
         <div className="filters show-tabs" role="group" aria-label="Show">
-          <button className="chip" aria-pressed={!showDishes} onClick={() => setFilter('show', '')}>Restaurants</button>
-          <button className="chip" aria-pressed={showDishes} onClick={() => setFilter('show', 'dishes')}>Dishes</button>
+          <button className="chip" aria-pressed={!showDishes} onClick={() => setFilter('show', '')}>{t('Restaurants')}</button>
+          <button className="chip" aria-pressed={showDishes} onClick={() => setFilter('show', 'dishes')}>{t('Dishes')}</button>
         </div>
       )}
       {showDishes && <DishResults q={q} veg={vegMode} params={params} setFilter={setFilter} city={places.city} />}
       {!showDishes && error && <p className="error" role="alert">{error}</p>}
-      {!showDishes && !error && !restaurants && <p role="status">Loading restaurants…</p>}
+      {!showDishes && !error && !restaurants && <p role="status">{t('Loading restaurants…')}</p>}
       {!showDishes && !error && restaurants && (
         <>
           <div className="title-row results">
           <h2 role="status">
-            {shown.length === 0 ? 'No restaurants found' : `${shown.length} ${shown.length === 1 ? 'restaurant' : 'restaurants'} in ${cityName(places.city)}`}
+            {shown.length === 0 ? t('No restaurants found') : t(shown.length === 1 ? '{n} restaurant in {city}' : '{n} restaurants in {city}', { n: shown.length, city: cityName(places.city) })}
           </h2>
           <button className="button secondary" onClick={() => setFilter('view', showMap ? '' : 'map')}>
-            {showMap ? <><List size={17} aria-hidden /> Show list</> : <><MapIcon size={17} aria-hidden /> Show map</>}
+            {showMap ? <><List size={17} aria-hidden /> {t('Show list')}</> : <><MapIcon size={17} aria-hidden /> {t('Show map')}</>}
           </button>
           </div>
           {shown.length === 0 && <p>{onlyFavourites && !favourites.ids.size ? 'Choose the heart on a restaurant to keep it here.' : filtered ? 'Try another dish, or clear the search and filters.' : 'Please check back soon.'}</p>}

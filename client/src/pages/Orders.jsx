@@ -13,6 +13,7 @@ import { useAction, useLoad, useNow } from '../hooks.js';
 import Pay from '../Pay.jsx';
 import { useAgentPosition } from '../live.jsx';
 import { ReviewBody, ReviewForm, Stars } from '../Ratings.jsx';
+import { translate as t } from '../lang.jsx';
 
 /** Puts a past order's dishes back in the cart at today's prices. */
 export function OrderAgain({ order }) {
@@ -38,7 +39,7 @@ export function OrderList() {
   const { data: orders, error } = useLoad('/orders');
   return (
     <>
-      <Heading>Your orders</Heading>
+      <Heading>{t('Your orders')}</Heading>
       {error && <p className="error" role="alert">{error}</p>}
       {!orders && !error && <p role="status">Loading orders…</p>}
       {orders?.length === 0 && <><p>You have not ordered anything yet.</p><Link className="button" to="/">Browse restaurants</Link></>}
@@ -53,7 +54,7 @@ export function OrderList() {
                 <p>{formatTime(o.created_at)}{o.scheduled_for && `, booked for ${formatSlot(o.scheduled_for)}`}</p>
               </div>
               <div className="order-side">
-                <strong>{statusLabels[o.status]}</strong><span>₹{o.total + o.wallet_used}</span>
+                <strong>{t(statusLabels[o.status])}</strong><span>₹{o.total + o.wallet_used}</span>
                 {o.status === 'delivered' && !o.review && <span className="nudge">Rate this order</span>}
               </div>
             </Link>
@@ -100,7 +101,7 @@ function Tracker({ order }) {
       {steps.map((step, i) => (
         <li key={step} className={i <= current ? 'done' : ''} aria-current={i === current ? 'step' : undefined}>
           <span className="dot" aria-hidden>{i <= current && <Check size={14} strokeWidth={3} />}</span>
-          <span className="grow">{statusLabels[step]}</span>
+          <span className="grow">{t(statusLabels[step])}</span>
           {times.has(step) && <time dateTime={times.get(step)}>{clock(times.get(step))}</time>}
         </li>
       ))}
@@ -202,7 +203,7 @@ export function SharedTracking() {
   const agent = o.tracking?.agent;
   return (
     <div className="shared-tracking">
-      <Heading aria-live="polite">{statusLabels[o.status]}</Heading>
+      <Heading aria-live="polite">{t(statusLabels[o.status])}</Heading>
       <p>An order from <strong>{o.restaurant_name}</strong>, shared with you.</p>
       <p className="arrival">{o.almost_there ? 'Your food is almost there.' : arrivalText(order, agent, now)}</p>
       {o.tracking && <TrackMap tracking={o.tracking} agent={agent} />}
@@ -240,7 +241,7 @@ export function OrderDetails() {
   const active = !unpaid && !['delivered', 'cancelled'].includes(o.status);
   return (
     <>
-      <Heading aria-live="polite">{statusLabels[o.status]}</Heading>
+      <Heading aria-live="polite">{t(statusLabels[o.status])}</Heading>
       {(actionError || error) && <p className="error" role="alert">{actionError || error}</p>}
       <div className="split">
         <section>

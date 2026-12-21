@@ -41,6 +41,7 @@ import Restaurant from './pages/Restaurant.jsx';
 import Signup from './pages/Signup.jsx';
 import { AdminSupport, OrderHelp } from './pages/Support.jsx';
 import { Gold, Wallet } from './pages/Wallet.jsx';
+import { LangButton, translate as t, useLang } from './lang.jsx';
 
 /** New pages start at the top. Going back keeps the browser's own scroll position. */
 function useScrollToTop() {
@@ -53,18 +54,20 @@ function Layout() {
   useScrollToTop();
   const { user, logout } = useAuth();
   const { count, clear } = useCart();
+  const { lang } = useLang();
   const [error, setError] = useState('');
   const onLogout = () => { setError(''); logout().then(clear).catch((err) => setError(err.message)); };
   return (
     <>
-      <a className="skip" href="#content">Skip to content</a>
+      <a className="skip" href="#content">{t('Skip to content')}</a>
       <header className="topbar wrap">
         <Link className="brand" to={homeFor(user)}><img src="/tomato.svg" alt="" /><span className="brand-name">tomato</span></Link>
         <nav aria-label="Account">
           <InstallButton />
           <ThemeButton />
-          {homeFor(user) === '/' && <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>}
-          {user?.role === 'customer' && <><Link className="wide-only" to="/dining">Dining</Link><Link className="wide-only" to="/gold">Gold</Link><Link className="wide-only" to="/wallet">Wallet</Link><Link to="/orders">Orders</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
+          {homeFor(user) === '/' && <LangButton />}
+          {homeFor(user) === '/' && <Link to="/cart">{t('Cart')}{count > 0 && ` (${count})`}</Link>}
+          {user?.role === 'customer' && <><Link className="wide-only" to="/dining">{t('Dining')}</Link><Link className="wide-only" to="/gold">{t('Gold')}</Link><Link className="wide-only" to="/wallet">{t('Wallet')}</Link><Link to="/orders">{t('Orders')}</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
           {user?.role === 'agent' && (user.status === 'active'
             ? <><NavLink to="/agent" end>Orders</NavLink><NavLink className="wide-only" to="/agent/shifts">Shifts</NavLink><NavLink to="/agent/earnings">Earnings</NavLink></>
             : <span className="role">Delivery agent</span>)}
@@ -72,13 +75,14 @@ function Layout() {
           {user?.role === 'admin' && <span className="role">Admin</span>}
           {user && <Inbox key={user.id} />}
           {user
-            ? <button className="link" onClick={onLogout}>Log out</button>
-            : <><Link className="wide-only" to="/partner">Add restaurant</Link><Link to="/login">Log in</Link><Link className="button" to="/signup">Sign up</Link></>}
+            ? <button className="link" onClick={onLogout}>{t('Log out')}</button>
+            : <><Link className="wide-only" to="/partner">{t('Add restaurant')}</Link><Link to="/login">{t('Log in')}</Link><Link className="button" to="/signup">{t('Sign up')}</Link></>}
         </nav>
       </header>
       {error && <p className="wrap error" role="alert">{error}</p>}
       <Notifications />
-      <main className="wrap" id="content" tabIndex={-1}><Outlet /></main>
+      {/* A new language draws the page again from the start. */}
+      <main key={lang} className="wrap" id="content" tabIndex={-1}><Outlet /></main>
       {user?.role === 'customer' && <OrderBar key={user.id} />}
     </>
   );

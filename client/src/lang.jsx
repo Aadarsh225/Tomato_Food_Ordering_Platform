@@ -1,0 +1,57 @@
+import { useSyncExternalStore } from 'react';
+
+// Customer pages in Hindi. Each phrase is looked up by its English text, so anything not listed stays in English.
+// Restaurant names, dishes and menus stay as the restaurants wrote them.
+const HINDI = {
+  Cart: 'कार्ट', Orders: 'ऑर्डर', Dining: 'डाइनिंग', Gold: 'गोल्ड', Wallet: 'वॉलेट', 'Log in': 'लॉग इन', 'Log out': 'लॉग आउट', 'Sign up': 'साइन अप',
+  'Add restaurant': 'रेस्टोरेंट जोड़ें', 'Skip to content': 'मुख्य भाग पर जाएँ',
+  'What are you hungry for?': 'आज क्या खाने का मन है?', 'Deliver to': 'यहाँ पहुँचाएँ', City: 'शहर', 'Choose a location': 'जगह चुनें',
+  'My current location': 'मेरी अभी की जगह', 'Finding you…': 'आपकी जगह ढूँढ रहे हैं…',
+  'Search for biryani, pizza or a restaurant': 'बिरयानी, पिज़्ज़ा या कोई रेस्टोरेंट खोजें', Search: 'खोजें', 'Veg mode': 'वेज मोड',
+  'All cuisines': 'सभी व्यंजन', 'Sort by': 'क्रम', Recommended: 'सुझाए गए', 'Nearest first': 'सबसे पास पहले', 'Highest rated': 'सबसे अच्छी रेटिंग',
+  'Fastest delivery': 'सबसे जल्दी डिलीवरी', 'Lowest cost': 'सबसे कम दाम', 'Pure veg': 'शुद्ध शाकाहारी', 'Open now': 'अभी खुले', Favourites: 'पसंदीदा',
+  'Clear all': 'सब हटाएँ', 'Offers for you': 'आपके लिए ऑफ़र', 'What’s on your mind?': 'आज क्या खाएँगे?', 'Order again': 'फिर से ऑर्डर करें',
+  'Top rated': 'टॉप रेटेड', 'Trending this week': 'इस हफ़्ते लोकप्रिय', 'Trending near you this week': 'इस हफ़्ते आपके पास लोकप्रिय', 'New on Tomato': 'Tomato पर नए',
+  Restaurants: 'रेस्टोरेंट', Dishes: 'व्यंजन', 'Show map': 'मैप देखें', 'Show list': 'सूची देखें', 'No restaurants found': 'कोई रेस्टोरेंट नहीं मिला',
+  '{n} restaurant in {city}': '{city} में {n} रेस्टोरेंट', '{n} restaurants in {city}': '{city} में {n} रेस्टोरेंट', 'Loading restaurants…': 'रेस्टोरेंट लोड हो रहे हैं…',
+  '{n} min': '{n} मिनट', '₹{n} for two': 'दो लोगों के लिए ₹{n}', 'Too far to deliver': 'डिलीवरी के लिए बहुत दूर', New: 'नया',
+  Overview: 'जानकारी', Menu: 'मेनू', Reviews: 'रिव्यू', Photos: 'फ़ोटो', 'Search this menu': 'इस मेनू में खोजें', Add: 'जोड़ें', 'Add {name}': '{name} जोड़ें',
+  About: 'के बारे में', Cuisines: 'व्यंजन', 'Average cost': 'औसत खर्च', Hours: 'समय', Food: 'खाना', Location: 'पता', 'Popular dishes': 'लोकप्रिय व्यंजन',
+  'Your cart': 'आपका कार्ट', 'Your cart is empty': 'आपका कार्ट खाली है', 'Add dishes from a restaurant to start an order.': 'ऑर्डर शुरू करने के लिए किसी रेस्टोरेंट से व्यंजन जोड़ें।',
+  'Browse restaurants': 'रेस्टोरेंट देखें', From: 'रेस्टोरेंट', Coupon: 'कूपन', 'Coupon code': 'कूपन कोड', Apply: 'लगाएँ', Use: 'लगाएँ', Remove: 'हटाएँ',
+  Bill: 'बिल', 'Continue to checkout': 'चेकआउट पर जाएँ', 'Complete your meal': 'अपना खाना पूरा करें', 'Not available now': 'अभी उपलब्ध नहीं',
+  'Item total': 'व्यंजनों का कुल', Delivery: 'डिलीवरी', Free: 'मुफ़्त', 'Tax (5%)': 'टैक्स (5%)', Total: 'कुल', 'To pay': 'देना है',
+  'Platform fee': 'प्लेटफ़ॉर्म शुल्क', Packaging: 'पैकेजिंग', 'Tip for the delivery agent': 'डिलीवरी पार्टनर के लिए टिप', 'From your wallet': 'आपके वॉलेट से',
+  Checkout: 'चेकआउट', 'Delivery instructions': 'डिलीवरी के निर्देश', When: 'कब', 'As soon as possible': 'जितनी जल्दी हो सके', 'Schedule for later': 'बाद के लिए तय करें',
+  'Tip your delivery agent': 'डिलीवरी पार्टनर को टिप दें', 'No tip': 'टिप नहीं', 'Pay with': 'भुगतान का तरीका', 'Cash on delivery': 'कैश ऑन डिलीवरी',
+  'Place order': 'ऑर्डर करें', Bhubaneswar: 'भुवनेश्वर', Cuttack: 'कटक', Puri: 'पुरी', 'Your orders': 'आपके ऑर्डर',
+  'Order placed': 'ऑर्डर हो गया', 'Waiting for payment': 'भुगतान का इंतज़ार', Confirmed: 'कन्फ़र्म हुआ', 'Being prepared': 'बन रहा है', 'Ready for pickup': 'पिकअप के लिए तैयार', 'On the way': 'रास्ते में', Delivered: 'पहुँच गया', Cancelled: 'रद्द',
+};
+
+const KEY = 'tomato-lang';
+const listeners = new Set();
+let lang = (() => { try { return localStorage.getItem(KEY) === 'hi' ? 'hi' : 'en'; } catch { return 'en'; } })();
+document.documentElement.lang = lang;
+
+export function setLang(next) {
+  lang = next;
+  document.documentElement.lang = next;
+  try { localStorage.setItem(KEY, next); } catch { /* remembered until the page closes */ }
+  listeners.forEach((listener) => listener());
+}
+
+/** The phrase in the chosen language, with {name} filled in from `vars`. */
+export const translate = (text, vars = {}) => ((lang === 'hi' && HINDI[text]) || text).replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? '');
+
+/** Re-renders the component when the language changes. */
+export function useLang() {
+  useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => lang);
+  return { lang, t: translate };
+}
+
+export function LangButton() {
+  const { lang: current } = useLang();
+  // Short on phones, where the top bar has little room. The full name is what screen readers say.
+  const [next, name, short] = current === 'hi' ? ['en', 'English', 'EN'] : ['hi', 'हिन्दी', 'हि'];
+  return <button className="link lang" lang={next} aria-label={name} onClick={() => setLang(next)}><span className="long">{name}</span><span className="short" aria-hidden>{short}</span></button>;
+}
