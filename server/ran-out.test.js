@@ -39,7 +39,12 @@ test('the customer drops a dish that ran out and gets what they paid for it', as
   assert.equal((await ranOut(o, o.line(lemonade))).status, 409, 'only once');
   assert.equal((await ranOut(o, 999999)).status, 409);
   assert.equal((await pool.query('SELECT is_available FROM menu_items WHERE id = $1', [lemonade.id])).rows[0].is_available, false, 'off the menu');
-  const [note] = (await pool.query('SELECT title, url FROM notifications ORDER BY id DESC LIMIT 1')).rows;
+  // The note is saved in the background, so wait for it.
+  let note;
+  for (let i = 0; i < 50 && !note; i++) {
+    [note] = (await pool.query("SELECT title, url FROM notifications WHERE title = 'Mint Lemonade has run out'")).rows;
+    if (!note) await new Promise((done) => setTimeout(done, 20));
+  }
   assert.deepEqual(note, { title: 'Mint Lemonade has run out', url: `/orders/${o.id}` });
   const shown = (await customer('GET', `/orders/${o.id}`)).data;
   assert.equal(shown.items.find((i) => i.dish === 'Mint Lemonade').ran_out, 'waiting');

@@ -5,6 +5,7 @@ import DailyChart, { dayLabel, rupees } from '../DailyChart.jsx';
 import { formatKm } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
+import { paidOn } from './Partners.jsx';
 
 const deliveriesText = (n) => `${n} ${n === 1 ? 'delivery' : 'deliveries'}`;
 const weekday = (day) => new Date(`${day}T00:00`).toLocaleDateString('en-IN', { weekday: 'long' });
@@ -57,6 +58,8 @@ function Earnings() {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {!data && !error && <p role="status">Loading earnings…</p>}
+      {data?.paid && <p className="paid-note" role="status">Tomato paid you ₹{data.paid.amount} for this week on {paidOn(data.paid)}{data.paid.reference && `, reference ${data.paid.reference}`}.</p>}
+      {data && !data.paid && weeksAgo > 0 && data.days.some((d) => d.earned > 0) && <p className="paid-note">Not paid yet. Tomato pays each week after it ends.</p>}
       {data && <Week data={data} />}
     </div>
   );

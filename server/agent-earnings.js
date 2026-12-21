@@ -1,5 +1,6 @@
 import { query } from './db.js';
 import { HttpError } from './errors.js';
+import { paidWeeks } from './paid-weeks.js';
 
 const DAY = "(o.delivered_at AT TIME ZONE 'Asia/Kolkata')::date";
 const MAX_WEEKS_AGO = 52;
@@ -28,5 +29,6 @@ export async function weekOfEarnings(agentId, weeksAgo) {
       [agentId, weeksAgo],
     ),
   ]);
-  return { days: days.rows, deliveries: deliveries.rows, hasOlder: weeksAgo < MAX_WEEKS_AGO };
+  const paid = (await paidWeeks('agent', agentId))[days.rows[0].day] ?? null;
+  return { days: days.rows, deliveries: deliveries.rows, hasOlder: weeksAgo < MAX_WEEKS_AGO, paid };
 }

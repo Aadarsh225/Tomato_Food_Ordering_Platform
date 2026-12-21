@@ -803,3 +803,8 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .group-people ul { margin: .4rem 0 0; padding-left: 1.2rem; color: var(--muted); }
 .share-link .row input { flex: 1; min-width: 0; }
 .city-jump { display: flex; flex-wrap: wrap; gap: .3rem .9rem; align-items: center; margin: .4rem 0 0; }
+.payout-list li { flex-wrap: wrap; gap: .6rem 1rem; }
+.payout-list .grow { flex: 1 1 14rem; }
+.payout-list .row { margin: 0; gap: .5rem; }
+.payout-list input { width: 12rem; max-width: 100%; }
+.paid-note { margin-block: .6rem 1rem; }

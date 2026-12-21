@@ -32,7 +32,7 @@ export const toCsv = (columns, rows) => [columns.map(([, label]) => cell(label))
 const INDIA_TIME = (column) => `to_char(${column} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI')`;
 const INDIA_DAY = (column) => `(${column} AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1::date AND $2::date`;
 
-const REPORTS = {
+export const REPORTS = {
   // Orders by the day they were placed. Only names, never phone numbers or addresses.
   orders: {
     columns: [['id', 'Order'], ['placed_at', 'Placed at (India)'], ['restaurant', 'Restaurant'], ['customer', 'Customer'], ['status', 'Status'], ['payment_method', 'Payment'],
@@ -46,7 +46,7 @@ const REPORTS = {
   // What each restaurant is owed for the days chosen, worked out as on its own payout page.
   payouts: {
     columns: [['restaurant', 'Restaurant'], ['orders', 'Delivered orders'], ['sales', 'Food sales'], ['dining', 'Dining bills'], ['packaging', 'Packaging'], ['commission', 'Commission'], ['payout', 'Payout']],
-    sql: `SELECT r.name AS restaurant, count(o.id)::int AS orders, ${SALES} AS sales, ${PACKAGING} AS packaging,
+    sql: `SELECT r.id, r.name AS restaurant, count(o.id)::int AS orders, ${SALES} AS sales, ${PACKAGING} AS packaging,
             (SELECT coalesce(sum(b.amount - b.discount), 0)::int FROM dining_bills b WHERE b.restaurant_id = r.id AND ${INDIA_DAY('b.created_at')}) AS dining
           FROM restaurants r LEFT JOIN orders o ON o.restaurant_id = r.id AND o.status = 'delivered' AND ${INDIA_DAY('o.delivered_at')}
           GROUP BY r.id ORDER BY r.name`,
@@ -54,7 +54,7 @@ const REPORTS = {
   },
   agents: {
     columns: [['agent', 'Agent'], ['email', 'Email'], ['deliveries', 'Deliveries'], ['delivery_pay', 'Delivery pay'], ['bonuses', 'Goal bonuses'], ['total', 'Total earned'], ['cash', 'Cash collected']],
-    sql: `SELECT u.name AS agent, u.email, count(o.id)::int AS deliveries, coalesce(sum(o.agent_earning), 0)::int AS delivery_pay,
+    sql: `SELECT u.id, u.name AS agent, u.email, count(o.id)::int AS deliveries, coalesce(sum(o.agent_earning), 0)::int AS delivery_pay,
             (SELECT coalesce(sum(b.amount), 0)::int FROM agent_bonuses b WHERE b.agent_id = u.id AND b.day BETWEEN $1::date AND $2::date) AS bonuses,
             coalesce(sum(o.total) FILTER (WHERE o.payment_method = 'cod'), 0)::int AS cash
           FROM users u LEFT JOIN orders o ON o.agent_id = u.id AND o.status = 'delivered' AND ${INDIA_DAY('o.delivered_at')}

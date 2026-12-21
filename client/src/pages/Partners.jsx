@@ -93,6 +93,8 @@ const weekText = (start) => {
   return `${day(from)} to ${day(to)}`;
 };
 
+export const paidOn = (paid) => new Date(paid.paid_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
 export function KitchenPayouts() {
   const { data, error } = useLoad('/kitchen/payouts');
   return (
@@ -105,12 +107,13 @@ export function KitchenPayouts() {
           <p>Each week runs Monday to Sunday and is paid the next Monday. Tomato keeps {data.percent}% of food sales from delivered orders and of dining bills paid through Tomato; packaging charges are yours in full. Coupons and Gold savings are paid by Tomato. Your own deals, your dining discount and Food Rescue prices come off your sales.</p>
           <div className="table-scroll">
             <table className="payouts">
-              <thead><tr><th scope="col">Week</th><th scope="col">Orders</th><th scope="col">Food sales</th><th scope="col">Dining</th><th scope="col">Packaging</th><th scope="col">Commission</th><th scope="col">Payout</th></tr></thead>
+              <thead><tr><th scope="col">Week</th><th scope="col">Orders</th><th scope="col">Food sales</th><th scope="col">Dining</th><th scope="col">Packaging</th><th scope="col">Commission</th><th scope="col">Payout</th><th scope="col">Paid</th></tr></thead>
               <tbody>
                 {data.weeks.map((w, i) => (
                   <tr key={w.week}>
                     <th scope="row">{weekText(w.week)}{i === 0 && <small> (this week, so far)</small>}</th>
                     <td>{w.orders}</td><td>₹{w.sales}</td><td>₹{w.dining}</td><td>₹{w.packaging}</td><td>−₹{w.commission}</td><td><strong>₹{w.payout}</strong></td>
+                    <td>{w.paid ? <>₹{w.paid.amount} on {paidOn(w.paid)}{w.paid.reference && <><br /><small>Ref. {w.paid.reference}</small></>}</> : i === 0 ? 'Week not over' : w.payout > 0 ? 'Not paid yet' : '—'}</td>
                   </tr>
                 ))}
               </tbody>

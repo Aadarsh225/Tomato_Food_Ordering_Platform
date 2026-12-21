@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-All 52 days are complete. See the [README](README.md) to run the app.
+All 53 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -80,6 +80,7 @@ All 52 days are complete. See the [README](README.md) to run the app.
 | 50 | Group ordering | A customer starts a group order and shares its link; friends add the dishes from their own carts, the host closes the group and checks out everyone's dishes as one order, and everyone sees who ordered what |
 | 51 | More cities | Tomato serves Bhubaneswar, Cuttack and Puri; each restaurant's city comes from its map pin, customers see the restaurants in their city, orders go only to agents in the same city, and admins filter restaurants by city |
 | 52 | Hindi | Guests and customers switch the top bar, home page, restaurant pages, cart, checkout, bill and order status between English and Hindi; the choice is remembered, and menus stay as the restaurants wrote them |
+| 53 | Payout statements | Admins see what each restaurant and agent earned in each finished week and mark it paid with a bank reference; restaurants and agents are told, and see it on their payout and earnings pages. No money moves |
 | Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included

@@ -503,3 +503,15 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS city TEXT;
 UPDATE users SET city = 'bhubaneswar' WHERE role = 'agent' AND city IS NULL;
 -- Set once the sample restaurants for the other cities were added, so deleting them does not bring them back.
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS city_samples_added BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- A week's pay sent to a restaurant or a delivery agent, marked by an admin. The amount is kept as it was paid.
+CREATE TABLE IF NOT EXISTS payouts (
+  kind      TEXT NOT NULL CHECK (kind IN ('restaurant', 'agent')),
+  party_id  INTEGER NOT NULL,
+  week      DATE NOT NULL CHECK (extract(isodow FROM week) = 1),
+  amount    INTEGER NOT NULL CHECK (amount > 0),
+  reference TEXT NOT NULL DEFAULT '',
+  paid_by   INTEGER REFERENCES users ON DELETE SET NULL,
+  paid_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (kind, party_id, week)
+);

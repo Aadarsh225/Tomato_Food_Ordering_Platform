@@ -13,6 +13,7 @@ import { ITEMS, KITCHEN_MESSAGES, REJECT_REASONS, addEvent, cancelOrder, lockOrd
 import { COMMISSION_PERCENT } from './pricing.js';
 import { reviewsOf } from './reviews.js';
 import { HOURS, OPEN_NOW, PAUSED_UNTIL, readHours } from './schedule.js';
+import { paidWeeks } from './paid-weeks.js';
 
 export const kitchenRoutes = Router();
 const KITCHEN = ['placed', 'confirmed', 'preparing', 'ready'];
@@ -80,9 +81,10 @@ kitchenRoutes.get('/payouts', async (req, res) => {
      GROUP BY w.week ORDER BY w.week DESC`,
     [req.restaurant.id],
   );
+  const paid = await paidWeeks('restaurant', req.restaurant.id);
   res.json({
     percent: COMMISSION_PERCENT,
-    weeks: rows.map(payout),
+    weeks: rows.map((row) => ({ ...payout(row), paid: paid[row.week] ?? null })),
   });
 });
 
