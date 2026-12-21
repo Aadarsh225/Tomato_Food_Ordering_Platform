@@ -31,23 +31,35 @@ export function readRestaurant(body) {
   ];
 }
 
-// Set only by the admin, so a partner's application starts with the usual range.
-const readRange = (body) => readInt(body.delivery_km ?? 12, 'The delivery range', 1, 30);
+const HYGIENE = ['excellent', 'very_good', 'good', 'needs_improvement'];
+
+/** Set only by the admin, so a partner's application starts with the usual range and no licence or rating. */
+function readAdminOnly(body) {
+  const licence = body.fssai_licence || null;
+  if (licence !== null && !(typeof licence === 'string' && /^\d{14}$/.test(licence))) throw new HttpError(400, 'The food licence number has 14 digits.');
+  const rating = body.hygiene_rating || null;
+  if (rating !== null && !HYGIENE.includes(rating)) throw new HttpError(400, 'Choose a hygiene rating from the list.');
+  const checkedOn = rating && body.hygiene_checked_on;
+  if (rating && !(/^\d{4}-\d{2}-\d{2}$/.test(checkedOn) && !Number.isNaN(Date.parse(checkedOn)) && new Date(checkedOn) <= new Date())) {
+    throw new HttpError(400, 'Enter the day of the hygiene inspection. It cannot be in the future.');
+  }
+  return [readInt(body.delivery_km ?? 12, 'The delivery range', 1, 30), licence, rating, checkedOn || null];
+}
 
 const nameTaken = () => new HttpError(409, 'Another restaurant already has this name.');
 
 adminCatalogRoutes.post('/restaurants', async (req, res) => {
   const { rows } = await query(
-    `INSERT INTO restaurants (name, cuisines, area, image, eta_minutes, cost_for_two, pure_veg, is_open, lat, lng, opens_at, closes_at, packaging_fee, delivery_km)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT (name) DO NOTHING RETURNING id`,
-    [...readRestaurant(req.body), readRange(req.body)],
+    `INSERT INTO restaurants (name, cuisines, area, image, eta_minutes, cost_for_two, pure_veg, is_open, lat, lng, opens_at, closes_at, packaging_fee, delivery_km, fssai_licence, hygiene_rating, hygiene_checked_on)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) ON CONFLICT (name) DO NOTHING RETURNING id`,
+    [...readRestaurant(req.body), ...readAdminOnly(req.body)],
   );
   if (!rows[0]) throw nameTaken();
   res.status(201).json(rows[0]);
 });
 
 adminCatalogRoutes.put('/restaurants/:id', async (req, res) => {
-  const values = [...readRestaurant(req.body), readRange(req.body)];
+  const values = [...readRestaurant(req.body), ...readAdminOnly(req.body)];
   await transaction(async (db) => {
     await lockRestaurant(db, req.params.id);
     if (req.body.pure_veg) {
@@ -58,7 +70,8 @@ adminCatalogRoutes.put('/restaurants/:id', async (req, res) => {
     if (taken) throw nameTaken();
     await db.query(
       `UPDATE restaurants SET name = $1, cuisines = $2, area = $3, image = $4, eta_minutes = $5,
-         cost_for_two = $6, pure_veg = $7, is_open = $8, lat = $9, lng = $10, opens_at = $11, closes_at = $12, packaging_fee = $13, delivery_km = $14 WHERE id = $15`,
+         cost_for_two = $6, pure_veg = $7, is_open = $8, lat = $9, lng = $10, opens_at = $11, closes_at = $12, packaging_fee = $13, delivery_km = $14,
+         fssai_licence = $15, hygiene_rating = $16, hygiene_checked_on = $17 WHERE id = $18`,
       [...values, req.params.id],
     );
   });

@@ -465,3 +465,8 @@ CREATE TABLE IF NOT EXISTS agent_shifts (
   PRIMARY KEY (agent_id, day, shift)
 );
 CREATE INDEX IF NOT EXISTS agent_shifts_day_idx ON agent_shifts (day, shift);
+
+-- The restaurant's food licence (FSSAI, 14 digits) and its latest hygiene inspection, entered by an admin.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS fssai_licence TEXT CHECK (fssai_licence ~ '^[0-9]{14}$');
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS hygiene_rating TEXT CHECK (hygiene_rating IN ('excellent', 'very_good', 'good', 'needs_improvement'));
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS hygiene_checked_on DATE;

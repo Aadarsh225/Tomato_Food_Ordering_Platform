@@ -82,6 +82,7 @@ export const paymentState = { paid: 'paid', refund_due: 'refund on its way', ref
 export const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');
 
 /** Dish tags, in the order the server keeps them. The last three say what a dish contains. */
+export const HYGIENE_LABELS = { excellent: 'Excellent', very_good: 'Very good', good: 'Good', needs_improvement: 'Needs improvement' };
 export const TAG_LABELS = { spicy: 'Spicy', healthy: 'Healthy', nuts: 'Contains nuts', dairy: 'Contains dairy', gluten: 'Contains gluten' };
 const ALLERGENS = ['nuts', 'dairy', 'gluten'];
 

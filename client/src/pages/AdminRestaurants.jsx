@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { Field } from '../AuthForm.jsx';
-import { Checkbox, closedText } from '../Bits.jsx';
+import { Checkbox, HYGIENE_LABELS, closedText } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
 import { hasPin } from '../geo.js';
 import { useAction, useLoad } from '../hooks.js';
@@ -24,7 +24,7 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose, uploadT
         name: f.get('name'), cuisines: f.get('cuisines'), area: f.get('area'), image: f.get('image'),
         eta_minutes: Number(f.get('eta_minutes')), cost_for_two: Number(f.get('cost_for_two')),
         pure_veg: f.has('pure_veg'), is_open: f.has('is_open'),
-        opens_at: f.get('opens_at'), closes_at: f.get('closes_at'), packaging_fee: Number(f.get('packaging_fee')), ...(!partner && { delivery_km: Number(f.get('delivery_km')) }),
+        opens_at: f.get('opens_at'), closes_at: f.get('closes_at'), packaging_fee: Number(f.get('packaging_fee')), ...(!partner && { delivery_km: Number(f.get('delivery_km')), fssai_licence: f.get('fssai_licence'), hygiene_rating: f.get('hygiene_rating'), hygiene_checked_on: f.get('hygiene_checked_on') }),
       }, f);
     });
   };
@@ -44,6 +44,20 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose, uploadT
       </div>
       <Field label="Packaging charge (₹)" name="packaging_fee" type="number" min={0} max={100} defaultValue={r?.packaging_fee ?? 0} hint="Added to each order. 0 for none" />
       {!partner && <Field label="Delivery range (km)" name="delivery_km" type="number" min={1} max={30} defaultValue={r?.delivery_km ?? 12} hint="Straight-line distance from the restaurant" />}
+      {!partner && (
+        <>
+          <Field label="FSSAI food licence" name="fssai_licence" required={false} inputMode="numeric" pattern="[0-9]{14}" maxLength={14} defaultValue={r?.fssai_licence ?? ''} hint="14 digits. Leave empty if not known" />
+          <div className="pair">
+            <label className="field"><span>Hygiene rating</span>
+              <select name="hygiene_rating" defaultValue={r?.hygiene_rating ?? ''}>
+                <option value="">Not rated</option>
+                {Object.entries(HYGIENE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <Field label="Inspected on" name="hygiene_checked_on" type="date" required={false} max={new Date().toISOString().slice(0, 10)} defaultValue={r?.hygiene_checked_on ?? ''} hint="Needed with a rating" />
+          </div>
+        </>
+      )}
       <Checkbox label="Pure veg" name="pure_veg" defaultChecked={r?.pure_veg} />
       {!partner && <Checkbox label="Open for orders" name="is_open" defaultChecked={r?.taking_orders ?? true} />}
       <PhotoInput uploadTo={uploadTo} initial={r?.image} required onBusy={setUploading} />

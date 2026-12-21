@@ -1,8 +1,8 @@
-import { ArrowLeft, BadgePercent, Clock, Leaf, MapPin, Search } from 'lucide-react';
+import { ArrowLeft, BadgePercent, Clock, Leaf, MapPin, Search, ShieldCheck } from 'lucide-react';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { DishBadges, DishNote, QuantityControl, VegMark, closedText, hoursText } from '../Bits.jsx';
+import { DishBadges, DishNote, HYGIENE_LABELS, QuantityControl, VegMark, closedText, hoursText } from '../Bits.jsx';
 import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
@@ -125,6 +125,8 @@ function Overview({ r, place, favourites }) {
           <dt>Average cost</dt><dd>₹{r.cost_for_two} for two people</dd>
           <dt>Hours</dt><dd>{hoursText(r)}</dd>
           <dt>Food</dt><dd>{r.pure_veg ? 'Pure veg' : 'Veg and non-veg'}</dd>
+          {r.hygiene_rating && <><dt>Hygiene</dt><dd>{HYGIENE_LABELS[r.hygiene_rating]}, inspected on {new Date(r.hygiene_checked_on).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</dd></>}
+          {r.fssai_licence && <><dt>Food licence</dt><dd>FSSAI {r.fssai_licence}</dd></>}
         </dl>
         {popular.length > 0 && <><h2>Popular dishes</h2><p>{popular.map((m) => m.name).join(', ')}</p></>}
       </section>
@@ -196,6 +198,7 @@ export default function Restaurant() {
             <span>₹{r.cost_for_two} for two</span>
             {r.opens_at !== r.closes_at && <span>{hoursText(r)}</span>}
             {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> Pure veg</span>}
+            {r.hygiene_rating && <span><ShieldCheck size={15} aria-hidden /> Hygiene: {HYGIENE_LABELS[r.hygiene_rating]}</span>}
           </p>
           {r.deal && <p className="offer-line deal-line"><BadgePercent size={18} aria-hidden /><span><strong>{r.deal.text}</strong>, taken off at checkout, no code needed</span></p>}
           {r.offer && <p className="offer-line">{r.offer.description}. Use code <strong>{r.offer.code}</strong></p>}

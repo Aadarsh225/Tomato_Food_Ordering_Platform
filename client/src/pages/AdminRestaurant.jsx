@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { closedText, hoursText } from '../Bits.jsx';
+import { HYGIENE_LABELS, closedText, hoursText } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
 import MenuEditor from '../MenuEditor.jsx';
@@ -64,7 +64,7 @@ export default function AdminRestaurant() {
       {(action.error || error) && <p className="error" role="alert">{action.error || error}</p>}
       {editing ? <RestaurantForm restaurant={r} submit="Save changes" onSave={save} onClose={() => setEditing(false)} /> : (
         <section>
-          <p>{r.cuisines}, {r.area}. {r.eta_minutes} min, ₹{r.cost_for_two} for two. {hoursText(r)}. {r.packaging_fee > 0 && `Packaging ₹${r.packaging_fee}. `}Delivers up to {r.delivery_km} km. {r.pure_veg && 'Pure veg. '}<span className={r.is_open ? 'status active' : 'status blocked'}>{r.is_open ? 'Open' : closedText(r)}</span></p>
+          <p>{r.cuisines}, {r.area}. {r.eta_minutes} min, ₹{r.cost_for_two} for two. {hoursText(r)}. {r.packaging_fee > 0 && `Packaging ₹${r.packaging_fee}. `}Delivers up to {r.delivery_km} km. {r.hygiene_rating && `Hygiene ${HYGIENE_LABELS[r.hygiene_rating].toLowerCase()}. `}{r.fssai_licence && `FSSAI ${r.fssai_licence}. `}{r.pure_veg && 'Pure veg. '}<span className={r.is_open ? 'status active' : 'status blocked'}>{r.is_open ? 'Open' : closedText(r)}</span></p>
           <div className="row actions">
             <button className="button secondary" onClick={() => setEditing(true)}>Edit details</button>
             <button className="link danger" disabled={action.busy} onClick={removeRestaurant}>Delete restaurant</button>
