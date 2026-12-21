@@ -26,7 +26,7 @@ adminRoutes.use('/applications', adminApplicationRoutes);
 adminRoutes.use('/restaurants/:id/login', restaurantLoginRoutes);
 adminRoutes.use(adminCatalogRoutes);
 
-const agentColumns = `id, name, email, phone, vehicle, status, is_online, lat, lng, created_at,
+const agentColumns = `id, name, email, phone, vehicle, city, status, is_online, lat, lng, created_at,
   EXISTS (SELECT 1 FROM orders o WHERE o.agent_id = users.id AND o.status NOT IN ('delivered', 'cancelled')) AS is_busy,
   ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash_in_hand`;
 

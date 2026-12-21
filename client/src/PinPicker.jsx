@@ -1,6 +1,6 @@
 import { LocateFixed } from 'lucide-react';
 import { Suspense, lazy, useState } from 'react';
-import { currentPosition } from './geo.js';
+import { CITIES, currentPosition } from './geo.js';
 import { useAction } from './hooks.js';
 
 // Loaded only when a map is shown, because the map library is large.
@@ -21,6 +21,7 @@ export default function PinPicker({ label, hint = 'Move and zoom the map until t
       <button type="button" className="link locate" disabled={busy} onClick={() => run(async () => setJumpTo(await currentPosition()))}>
         <LocateFixed size={17} aria-hidden /> {busy ? 'Finding you…' : 'Use my current location'}
       </button>
+      <p className="city-jump">Go to {CITIES.map((c) => <button key={c.slug} type="button" className="link" onClick={() => setJumpTo({ ...c.center })}>{c.name}</button>)}</p>
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );

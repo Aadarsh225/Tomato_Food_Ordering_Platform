@@ -1,4 +1,5 @@
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { CITIES } from '../geo.js';
 import AuthForm, { Field } from '../AuthForm.jsx';
 
 export default function Signup({ role }) {
@@ -31,6 +32,15 @@ export default function Signup({ role }) {
           <select name="vehicle" required defaultValue="">
             <option value="" disabled>Choose one</option>
             <option>Bicycle</option><option>Scooter</option><option>Motorcycle</option>
+          </select>
+        </label>
+      )}
+      {isAgent && (
+        <label className="field">
+          <span>City you will deliver in</span>
+          <select name="city" required defaultValue="">
+            <option value="" disabled>Choose one</option>
+            {CITIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
           </select>
         </label>
       )}

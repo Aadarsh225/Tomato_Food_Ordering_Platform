@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { cityName } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useLiveReload } from '../live.jsx';
 import { Rating } from '../Ratings.jsx';
@@ -39,13 +40,13 @@ export default function AdminAgents() {
       {agents?.length > 0 && (
         <div className="table-scroll">
           <table className="stack">
-            <thead><tr><th>Name</th><th>Contact</th><th>Vehicle</th><th>Rating</th><th>Cash in hand</th><th>Applied</th><th>Status</th><th>Action</th></tr></thead>
+            <thead><tr><th>Name</th><th>Contact</th><th>Vehicle and city</th><th>Rating</th><th>Cash in hand</th><th>Applied</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
               {agents.map((a) => (
                 <tr key={a.id}>
                   <td data-label="Name">{a.name}</td>
                   <td data-label="Contact">{a.phone}<br /><small>{a.email}</small></td>
-                  <td data-label="Vehicle">{a.vehicle}</td>
+                  <td data-label="Vehicle">{a.vehicle}<br /><small>{cityName(a.city)}</small></td>
                   <td data-label="Rating"><Rating value={a.rating} /></td>
                   <td data-label="Cash in hand">₹{a.cash_in_hand.toLocaleString('en-IN')}{a.cash_in_hand >= 2500 && <><br /><small>Over the limit</small></>}</td>
                   <td data-label="Applied">{new Date(a.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>

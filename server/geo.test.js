@@ -15,8 +15,8 @@ before(async () => {
 
 test('every sample restaurant is on the map', async () => {
   const { data } = await customer('GET', '/restaurants');
-  assert.equal(data.length, 8);
-  for (const r of data) assert.ok(r.lat > 20 && r.lng > 85, r.name);
+  assert.equal(data.length, 10);
+  for (const r of data) assert.ok(r.city, r.name);
 });
 
 test('pinning the samples fills in missing pins but never moves one an admin chose', async () => {

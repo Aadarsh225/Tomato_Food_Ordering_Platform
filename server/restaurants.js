@@ -4,6 +4,7 @@ import { HttpError } from './errors.js';
 import { isId } from './input.js';
 import { DISH_TAGS, MENU_COLUMNS } from './menu.js';
 import { DEAL } from './deals.js';
+import { citySql } from './geo.js';
 import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
 import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL } from './schedule.js';
 
@@ -11,7 +12,7 @@ export const restaurantRoutes = Router();
 
 // is_open: taking orders now. taking_orders: the restaurant's own switch, so it can take bookings outside its hours.
 const columns = `r.id, r.name, r.cuisines, r.area, r.image, ${ETA}, ${PAUSED_UNTIL}, r.cost_for_two, r.pure_veg, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders,
-  ${HOURS}, r.packaging_fee, r.delivery_km, r.fssai_licence, r.hygiene_rating, to_char(r.hygiene_checked_on, 'YYYY-MM-DD') AS hygiene_checked_on, r.lat, r.lng, ${restaurantRating},
+  ${HOURS}, r.packaging_fee, r.delivery_km, r.fssai_licence, r.hygiene_rating, to_char(r.hygiene_checked_on, 'YYYY-MM-DD') AS hygiene_checked_on, r.lat, r.lng, ${citySql('r.lat', 'r.lng')} AS city, ${restaurantRating},
   (SELECT json_build_object('code', c.code, 'description', c.description, 'percent_off', c.percent_off, 'max_discount', c.max_discount)
    FROM coupons c WHERE c.restaurant_id = r.id AND c.is_active ORDER BY c.max_discount DESC, c.code LIMIT 1) AS offer, ${DEAL}`;
 
@@ -106,7 +107,7 @@ restaurantRoutes.get('/dishes', async (req, res) => {
   const words = (typeof req.query.q === 'string' ? req.query.q.slice(0, 80).toLowerCase() : '').split(/\s+/).filter(Boolean);
   if (!words.length) return res.json([]);
   const { rows } = await query(
-    `SELECT menu_items.*, ${dishRating}, r.name AS restaurant_name, r.area AS restaurant_area, ${ETA}, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders
+    `SELECT menu_items.*, ${dishRating}, r.name AS restaurant_name, r.area AS restaurant_area, ${citySql('r.lat', 'r.lng')} AS city, ${ETA}, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders
      FROM (SELECT ${MENU_COLUMNS}, restaurant_id FROM menu_items) menu_items JOIN restaurants r ON r.id = menu_items.restaurant_id
      WHERE menu_items.is_available AND ${hasAllWords("concat_ws(' ', menu_items.name, menu_items.category)")}
        AND (NOT $2 OR menu_items.is_veg) AND menu_items.tags @> $3::text[] AND NOT menu_items.tags && $4::text[]

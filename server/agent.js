@@ -6,7 +6,7 @@ import { unreadBy } from './chat.js';
 import { query, transaction } from './db.js';
 import { OFFER_SECONDS, goOffline, offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
-import { distanceKm, readPin } from './geo.js';
+import { cityOf, citySql, distanceKm, readPin } from './geo.js';
 import { isId, text } from './input.js';
 import { todaysIncentives } from './incentives.js';
 import { bookShift, cancelShift, onShift, shiftNow, shiftsFor } from './shifts.js';
@@ -66,6 +66,7 @@ agentRoutes.get('/', async (req, res) => {
        WHERE o.status = ANY($2) AND o.agent_id IS NULL AND (o.offered_to IS NULL OR o.offered_to = $1)
          AND NOT EXISTS (SELECT 1 FROM order_rejections j WHERE j.order_id = o.id AND j.agent_id = $1 AND NOT j.missed)
          AND (o.payment_method <> 'cod' OR $3)
+         AND ${citySql('r.lat', 'r.lng')} IS NOT DISTINCT FROM (SELECT city FROM users WHERE id = $1)
        ORDER BY o.offered_to IS NULL, o.id LIMIT 20`,
       [me, OFFERABLE, cash < CASH_LIMIT],
     )
@@ -107,7 +108,7 @@ agentRoutes.put('/online', async (req, res) => {
 
 /** Where an agent is while waiting for work. Used to offer them nearby orders first. */
 agentRoutes.put('/position', async (req, res) => {
-  const pin = readPin(req.body, 'You are outside Bhubaneswar, so your location was not saved.');
+  const pin = readPin(req.body, 'You are outside the cities Tomato delivers in, so your location was not saved.');
   const { rowCount } = await query('UPDATE users SET lat = $1, lng = $2 WHERE id = $3 AND is_online', [...pin, req.user.id]);
   if (!rowCount) throw new HttpError(409, 'Go online first.');
   notifyChange();
@@ -128,6 +129,8 @@ agentRoutes.post('/orders/:id/accept', async (req, res) => {
     const agent = await lockAgent(db, req.user.id);
     if (!agent.is_online) throw new HttpError(409, 'Go online to accept orders.');
     if (agent.isBusy) throw new HttpError(409, 'Finish your current delivery first.');
+    const { rows: [restaurant] } = await db.query('SELECT lat, lng FROM restaurants WHERE id = $1', [order.restaurant_id]);
+    if (cityOf(restaurant) !== agent.city) throw new HttpError(409, 'This order is in another city.');
     if (order.payment_method === 'cod') {
       const { rows: [{ cash }] } = await db.query(`SELECT ${cashInHand('$1::int')} AS cash`, [agent.id]);
       if (cash >= CASH_LIMIT) throw new HttpError(409, `You are holding ₹${cash} in cash. Deposit it before taking cash orders.`);

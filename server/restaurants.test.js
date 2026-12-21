@@ -7,8 +7,8 @@ const search = async (q) => (await call('GET', `/restaurants?q=${encodeURICompon
 const names = (list) => list.map((r) => r.name);
 
 test('an empty search lists every restaurant', async () => {
-  assert.equal((await search('')).length, 8);
-  assert.equal((await search('   ')).length, 8);
+  assert.equal((await search('')).length, 10);
+  assert.equal((await search('   ')).length, 10);
 });
 
 test('search finds restaurants by name, cuisine and area in any letter case', async () => {

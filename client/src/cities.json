@@ -1,0 +1,5 @@
+[
+  { "slug": "bhubaneswar", "name": "Bhubaneswar", "center": { "lat": 20.318, "lng": 85.827 }, "south": 20.17, "north": 20.45, "west": 85.68, "east": 85.97 },
+  { "slug": "cuttack", "name": "Cuttack", "center": { "lat": 20.4686, "lng": 85.8792 }, "south": 20.45, "north": 20.56, "west": 85.78, "east": 86.0 },
+  { "slug": "puri", "name": "Puri", "center": { "lat": 19.8135, "lng": 85.8312 }, "south": 19.76, "north": 19.86, "west": 85.76, "east": 85.92 }
+]

@@ -8,7 +8,7 @@ import { BookTable } from './Dining.jsx';
 import { GroupNote, StartGroup } from './Group.jsx';
 import { useAuth } from '../auth.jsx';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
-import { distanceKm, formatKm, hasPin } from '../geo.js';
+import { cityName, distanceKm, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
 import { Rating, Review } from '../Ratings.jsx';
@@ -135,7 +135,7 @@ function Overview({ r, place, favourites }) {
       {hasPin(r) && (
         <section>
           <h2>Location</h2>
-          <p>{r.area}, Bhubaneswar{distanceKm(place, r) !== null && `, ${formatKm(distanceKm(place, r))} away`}</p>
+          <p>{r.area}, {cityName(r.city)}{distanceKm(place, r) !== null && `, ${formatKm(distanceKm(place, r))} away`}</p>
           <Suspense fallback={<div className="map-frame"><p className="map" role="status">Loading map…</p></div>}>
             <CityMap restaurants={[r]} home={place} selectedId={r.id} onSelect={() => {}} />
           </Suspense>

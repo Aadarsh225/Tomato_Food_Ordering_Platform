@@ -1,6 +1,6 @@
 import { HttpError } from './errors.js';
 import { DEAL, dealDiscount } from './deals.js';
-import { distanceKm } from './geo.js';
+import { cityName, cityOf, distanceKm } from './geo.js';
 import { isId, readInt, text } from './input.js';
 import { MENU_COLUMNS } from './menu.js';
 import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL, isLateNight } from './schedule.js';
@@ -108,6 +108,10 @@ export async function priceCart(db, body, address, customerId = null) {
   const km = distanceKm(address, { lat, lng });
   // Rounded first, so the fee always agrees with the distance shown.
   const distance_km = km === null ? null : Math.round(km * 10) / 10;
+  const [from, to] = [cityOf({ lat, lng }), cityOf(address)];
+  if (from && to && from !== to) {
+    throw new HttpError(409, `${restaurant.name} is in ${cityName(from)}, and this address is in ${cityName(to)}. Choose a restaurant in ${cityName(to)}.`);
+  }
   if (distance_km > delivery_km) {
     throw new HttpError(409, `${restaurant.name} delivers up to ${delivery_km} km, and this address is ${distance_km} km away. Choose a closer address or another restaurant.`);
   }

@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { Field } from '../AuthForm.jsx';
 import { Checkbox, HYGIENE_LABELS, closedText } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
-import { hasPin } from '../geo.js';
+import { CITIES, cityName, hasPin } from '../geo.js';
 import { useAction, useLoad } from '../hooks.js';
 import PhotoInput from '../PhotoInput.jsx';
 import PinPicker from '../PinPicker.jsx';
@@ -74,6 +74,7 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose, uploadT
 export default function AdminRestaurants() {
   const { data: restaurants, error, reload } = useLoad('/restaurants');
   const [adding, setAdding] = useState(false);
+  const [city, setCity] = useState('');
   const toggle = useAction();
   const navigate = useNavigate();
 
@@ -93,11 +94,17 @@ export default function AdminRestaurants() {
       {(error || toggle.error) && <p className="error" role="alert">{error || toggle.error}</p>}
       {!restaurants && !error && <p role="status">Loading restaurants…</p>}
       {restaurants?.length === 0 && <p>Add your first restaurant, then build its menu.</p>}
+      {restaurants?.length > 0 && (
+        <div className="filters"><select aria-label="City" value={city} onChange={(e) => setCity(e.target.value)}>
+          <option value="">All cities</option>
+          {CITIES.map((c) => <option key={c.slug} value={c.slug}>{c.name} ({restaurants.filter((r) => r.city === c.slug).length})</option>)}
+        </select></div>
+      )}
       <ul className="lines admin-list">
-        {restaurants?.map((r) => (
+        {restaurants?.filter((r) => !city || r.city === city).map((r) => (
           <li key={r.id}>
             <img src={r.image} alt="" width="640" height="480" />
-            <span className="grow"><Link to={`/admin/restaurants/${r.id}`}>{r.name}</Link><br /><small>{r.cuisines}, {r.area}{!hasPin(r) && ', not on the map yet'}</small></span>
+            <span className="grow"><Link to={`/admin/restaurants/${r.id}`}>{r.name}</Link><br /><small>{r.cuisines}, {r.area}{hasPin(r) ? `, ${cityName(r.city)}` : ', not on the map yet'}</small></span>
             <span className={r.is_open ? 'status active' : 'status blocked'}>{r.is_open ? 'Open' : closedText(r)}</span>
             <button className="button secondary" disabled={toggle.busy} aria-label={`${r.taking_orders ? 'Close' : 'Open'} ${r.name}`} onClick={() => setOpen(r)}>{r.taking_orders ? 'Close' : 'Open'}</button>
           </li>

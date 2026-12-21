@@ -799,3 +799,4 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .group-people .row { margin: 0; }
 .group-people ul { margin: .4rem 0 0; padding-left: 1.2rem; color: var(--muted); }
 .share-link .row input { flex: 1; min-width: 0; }
+.city-jump { display: flex; flex-wrap: wrap; gap: .3rem .9rem; align-items: center; margin: .4rem 0 0; }

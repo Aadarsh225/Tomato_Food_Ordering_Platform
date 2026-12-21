@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useFavourites } from '../Favourites.jsx';
-import { distanceKm, hasPin } from '../geo.js';
+import { cityName, distanceKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import HomeShelves, { Shelf } from '../HomeShelves.jsx';
 import { PlaceSelect, usePlace } from '../place.jsx';
@@ -166,13 +166,14 @@ function RestaurantMap({ restaurants, home, favourites }) {
 const DISH_FILTERS = [['tags', 'healthy', 'Healthy'], ['tags', 'spicy', 'Spicy'], ['without', 'nuts', 'No nuts'], ['without', 'dairy', 'No dairy'], ['without', 'gluten', 'No gluten']];
 
 /** Matching dishes from every restaurant, each with its Add button. */
-function DishResults({ q, veg, params, setFilter }) {
+function DishResults({ q, veg, params, setFilter, city }) {
   const chosen = (key) => (params.get(key) ?? '').split(',').filter(Boolean);
   const toggle = (key, tag) => {
     const list = chosen(key);
     setFilter(key, (list.includes(tag) ? list.filter((t) => t !== tag) : [...list, tag]).join(','));
   };
-  const { data: dishes, error } = useLoad(`/restaurants/dishes?q=${encodeURIComponent(q)}${veg ? '&veg=1' : ''}&tags=${chosen('tags')}&without=${chosen('without')}`);
+  const { data: found, error } = useLoad(`/restaurants/dishes?q=${encodeURIComponent(q)}${veg ? '&veg=1' : ''}&tags=${chosen('tags')}&without=${chosen('without')}`);
+  const dishes = found?.filter((d) => d.city === city);
   return (
     <>
       <div className="filters" role="group" aria-label="Dish filters">
@@ -243,9 +244,10 @@ export default function Home() {
 
   const cuisinesOf = (r) => r.cuisines.split(',').map((name) => name.trim());
   // Keep the chosen cuisine listed even when the search has no results for it.
-  const cuisines = [...new Set([...(restaurants ?? []).flatMap(cuisinesOf), cuisine])].filter(Boolean).sort();
+  const here = (restaurants ?? []).filter((r) => r.city === places.city);
+  const cuisines = [...new Set([...here.flatMap(cuisinesOf), cuisine])].filter(Boolean).sort();
   const shown = (restaurants ?? [])
-    .filter((r) => (!cuisine || cuisinesOf(r).includes(cuisine)) && (!veg || r.pure_veg) && (!open || r.is_open) && (!onlyFavourites || favourites.ids.has(r.id)))
+    .filter((r) => r.city === places.city && (!cuisine || cuisinesOf(r).includes(cuisine)) && (!veg || r.pure_veg) && (!open || r.is_open) && (!onlyFavourites || favourites.ids.has(r.id)))
     .map((r) => ({ ...r, km: distanceKm(places.place, r) }))
     .sort(Object.hasOwn(sorts, sort) ? sorts[sort] : () => 0);
   const topRated = shown.filter((r) => r.is_open && r.rating >= 4).sort(sorts.rating).slice(0, 8);
@@ -280,7 +282,7 @@ export default function Home() {
         <>
           <HomeShelves />
           {restaurants && <PickShelves restaurants={shown} favourites={favourites} near={Boolean(places.place)} />}
-          {restaurants && <CollectionsShelf restaurants={restaurants} />}
+          {restaurants && <CollectionsShelf restaurants={here} />}
           <Shelf title="Top rated" className="top-rated">{topRated.map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} />)}</Shelf>
         </>
       )}
@@ -291,14 +293,14 @@ export default function Home() {
           <button className="chip" aria-pressed={showDishes} onClick={() => setFilter('show', 'dishes')}>Dishes</button>
         </div>
       )}
-      {showDishes && <DishResults q={q} veg={vegMode} params={params} setFilter={setFilter} />}
+      {showDishes && <DishResults q={q} veg={vegMode} params={params} setFilter={setFilter} city={places.city} />}
       {!showDishes && error && <p className="error" role="alert">{error}</p>}
       {!showDishes && !error && !restaurants && <p role="status">Loading restaurants…</p>}
       {!showDishes && !error && restaurants && (
         <>
           <div className="title-row results">
           <h2 role="status">
-            {shown.length === 0 ? 'No restaurants found' : `${shown.length} ${shown.length === 1 ? 'restaurant' : 'restaurants'} in Bhubaneswar`}
+            {shown.length === 0 ? 'No restaurants found' : `${shown.length} ${shown.length === 1 ? 'restaurant' : 'restaurants'} in ${cityName(places.city)}`}
           </h2>
           <button className="button secondary" onClick={() => setFilter('view', showMap ? '' : 'map')}>
             {showMap ? <><List size={17} aria-hidden /> Show list</> : <><MapIcon size={17} aria-hidden /> Show map</>}

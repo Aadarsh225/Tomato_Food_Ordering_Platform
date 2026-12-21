@@ -45,7 +45,7 @@ export async function trackingFor(orderId) {
 
 /** Records where an agent is. Only works for their own unfinished delivery. */
 export async function saveLocation(orderId, agentId, body) {
-  const [lat, lng] = readPin(body, 'You are outside Bhubaneswar, so your location was not shared.');
+  const [lat, lng] = readPin(body, 'You are outside the cities Tomato delivers in, so your location was not shared.');
   const { rows: [order] } = await query(
     `UPDATE orders SET agent_lat = $1, agent_lng = $2, agent_seen_at = now()
      WHERE id = $3 AND agent_id = $4 AND status = ANY($5) RETURNING customer_id, agent_seen_at`,

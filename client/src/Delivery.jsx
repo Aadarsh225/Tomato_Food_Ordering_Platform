@@ -88,6 +88,7 @@ function Guide({ delivery: d }) {
 
 /** Opens turn-by-turn directions with voice in Google Maps, which starts from where the phone is. */
 function googleMaps({ lat, lng, text }) {
+  // Only addresses saved before there were pins have none, and those were all in Bhubaneswar.
   const place = hasPin({ lat, lng }) ? `${lat},${lng}` : `${text}, Bhubaneswar`;
   return `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(place)}`;
 }

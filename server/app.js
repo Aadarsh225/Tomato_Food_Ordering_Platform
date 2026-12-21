@@ -24,7 +24,7 @@ import { groupRoutes } from './groups.js';
 import { razorpayIsSetUp } from './payments.js';
 import { rescueRoutes } from './rescue.js';
 import { restaurantRoutes } from './restaurants.js';
-import { addSampleOffers, addSampleOptions, pinSamples, seedIfEmpty } from './seed.js';
+import { addCitySamples, addSampleOffers, addSampleOptions, pinSamples, seedIfEmpty } from './seed.js';
 import { supportRoutes } from './support.js';
 import { walletRoutes } from './wallet-routes.js';
 
@@ -32,6 +32,7 @@ export async function prepareDatabase() {
   await ensureDatabase();
   await query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
   await seedIfEmpty();
+  await addCitySamples();
   await pinSamples();
   await addSampleOptions();
   await addSampleOffers();

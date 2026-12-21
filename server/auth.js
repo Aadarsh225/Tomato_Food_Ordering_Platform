@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { query } from './db.js';
 import { goOffline } from './dispatch.js';
 import { HttpError } from './errors.js';
+import { isCity } from './geo.js';
 import { text } from './input.js';
 import { createLimiter } from './limiter.js';
 import { notifyAccount, notifyChange } from './live.js';
@@ -43,7 +44,7 @@ export async function startSession(req, res, userId) {
   res.cookie(COOKIE, token, { ...cookieOptions(req), expires });
 }
 
-export const publicUser = ({ id, name, email, phone, role, status, vehicle }) => ({ id, name, email, phone, role, status, vehicle });
+export const publicUser = ({ id, name, email, phone, role, status, vehicle, city }) => ({ id, name, email, phone, role, status, vehicle, city });
 
 /** The user for a request's session, or null. Only the token's hash is stored. */
 export async function findUser(req) {
@@ -86,9 +87,10 @@ export function readAccount(body) {
 function readSignup(body) {
   // Admin and restaurant accounts cannot be created through sign-up.
   if (!['customer', 'agent'].includes(body.role)) throw new HttpError(400, 'Choose a customer or delivery agent account.');
-  const user = { ...readAccount(body), role: body.role, vehicle: text(body.vehicle) || null };
-  if (user.role === 'customer') user.vehicle = null;
+  const user = { ...readAccount(body), role: body.role, vehicle: text(body.vehicle) || null, city: text(body.city) || 'bhubaneswar' };
+  if (user.role === 'customer') Object.assign(user, { vehicle: null, city: null });
   else if (!['Bicycle', 'Scooter', 'Motorcycle'].includes(user.vehicle)) throw new HttpError(400, 'Choose your vehicle.');
+  else if (!isCity(user.city)) throw new HttpError(400, 'Choose the city you will deliver in.');
   return user;
 }
 
@@ -109,9 +111,9 @@ authRoutes.post('/signup', async (req, res) => {
   const { rows: [inviter] } = invite ? await query('SELECT id FROM users WHERE invite_code = $1', [invite]) : { rows: [] };
   if (invite && !inviter) throw new HttpError(400, 'This invite code is not valid. Check it, or leave it empty.');
   const { rows } = await query(
-    `INSERT INTO users (name, email, phone, password_hash, role, status, vehicle, invited_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING *`,
-    [user.name, user.email, user.phone, await hashPassword(user.password), user.role, status, user.vehicle, inviter?.id],
+    `INSERT INTO users (name, email, phone, password_hash, role, status, vehicle, invited_by, city)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING RETURNING *`,
+    [user.name, user.email, user.phone, await hashPassword(user.password), user.role, status, user.vehicle, inviter?.id, user.city],
   );
   if (!rows[0]) throw new HttpError(409, 'An account with this email already exists. Log in instead.');
   await startSession(req, res, rows[0].id);

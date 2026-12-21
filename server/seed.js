@@ -77,6 +77,28 @@ const restaurants = [
   },
 ];
 
+// One sample restaurant in each of the other cities, added once to new and existing databases.
+const cityRestaurants = [
+  {
+    name: 'Kathajodi Kitchen', cuisines: 'Odia, North Indian', area: 'Buxi Bazaar', image: 'thali', eta: 30, cost: 400, pin: [20.4686, 85.8792],
+    items: [
+      ['Meals', 'Odia Thali', 'Rice, dalma, saga bhaja, besara and khata', 199, 'thali', true, true],
+      ['Meals', 'Chicken Curry and Rice', 'Home-style curry with steamed rice', 249, 'curry', false, true],
+      ['Snacks', 'Aloo Samosa', 'Two pieces with tamarind chutney', 49, 'samosa', true, false],
+      ['Drinks', 'Filter Coffee', 'Strong and sweet, with hot milk', 49, 'coffee', true, false],
+    ],
+  },
+  {
+    name: 'Sea Breeze Cafe', cuisines: 'Seafood, Chinese', area: 'Chakratirtha Road', image: 'friedrice', eta: 30, cost: 550, pin: [19.7983, 85.8449],
+    items: [
+      ['Rice', 'Prawn Fried Rice', 'Wok-tossed rice with prawns and spring onion', 279, 'friedrice', false, true],
+      ['Meals', 'Fish Curry Meal', 'Mustard fish curry with rice', 299, 'curry', false, true],
+      ['Noodles', 'Veg Hakka Noodles', 'Wok tossed with peppers and spring onion', 179, 'noodles', true, false],
+      ['Drinks', 'Cold Coffee Shake', 'Thick and chilled', 149, 'shake', true, false],
+    ],
+  },
+];
+
 // Choices for sample dishes. A size gives how much more it costs than the dish's price.
 const pizza = { sizes: [['Regular', 0], ['Large', 150]], addons: [['Extra cheese', 60], ['Olives', 40], ['Jalapeños', 40]] };
 const biryani = { sizes: [['Half', 0], ['Full', 160]], addons: [['Boiled egg', 25], ['Extra raita', 30]] };
@@ -140,6 +162,30 @@ export async function seedIfEmpty() {
       );
     }
     console.log(`Added ${restaurants.length} sample restaurants`);
+  });
+}
+
+/** Adds the restaurants for the other cities once, so they can be tried. Deleting them later does not bring them back. */
+export async function addCitySamples() {
+  await transaction(async (db) => {
+    const { rowCount } = await db.query('UPDATE settings SET city_samples_added = TRUE WHERE NOT city_samples_added');
+    if (!rowCount) return;
+    for (const r of cityRestaurants) {
+      const { rows: [added] } = await db.query(
+        `INSERT INTO restaurants (name, cuisines, area, image, eta_minutes, cost_for_two, pure_veg, lat, lng)
+         VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7, $8) ON CONFLICT (name) DO NOTHING RETURNING id`,
+        [r.name, r.cuisines, r.area, image(r.image), r.eta, r.cost, ...r.pin],
+      );
+      if (!added) continue;
+      for (const [category, name, description, price, photo, isVeg, isBestseller] of r.items) {
+        await db.query(
+          `INSERT INTO menu_items (restaurant_id, category, name, description, price, image, is_veg, is_bestseller)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [added.id, category, name, description, price, image(photo), isVeg, isBestseller],
+        );
+      }
+    }
+    console.log('Added sample restaurants in Cuttack and Puri');
   });
 }
 

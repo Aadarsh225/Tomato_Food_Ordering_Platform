@@ -497,3 +497,9 @@ CREATE TABLE IF NOT EXISTS group_order_members (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (group_id, user_id)
 );
+
+-- The city a delivery agent works in. Agents from before there was more than one city work in Bhubaneswar.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS city TEXT;
+UPDATE users SET city = 'bhubaneswar' WHERE role = 'agent' AND city IS NULL;
+-- Set once the sample restaurants for the other cities were added, so deleting them does not bring them back.
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS city_samples_added BOOLEAN NOT NULL DEFAULT FALSE;

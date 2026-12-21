@@ -29,7 +29,7 @@ export function Partner() {
   return (
     <>
       <Heading>Add your restaurant</Heading>
-      <p className="partner-intro">Reach hungry customers across Bhubaneswar. Tomato keeps 20% of food sales and pays you the rest every Monday, with packaging charges in full.</p>
+      <p className="partner-intro">Reach hungry customers in Bhubaneswar, Cuttack and Puri. Tomato keeps 20% of food sales and pays you the rest every Monday, with packaging charges in full.</p>
       <RestaurantForm submit="Send application" partner uploadTo="/partners/photo" onSave={apply} onClose={() => navigate('/')}>
         <fieldset className="owner-fields">
           <legend>Your login</legend>

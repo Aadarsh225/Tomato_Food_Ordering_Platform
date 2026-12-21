@@ -1,6 +1,11 @@
-// The server enforces the same limits, in server/geo.js.
-export const CITY = { south: 20.17, north: 20.45, west: 85.68, east: 85.97 };
-export const CITY_CENTER = { lat: 20.318, lng: 85.827 };
+import CITIES from './cities.json';
+
+// The server reads the same list, in server/geo.js. A place's city comes from its pin.
+export { CITIES };
+export const CITY_CENTER = CITIES[0].center;
+export const cityOf = (place) => (place?.lat == null ? null
+  : CITIES.find((c) => place.lat >= c.south && place.lat < c.north && place.lng >= c.west && place.lng < c.east)?.slug ?? null);
+export const cityName = (slug) => CITIES.find((c) => c.slug === slug)?.name ?? '';
 
 export const hasPin = (place) => place?.lat != null && place?.lng != null;
 
@@ -26,9 +31,7 @@ export async function currentPosition() {
       : 'Your location could not be found. Please try again.')), { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 });
   });
   const { latitude: lat, longitude: lng } = coords;
-  if (lat < CITY.south || lat > CITY.north || lng < CITY.west || lng > CITY.east) {
-    throw new Error('You seem to be outside Bhubaneswar. Tomato delivers only inside the city.');
-  }
+  if (!cityOf({ lat, lng })) throw new Error(`You seem to be outside the cities Tomato delivers in: ${CITIES.map((c) => c.name).join(', ')}.`);
   return { lat, lng };
 }
 

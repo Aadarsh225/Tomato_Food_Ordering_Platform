@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { CITY, CITY_CENTER } from './geo.js';
+import { CITIES, CITY_CENTER } from './geo.js';
 import { useLeaflet } from './leaflet.js';
 
 const round = (n) => Math.round(n * 1e6) / 1e6;
@@ -8,7 +8,7 @@ const round = (n) => Math.round(n * 1e6) / 1e6;
 export default function PinMap({ start, jumpTo, onChange }) {
   const { box, map, tilesFailed } = useLeaflet({
     center: start ?? CITY_CENTER, zoom: start ? 17 : 13, minZoom: 12, scrollWheelZoom: 'center', touchZoom: 'center', doubleClickZoom: 'center',
-    maxBounds: [[CITY.south, CITY.west], [CITY.north, CITY.east]], maxBoundsViscosity: 1,
+    maxBounds: [[Math.min(...CITIES.map((c) => c.south)), Math.min(...CITIES.map((c) => c.west))], [Math.max(...CITIES.map((c) => c.north)), Math.max(...CITIES.map((c) => c.east))]], maxBoundsViscosity: 1,
   });
   const report = useRef(onChange);
   useEffect(() => { report.current = onChange; });
