@@ -10,7 +10,7 @@ import { useAction, useLoad } from '../hooks.js';
 const AMOUNTS = [100, 200, 500, 1000];
 const kinds = {
   added: 'Money added', order: 'Paid for an order', refund: 'Refund', support: 'Refund from support', gold: 'Tomato Gold',
-  welcome: 'Welcome reward', invite: 'A friend you invited ordered', gift_sent: 'Gift card you sent', gift: 'Gift card added', tip: 'Tip after delivery', dining: 'Dining bill paid', late: 'Late delivery credit',
+  welcome: 'Welcome reward', invite: 'A friend you invited ordered', gift_sent: 'Gift card you sent', gift: 'Gift card added', tip: 'Tip after delivery', dining: 'Dining bill paid', late: 'Late delivery credit', split_sent: 'Your share of a group order', split: 'A friend paid their group order share',
 };
 const longDate = (value) => new Date(value).toLocaleDateString('en-IN', { dateStyle: 'long' });
 

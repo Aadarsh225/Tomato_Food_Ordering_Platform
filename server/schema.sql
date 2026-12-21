@@ -523,3 +523,9 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup BOOLEAN NOT NULL DEFAULT FALS
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS promised_by TIMESTAMPTZ;
 ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
 ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support', 'gift_sent', 'gift', 'tip', 'dining', 'late'));
+
+-- Day 56: each person's share of a group order, and when they paid it to the host from their wallet.
+ALTER TABLE group_order_members ADD COLUMN IF NOT EXISTS share INTEGER;
+ALTER TABLE group_order_members ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
+ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
+ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support', 'gift_sent', 'gift', 'tip', 'dining', 'late', 'split_sent', 'split'));

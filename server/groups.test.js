@@ -4,7 +4,7 @@ import { before, test } from 'node:test';
 import { browser, pool } from './test-app.js';
 
 const host = browser(), friend = browser(), stranger = browser(), agent = browser();
-let restaurantId, dishes, addressId;
+let restaurantId, dishes, addressId, placed;
 const person = (name) => ({ name, email: `${name.toLowerCase()}@example.com`, phone: '9876543210', password: 'password1', role: 'customer' });
 
 before(async () => {
@@ -39,6 +39,7 @@ test('friends add their dishes, the host closes the group and orders them all, a
   const cart = { restaurantId, addressId, items: [{ id: dishes[0].id, quantity: 3 }, { id: dishes[1].id, quantity: 1 }] };
   const { total } = (await host('POST', '/orders/quote', cart)).data;
   const order = (await host('POST', '/orders', { ...cart, total, paymentMethod: 'cod', groupToken: token, requestId: randomBytes(16).toString('hex') })).data;
+  placed = { url, id: order.id, total };
   const after = (await host('GET', url)).data;
   assert.deepEqual([after.ordered, after.orderId], [true, order.id]);
   assert.equal((await friend('GET', url)).data.orderId, undefined, 'only the host sees the order itself');
@@ -67,4 +68,27 @@ test('someone else\'s group link does not take over the order, a person can leav
   await pool.query("UPDATE group_orders SET created_at = now() - interval '25 hours' WHERE token = $1", [token]);
   assert.equal((await friend('GET', `/groups/${token}`)).status, 404);
   assert.equal((await friend('GET', '/groups/nonsense')).status, 404);
+});
+
+test('after delivery, a friend pays their share of the bill to the host from their wallet, once', async () => {
+  const { url, id, total } = placed;
+  const seen = (await friend('GET', url)).data;
+  const [riya, kabir] = seen.people;
+  // Kabir's share of everything paid follows what his dishes cost.
+  assert.equal(kabir.share, Math.round((total * kabir.subtotal) / (riya.subtotal + kabir.subtotal)));
+  assert.deepEqual([riya.share, riya.paid, kabir.paid, seen.delivered], [null, true, false, false]);
+  assert.equal((await friend('POST', `${url}/pay`)).status, 409, 'not delivered yet');
+
+  await pool.query("UPDATE orders SET status = 'delivered' WHERE id = $1", [id]);
+  const poor = await friend('POST', `${url}/pay`);
+  assert.deepEqual([poor.status, poor.data.error], [409, `Your wallet does not have ₹${kabir.share}. Add money to your wallet first.`]);
+  await pool.query("INSERT INTO wallet_entries (user_id, amount, kind) SELECT id, 1000, 'added' FROM users WHERE name = 'Kabir'");
+  assert.equal((await host('POST', `${url}/pay`)).status, 409, 'the host paid the bill');
+  assert.equal((await stranger('POST', `${url}/pay`)).status, 409, 'not in the group');
+  assert.equal((await friend('POST', `${url}/pay`)).status, 204);
+  assert.equal((await friend('POST', `${url}/pay`)).status, 409, 'only once');
+
+  const { rows } = await pool.query("SELECT u.name, e.amount FROM wallet_entries e JOIN users u ON u.id = e.user_id WHERE e.kind IN ('split', 'split_sent') ORDER BY u.name");
+  assert.deepEqual(rows, [{ name: 'Kabir', amount: -kabir.share }, { name: 'Riya', amount: kabir.share }]);
+  assert.equal((await host('GET', url)).data.people[1].paid, true);
 });

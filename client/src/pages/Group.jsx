@@ -65,12 +65,20 @@ export default function Group() {
     navigate('/cart');
   }
   const hasDishes = g.people.some((p) => p.lines.some((l) => !l.unavailable));
+  const hostFirst = g.host.split(' ')[0];
+  // The host is listed first and paid the whole bill.
+  const shareText = (p) => p.id === g.people[0].id ? 'Paid the bill' : p.paid ? 'Paid' : 'Not paid yet';
 
   return (
     <>
       <Heading>Group order from <Link to={`/restaurants/${g.restaurant.id}`}>{g.restaurant.name}</Link></Heading>
       <p>Started by {g.isHost ? 'you' : g.host}. {g.ordered ? (g.isHost ? 'You placed this order.' : `${g.host.split(' ')[0]} placed this order.`) : g.locked ? (g.isHost ? 'Closed while you check out. Nobody can change their dishes.' : `${g.host.split(' ')[0]} is checking out, so dishes cannot be changed now.`) : 'Everyone adds their own dishes, and the host orders and pays for them together.'}</p>
       {g.ordered && g.orderId && <p><Link className="button" to={`/orders/${g.orderId}`}>Track the order</Link></p>}
+      {g.ordered && !g.isHost && me?.share > 0 && (me.paid
+        ? <p role="status">You paid your share of ₹{me.share} to {hostFirst}.</p>
+        : g.delivered
+          ? <p><button className="button" disabled={busy} onClick={() => act(() => api(`/groups/${token}/pay`, { method: 'POST' }))}>Pay ₹{me.share} to {hostFirst} from my wallet</button><br /><small><Link to="/wallet">Add money to your wallet</Link> first if you need to.</small></p>
+          : <p>Your share is ₹{me.share}. You can pay {hostFirst} from your wallet once the food is delivered.</p>)}
 
       {open && (
         <section className="share-link">
@@ -97,6 +105,7 @@ export default function Group() {
           {g.people.map((p) => (
             <li key={p.id}>
               <p className="row"><strong>{p.isMe ? `${p.name} (you)` : p.name}</strong><span>{p.lines.length ? `₹${p.subtotal}` : 'Still choosing'}</span></p>
+              {g.ordered && (p.share > 0 || p.id === g.people[0].id) && <p className="hint">{p.share > 0 ? `Share ₹${p.share} · ` : ''}{shareText(p)}</p>}
               {p.lines.length > 0 && (
                 <ul>
                   {p.lines.map((l, i) => <li key={i}>{l.quantity} × {l.unavailable ? 'A dish that is no longer available' : l.name}{choicesText(l) && `, ${choicesText(l)}`}</li>)}
@@ -105,7 +114,7 @@ export default function Group() {
             </li>
           ))}
         </ul>
-        <p><small>At menu prices. Delivery, taxes and offers are on the host's bill.</small></p>
+        <p><small>{g.ordered ? 'Each share is what was paid, split by what each person\'s dishes cost.' : 'At menu prices. Delivery, taxes and offers are on the host\'s bill, and split by dish cost once it is ordered.'}</small></p>
       </section>
 
       {g.isHost && !g.ordered && (
