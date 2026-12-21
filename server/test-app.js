@@ -15,8 +15,8 @@ process.env.ROUTING_URL = '';
 // Nor a late night fee, so bills are the same at any hour.
 process.env.LATE_NIGHT_FEE = '0';
 process.env.PEAK_PAY = '0';
-// Nor the payment and email services, even when .env has real keys for them.
-process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_SECRET = process.env.EMAIL_USER = process.env.EMAIL_PASSWORD = '';
+// Nor the payment, email and SMS services, even when .env has real keys for them.
+process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_SECRET = process.env.EMAIL_USER = process.env.EMAIL_PASSWORD = process.env.MSG91_AUTH_KEY = '';
 process.env.ADMIN_EMAIL = 'admin@example.com';
 process.env.ADMIN_PASSWORD = 'admin-test-password';
 const { createApp, prepareDatabase } = await import('./app.js');

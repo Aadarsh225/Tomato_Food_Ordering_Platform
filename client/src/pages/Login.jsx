@@ -16,7 +16,7 @@ export default function Login() {
         intro={`We sent a 6-digit code to ${sent.phone}. It works for ${sent.minutes} minutes.`}
         footer={<p><button type="button" className="link" onClick={() => setSent(null)}>Use another number or get a new code</button></p>}
       >
-        <p className="demo-note" role="status">Demo text message: Your Tomato login code is {sent.demoCode}. Do not share it with anyone.</p>
+        {sent.demoCode && <p className="demo-note" role="status">Demo text message: Your Tomato login code is {sent.demoCode}. Do not share it with anyone.</p>}
         <Field label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} autoFocus />
       </AuthForm>
     );

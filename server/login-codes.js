@@ -5,6 +5,7 @@ import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { text } from './input.js';
 import { createLimiter } from './limiter.js';
+import { sendLoginCode, smsIsOn } from './sms.js';
 
 export const loginCodeRoutes = Router();
 const VALID_MINUTES = 5;
@@ -14,9 +15,10 @@ const perPhone = createLimiter(5, HOUR);
 const perAddress = createLimiter(30, HOUR);
 const hash = (code) => createHash('sha256').update(code).digest();
 
-// shortcut: no SMS service, so the code is shown on screen. Anyone who knows a customer's number can then log in as them,
-// which is why it is off unless SMS_DEMO=1. Send the code by SMS instead before Tomato is used by real people.
-const demoIsOn = () => process.env.SMS_DEMO === '1';
+// With MSG91 keys the code goes by text message. Without them, SMS_DEMO=1 shows it on screen instead, which lets anyone
+// who knows a customer's number log in as them, so the demo is only for trying Tomato out.
+const demoIsOn = () => !smsIsOn() && process.env.SMS_DEMO === '1';
+const codesOn = () => smsIsOn() || demoIsOn();
 
 function readPhone(body) {
   const phone = text(body?.phone);
@@ -24,11 +26,11 @@ function readPhone(body) {
   return phone;
 }
 
-loginCodeRoutes.get('/code', (req, res) => res.json({ on: demoIsOn() }));
+loginCodeRoutes.get('/code', (req, res) => res.json({ on: codesOn() }));
 
 /** Only for customers, so a phone number alone never opens a staff account. */
 loginCodeRoutes.post('/code', async (req, res) => {
-  if (!demoIsOn()) throw new HttpError(503, 'Logging in with a code is not set up on this site. Use your email and password.');
+  if (!codesOn()) throw new HttpError(503, 'Logging in with a code is not set up on this site. Use your email and password.');
   const phone = readPhone(req.body);
   if (perPhone.isReached(phone) || perAddress.isReached(req.ip)) throw new HttpError(429, 'Too many codes asked for. Try again in an hour.');
   perPhone.add(phone);
@@ -44,11 +46,12 @@ loginCodeRoutes.post('/code', async (req, res) => {
      ON CONFLICT (phone) DO UPDATE SET user_id = EXCLUDED.user_id, code_hash = EXCLUDED.code_hash, attempts = 0, expires_at = EXCLUDED.expires_at`,
     [phone, rows[0].id, hash(code).toString('hex'), VALID_MINUTES],
   );
-  res.json({ phone, demoCode: code, minutes: VALID_MINUTES });
+  if (smsIsOn()) await sendLoginCode(phone, code);
+  res.json({ phone, demoCode: demoIsOn() ? code : undefined, minutes: VALID_MINUTES });
 });
 
 loginCodeRoutes.post('/code/login', async (req, res) => {
-  if (!demoIsOn()) throw new HttpError(503, 'Logging in with a code is not set up on this site. Use your email and password.');
+  if (!codesOn()) throw new HttpError(503, 'Logging in with a code is not set up on this site. Use your email and password.');
   const phone = readPhone(req.body);
   const code = text(req.body.code);
   // Wrong tries are saved even though the request then fails, so they are counted outside the rolled-back part.

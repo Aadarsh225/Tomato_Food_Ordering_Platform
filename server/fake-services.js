@@ -65,3 +65,21 @@ export async function startFakeMail() {
   Object.assign(process.env, { EMAIL_HOST: '127.0.0.1', EMAIL_PORT: String(port), EMAIL_USER: 'tomato@example.com', EMAIL_PASSWORD: 'x' });
   return { emails, close: () => server.close() };
 }
+
+/** Stands in for MSG91 and keeps each text message it is asked to send. */
+export async function startFakeSms() {
+  const fake = { messages: [], isDown: false };
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const reply = (status, data) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(data));
+    if (fake.isDown) return reply(500, { type: 'error', message: 'down' });
+    if (req.url !== '/flow' || req.headers.authkey !== 'test-sms-key') return reply(401, { type: 'error', message: 'bad key' });
+    fake.messages.push(JSON.parse(body));
+    return reply(200, { type: 'success', message: 'sent' });
+  });
+  const port = await listen(server);
+  Object.assign(process.env, { MSG91_AUTH_KEY: 'test-sms-key', MSG91_TEMPLATE_ID: 'test-template', MSG91_API: `http://127.0.0.1:${port}` });
+  fake.close = () => { server.close(); server.closeAllConnections(); };
+  return fake;
+}
