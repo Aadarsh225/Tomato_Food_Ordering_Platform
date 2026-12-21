@@ -6,10 +6,10 @@ import { DEAL, readDeal } from './deals.js';
 import { kitchenBills } from './dining-bills.js';
 import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
-import { isId, readInt, readText } from './input.js';
+import { isId, readInt, readText, text } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
 import { MENU_COLUMNS, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
-import { ITEMS, KITCHEN_MESSAGES, REJECT_REASONS, addEvent, cancelOrder, lockOrder, requireDue } from './order-actions.js';
+import { ITEMS, KITCHEN_MESSAGES, MAX_CODE_ATTEMPTS, REJECT_REASONS, addEvent, cancelOrder, completeDelivery, lockOrder, requireDue } from './order-actions.js';
 import { COMMISSION_PERCENT } from './pricing.js';
 import { reviewsOf } from './reviews.js';
 import { HOURS, OPEN_NOW, PAUSED_UNTIL, readHours } from './schedule.js';
@@ -33,8 +33,8 @@ kitchenRoutes.use(async (req, res, next) => {
 kitchenRoutes.get('/', async (req, res) => {
   const [orders, today] = await Promise.all([
     query(
-      `SELECT o.id, o.status, o.note, o.subtotal, o.created_at, o.ready_by, o.scheduled_for, o.starts_at,
-         coalesce(o.starts_at <= now(), TRUE) AS is_due, split_part(c.name, ' ', 1) AS customer_name,
+      `SELECT o.id, o.status, o.note, o.subtotal, o.created_at, o.ready_by, o.scheduled_for, o.starts_at, o.pickup,
+         CASE WHEN o.pickup AND o.payment_status <> 'paid' THEN o.total END AS collect, coalesce(o.starts_at <= now(), TRUE) AS is_due, split_part(c.name, ' ', 1) AS customer_name,
          a.name AS agent_name, a.phone AS agent_phone, ${ITEMS}
        FROM orders o JOIN users c ON c.id = o.customer_id LEFT JOIN users a ON a.id = o.agent_id
        WHERE o.restaurant_id = $1 AND o.status = ANY($2) ORDER BY coalesce(o.starts_at, o.created_at), o.id`,
@@ -232,7 +232,35 @@ kitchenRoutes.post('/orders/:id/ready', async (req, res) => {
     if (waiting) throw new HttpError(409, 'The customer has not said what to do about the dish that ran out yet.');
     await db.query("UPDATE orders SET status = 'ready' WHERE id = $1", [order.id]);
     await addEvent(db, order.id, 'ready', KITCHEN_MESSAGES.ready);
+    if (order.pickup) {
+      notifyUser(order.customer_id, { title: 'Your order is ready to collect', body: `Show code ${order.delivery_code} at ${req.restaurant.name}.`, url: `/orders/${order.id}` });
+    }
   });
+});
+
+/** A takeaway order handed over at the counter, after checking the customer's code as an agent would. */
+kitchenRoutes.post('/orders/:id/collected', async (req, res) => {
+  const code = text(req.body?.code);
+  if (!/^\d{4}$/.test(code)) throw new HttpError(400, 'Enter the 4-digit code from the customer.');
+  if (!isId(req.params.id)) throw new HttpError(404, 'Order not found.');
+  const locked = 'Too many wrong codes. Ask an admin to mark this order collected.';
+  // Returned, not thrown, so a wrong attempt is saved instead of rolled back.
+  const { problem, customerId } = await transaction(async (db) => {
+    const order = await lockOrder(db, req.params.id);
+    if (order.restaurant_id !== req.restaurant.id || !order.pickup) throw new HttpError(404, 'Order not found.');
+    if (order.status !== 'ready') throw new HttpError(409, 'Mark the order ready first.');
+    if (order.code_attempts >= MAX_CODE_ATTEMPTS) return { problem: locked };
+    if (order.delivery_code !== code) {
+      await db.query('UPDATE orders SET code_attempts = code_attempts + 1 WHERE id = $1', [order.id]);
+      const left = MAX_CODE_ATTEMPTS - order.code_attempts - 1;
+      return { problem: left ? `That code is wrong. ${left} ${left === 1 ? 'try' : 'tries'} left.` : locked };
+    }
+    await completeDelivery(db, order.id);
+    return { customerId: order.customer_id };
+  });
+  if (customerId) notifyChange(customerId);
+  if (problem) throw new HttpError(409, problem);
+  res.status(204).end();
 });
 
 kitchenRoutes.get('/reviews', async (req, res) => res.json(await reviewsOf(req.restaurant.id, { withStarsOnly: true })));

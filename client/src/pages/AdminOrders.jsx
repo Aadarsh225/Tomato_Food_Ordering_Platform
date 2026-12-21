@@ -123,12 +123,12 @@ function OrderCard({ order: o, agents, onAction }) {
         <p>{o.address}, {o.area}{o.distance_km !== null && `, ${formatKm(o.distance_km)} from the restaurant`}</p>
       </div>
       <div>
-        <p><span className={`status ${o.status}`}>{statusLabels[o.status]}</span></p>
+        <p><span className={`status ${o.status}`}>{statusLabels[o.status]}</span>{o.pickup && <> <strong>Takeaway</strong></>}</p>
         {!o.is_due && <p>Can be started from {formatSlot(o.starts_at)}.</p>}
         {o.has_kitchen_login && step && <p>The restaurant handles this order.{o.ready_by && ` Ready by ${clock(o.ready_by)}.`}</p>}
         {o.cancel_reason && <p>{o.cancel_reason}</p>}
         {['picked_up', 'delivered'].includes(o.status) && o.agent_name && <p>{o.agent_name}, {o.agent_phone}</p>}
-        {['confirmed', 'preparing', 'ready'].includes(o.status) && (
+        {!o.pickup && ['confirmed', 'preparing', 'ready'].includes(o.status) && (
           <AgentPicker order={o} agents={agents} busy={busy} onOffer={(agentId) => run('offer', { agentId })} />
         )}
         {o.status === 'picked_up' && o.code_locked && <p className="error">The agent entered too many wrong codes. Check with the customer, then mark it as delivered.</p>}
@@ -138,8 +138,8 @@ function OrderCard({ order: o, agents, onAction }) {
           : activeStatuses.includes(o.status) && (
             <div className="row actions">
               {step && <button className={o.has_kitchen_login ? 'button secondary' : 'button'} disabled={busy} onClick={() => run('status', { status: step[0] })}>{step[1]}</button>}
-              {o.status === 'picked_up' && (
-                <button className="button secondary" disabled={busy} onClick={() => confirm(`Mark order #${o.id} as delivered without the customer’s code?`) && run('complete')}>Mark as delivered</button>
+              {o.status === (o.pickup ? 'ready' : 'picked_up') && (
+                <button className="button secondary" disabled={busy} onClick={() => confirm(`Mark order #${o.id} as ${o.pickup ? 'collected' : 'delivered'} without the customer’s code?`) && run('complete')}>{o.pickup ? 'Mark as collected' : 'Mark as delivered'}</button>
               )}
               {o.agent_name && <button className="link" aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>{showMap ? 'Hide map' : 'Show on map'}</button>}
               <button className="link danger" disabled={busy} onClick={() => setCancelling(true)}>Cancel</button>

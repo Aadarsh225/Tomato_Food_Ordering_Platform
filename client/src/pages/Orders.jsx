@@ -92,16 +92,19 @@ function TipForm({ order, onDone }) {
 }
 
 const steps = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up', 'delivered'];
+// A takeaway order is never on the way; the customer collects it.
+const stepsOf = (order) => (order.pickup ? steps.filter((s) => s !== 'picked_up') : steps);
+const statusOf = (order, status = order.status) => t(order.pickup && status === 'delivered' ? 'Collected' : statusLabels[status]);
 
 function Tracker({ order }) {
   const times = new Map(order.events.map((e) => [e.status, e.created_at]));
-  const current = steps.indexOf(order.status);
+  const current = stepsOf(order).indexOf(order.status);
   return (
     <ol className="tracker">
-      {steps.map((step, i) => (
+      {stepsOf(order).map((step, i) => (
         <li key={step} className={i <= current ? 'done' : ''} aria-current={i === current ? 'step' : undefined}>
           <span className="dot" aria-hidden>{i <= current && <Check size={14} strokeWidth={3} />}</span>
-          <span className="grow">{t(statusLabels[step])}</span>
+          <span className="grow">{statusOf(order, step)}</span>
           {times.has(step) && <time dateTime={times.get(step)}>{clock(times.get(step))}</time>}
         </li>
       ))}
@@ -122,6 +125,10 @@ export function dueAt(order) {
 }
 
 function arrivalText(order, agent, now) {
+  if (order.pickup) {
+    if (order.status === 'ready') return 'Your food is ready. Show your code at the counter.';
+    return order.ready_by ? `Ready to collect around ${clock(order.ready_by)}` : 'Waiting for the restaurant to accept your order';
+  }
   if (order.status === 'picked_up' && order.tracking && agent) {
     const km = kmLeft(order.tracking, agent);
     const minutes = Math.ceil(km * MINUTES_PER_KM);
@@ -241,7 +248,7 @@ export function OrderDetails() {
   const active = !unpaid && !['delivered', 'cancelled'].includes(o.status);
   return (
     <>
-      <Heading aria-live="polite">{t(statusLabels[o.status])}</Heading>
+      <Heading aria-live="polite">{statusOf(o)}</Heading>
       {(actionError || error) && <p className="error" role="alert">{actionError || error}</p>}
       <div className="split">
         <section>
@@ -253,12 +260,12 @@ export function OrderDetails() {
             : !unpaid && <Tracker order={o} />}
           {unpaid && <Pay key={o.id} order={o} startNow={justOrdered} reload={reload} />}
           {(o.status === 'placed' || unpaid) && <p><button className="button secondary" disabled={cancelling} onClick={cancel}>Cancel order</button></p>}
-          {active && <ShareTracking order={o} />}
+          {active && !o.pickup && <ShareTracking order={o} />}
           {active && o.agent_name && <Chat key={o.agent_name} orderId={o.id} name={o.agent_name} unread={o.unread} />}
           {active && (
             <div className="code">
-              {!leaveAtDoor(o) && <><p>Delivery code</p><strong>{o.delivery_code}</strong></>}
-              <p>{leaveAtDoor(o) ? 'The agent will leave the food at your door, so no code is needed.'
+              {!leaveAtDoor(o) && <><p>{o.pickup ? 'Pickup code' : 'Delivery code'}</p><strong>{o.delivery_code}</strong></>}
+              <p>{o.pickup ? 'Show this code at the counter when you collect your food.' : leaveAtDoor(o) ? 'The agent will leave the food at your door, so no code is needed.'
                 : o.recipient_name ? `Share this code with ${o.recipient_name}. They give it to the agent once they have the food.`
                   : 'Give this code to the delivery agent only when you have your food.'}</p>
             </div>
@@ -279,7 +286,9 @@ export function OrderDetails() {
           <dl className="details">
             <dt>Order</dt><dd>#{o.id}, {formatTime(o.created_at)}</dd>
             {o.scheduled_for && <><dt>Booked for</dt><dd>{formatSlot(o.scheduled_for)}</dd></>}
-            <dt>Deliver to</dt><dd>{o.recipient_name && <>{o.recipient_name}, {o.recipient_phone}<br /></>}{o.address}, {o.area}{o.directions && <><br />{o.directions}</>}</dd>
+            {o.pickup
+              ? <><dt>Pick up from</dt><dd>{o.restaurant_name}, {o.restaurant_area}{o.restaurant_lat != null && <><br /><a href={`https://www.google.com/maps/dir/?api=1&destination=${o.restaurant_lat},${o.restaurant_lng}`} target="_blank" rel="noreferrer">Get directions</a> <small>(opens Google Maps)</small></>}</dd></>
+              : <><dt>Deliver to</dt><dd>{o.recipient_name && <>{o.recipient_name}, {o.recipient_phone}<br /></>}{o.address}, {o.area}{o.directions && <><br />{o.directions}</>}</dd></>}
             {o.instructions.length > 0 && <><dt>Instructions</dt><dd>{instructionsText(o.instructions)}</dd></>}
             <dt>Payment</dt><dd>{paymentMethod(o)}{paymentState[o.payment_status] && `, ${paymentState[o.payment_status]}`}</dd>
             {o.agent_name && <><dt>Delivery agent</dt><dd>{o.agent_name}{o.agent_phone && <><br /><CallLink who={o.agent_name} phone={o.agent_phone} /></>}</dd></>}

@@ -96,7 +96,10 @@ async function applyCoupon(db, code, subtotal, restaurantId) {
  */
 export async function priceCart(db, body, address, customerId = null) {
   const items = readItems(body?.items);
-  const tip = readInt(body.tip ?? 0, 'The tip', 0, MAX_TIP);
+  // Takeaway: no address, delivery fee, tip or fees that go to an agent.
+  const pickup = body.pickup === true;
+  if (pickup) address = null;
+  const tip = pickup ? 0 : readInt(body.tip ?? 0, 'The tip', 0, MAX_TIP);
   if (!isId(body.restaurantId)) throw new HttpError(404, 'Restaurant not found.');
   const { rows: [found] } = await db.query(
     `SELECT r.id, r.name, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders, ${ETA}, ${PAUSED_UNTIL}, ${HOURS}, r.packaging_fee, r.delivery_km, r.lat, r.lng, ${DEAL}
@@ -130,7 +133,7 @@ export async function priceCart(db, body, address, customerId = null) {
   const deal_discount = dealDiscount(deal, lines, subtotal, dishes);
   const coupon = await applyCoupon(db, text(body.couponCode).toUpperCase(), subtotal - deal_discount, restaurant.id);
   const { rows: [member] } = await db.query('SELECT 1 FROM users WHERE id = $1 AND gold_until > now()', [customerId]);
-  const usualFee = subtotal >= FREE_DELIVERY_FROM ? 0 : deliveryFee(distance_km);
+  const usualFee = pickup || subtotal >= FREE_DELIVERY_FROM ? 0 : deliveryFee(distance_km);
   const goldDiscount = Math.min(Math.floor(((subtotal - deal_discount - coupon.discount) * GOLD.percent) / 100), GOLD.max_discount);
   const goldSaving = goldDiscount + (subtotal >= GOLD.free_delivery_from ? usualFee : 0);
   const gold_discount = member ? goldDiscount : 0;
@@ -138,7 +141,7 @@ export async function priceCart(db, body, address, customerId = null) {
   const food = subtotal - deal_discount - coupon.discount - gold_discount;
   const tax = Math.round((food * TAX_PERCENT) / 100);
   // Fees for bad weather and late hours are for deliveries now, not booked ones.
-  const deliversNow = !body.scheduledFor;
+  const deliversNow = !body.scheduledFor && !pickup;
   const { rows: [settings] } = await db.query('SELECT rain_fee_on FROM settings');
   const forAgent = [
     deliversNow && isLateNight() && lateNightFee() > 0 && { name: 'Late night fee', amount: lateNightFee() },
@@ -155,7 +158,7 @@ export async function priceCart(db, body, address, customerId = null) {
   const wallet_balance = customerId ? await walletBalance(db, customerId) : 0;
   const wallet_used = body.useWallet === true ? Math.min(wallet_balance, full) : 0;
   return {
-    restaurant, lines, unavailable, subtotal, deal, deal_discount, deal_text: deal_discount ? deal.text : null, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
+    pickup, restaurant, lines, unavailable, subtotal, deal, deal_discount, deal_text: deal_discount ? deal.text : null, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
     gold_saved: member ? goldSaving : 0, gold_could_save: member ? 0 : goldSaving, wallet_balance, wallet_used, total: full - wallet_used,
   };
 }

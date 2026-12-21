@@ -515,3 +515,6 @@ CREATE TABLE IF NOT EXISTS payouts (
   paid_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (kind, party_id, week)
 );
+
+-- Takeaway: the customer collects the order at the restaurant, so it has no address, delivery fee or agent.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup BOOLEAN NOT NULL DEFAULT FALSE;

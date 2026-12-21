@@ -19,7 +19,7 @@ export async function offerToNearest(db, orderId) {
   // One at a time, so two orders cannot pick the same agent.
   await db.query('SELECT pg_advisory_xact_lock($1)', [DISPATCH_LOCK]);
   const { rows: [restaurant] } = await db.query(
-    `SELECT r.lat, r.lng, ${citySql('r.lat', 'r.lng')} AS city, o.payment_method FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1`, [orderId],
+    `SELECT r.lat, r.lng, ${citySql('r.lat', 'r.lng')} AS city, o.payment_method, o.pickup FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1`, [orderId],
   );
   const { rows: agents } = await db.query(
     `SELECT u.id, u.lat, u.lng, ${onShift('u.id', '$4')} AS on_shift FROM users u
@@ -30,6 +30,7 @@ export async function offerToNearest(db, orderId) {
      ORDER BY u.id`,
     [orderId, restaurant.payment_method, CASH_LIMIT, shiftNow()?.key ?? null, restaurant.city],
   );
+  if (restaurant.pickup) return;
   // Agents who have not said where they are come last.
   const far = (agent) => distanceKm(agent, restaurant) ?? Infinity;
   // Agents on a booked shift come first.

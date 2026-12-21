@@ -29,7 +29,7 @@ adminOrderRoutes.get('/', async (req, res) => {
       `SELECT o.id, o.status, o.address, o.area, o.note, o.payment_method, o.payment_status, o.gateway, o.total, o.wallet_used, o.cancel_reason, o.created_at,
          o.code_attempts >= $2 AS code_locked,
          r.name AS restaurant_name, r.area AS restaurant_area, c.name AS customer_name, c.phone AS customer_phone, o.recipient_name, o.recipient_phone, o.instructions, o.directions,
-         a.name AS agent_name, a.phone AS agent_phone, f.name AS offered_name, o.offer_expires_at IS NOT NULL AS is_auto_offer, o.distance_km, o.ready_by, o.tip, o.scheduled_for, o.starts_at, coalesce(o.starts_at <= now(), TRUE) AS is_due, r.owner_id IS NOT NULL AS has_kitchen_login,
+         a.name AS agent_name, a.phone AS agent_phone, f.name AS offered_name, o.offer_expires_at IS NOT NULL AS is_auto_offer, o.distance_km, o.ready_by, o.tip, o.scheduled_for, o.pickup, o.starts_at, coalesce(o.starts_at <= now(), TRUE) AS is_due, r.owner_id IS NOT NULL AS has_kitchen_login,
          r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          ${ITEMS},
          ARRAY(SELECT u.name FROM order_rejections j JOIN users u ON u.id = j.agent_id
@@ -71,7 +71,7 @@ adminOrderRoutes.post('/:id/status', async (req, res) => {
 adminOrderRoutes.post('/:id/complete', async (req, res) => {
   const { customerId, agentId, notes } = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
-    if (order.status !== 'picked_up') throw new HttpError(409, 'Only an order that is on the way can be marked as delivered.');
+    if (order.status !== (order.pickup ? 'ready' : 'picked_up')) throw new HttpError(409, order.pickup ? 'Only a ready takeaway order can be marked as collected.' : 'Only an order that is on the way can be marked as delivered.');
     const { agentId, notes } = await completeDelivery(db, order.id);
     return { customerId: order.customer_id, agentId, notes };
   });
@@ -100,6 +100,7 @@ adminOrderRoutes.post('/:id/offer', async (req, res) => {
   if (agentId !== null && !isId(agentId)) throw new HttpError(400, 'Choose a delivery agent.');
   const customerId = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
+    if (order.pickup) throw new HttpError(409, 'The customer is collecting this order, so it needs no agent.');
     if (!OFFERABLE.includes(order.status)) throw new HttpError(409, 'An agent can be chosen after confirming and before pickup.');
     if (agentId !== null) {
       const agent = await lockAgent(db, agentId);

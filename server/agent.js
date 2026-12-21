@@ -63,7 +63,7 @@ agentRoutes.get('/', async (req, res) => {
          o.offered_to IS NOT NULL AND o.offer_expires_at IS NULL AS is_direct, o.distance_km, o.ready_by, r.lat, r.lng,
          CASE WHEN o.offer_expires_at IS NOT NULL THEN greatest(0, extract(epoch FROM o.offer_expires_at - now()))::float END AS seconds_left, ${ITEMS}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
-       WHERE o.status = ANY($2) AND o.agent_id IS NULL AND (o.offered_to IS NULL OR o.offered_to = $1)
+       WHERE o.status = ANY($2) AND o.agent_id IS NULL AND (o.offered_to IS NULL OR o.offered_to = $1) AND NOT o.pickup
          AND NOT EXISTS (SELECT 1 FROM order_rejections j WHERE j.order_id = o.id AND j.agent_id = $1 AND NOT j.missed)
          AND (o.payment_method <> 'cod' OR $3)
          AND ${citySql('r.lat', 'r.lng')} IS NOT DISTINCT FROM (SELECT city FROM users WHERE id = $1)
@@ -118,7 +118,7 @@ agentRoutes.put('/position', async (req, res) => {
 /** Locks an order that is still on offer to this agent. */
 async function lockOffer(db, orderId, agentId) {
   const order = await lockOrder(db, orderId);
-  const onOffer = OFFERABLE.includes(order.status) && !order.agent_id && (!order.offered_to || order.offered_to === agentId);
+  const onOffer = OFFERABLE.includes(order.status) && !order.pickup && !order.agent_id && (!order.offered_to || order.offered_to === agentId);
   if (!onOffer) throw new HttpError(409, 'This order is no longer available.');
   return order;
 }

@@ -24,7 +24,7 @@ const HINDI = {
   'Platform fee': 'प्लेटफ़ॉर्म शुल्क', Packaging: 'पैकेजिंग', 'Tip for the delivery agent': 'डिलीवरी पार्टनर के लिए टिप', 'From your wallet': 'आपके वॉलेट से',
   Checkout: 'चेकआउट', 'Delivery instructions': 'डिलीवरी के निर्देश', When: 'कब', 'As soon as possible': 'जितनी जल्दी हो सके', 'Schedule for later': 'बाद के लिए तय करें',
   'Tip your delivery agent': 'डिलीवरी पार्टनर को टिप दें', 'No tip': 'टिप नहीं', 'Pay with': 'भुगतान का तरीका', 'Cash on delivery': 'कैश ऑन डिलीवरी',
-  'Place order': 'ऑर्डर करें', Bhubaneswar: 'भुवनेश्वर', Cuttack: 'कटक', Puri: 'पुरी', 'Your orders': 'आपके ऑर्डर',
+  'Place order': 'ऑर्डर करें', 'How you get your food': 'खाना कैसे लेंगे', 'Pick up myself': 'खुद ले जाऊँगा', 'Pick up from': 'यहाँ से लें:', 'Pay at the counter': 'काउंटर पर भुगतान', Collected: 'ले लिया', Bhubaneswar: 'भुवनेश्वर', Cuttack: 'कटक', Puri: 'पुरी', 'Your orders': 'आपके ऑर्डर',
   'Order placed': 'ऑर्डर हो गया', 'Waiting for payment': 'भुगतान का इंतज़ार', Confirmed: 'कन्फ़र्म हुआ', 'Being prepared': 'बन रहा है', 'Ready for pickup': 'पिकअप के लिए तैयार', 'On the way': 'रास्ते में', Delivered: 'पहुँच गया', Cancelled: 'रद्द',
 };
 

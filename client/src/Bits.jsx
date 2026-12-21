@@ -33,7 +33,7 @@ export function Bill({ bill }) {
       {bill.deal_discount > 0 && <><dt>{bill.deal_text}</dt><dd className="saving">−₹{bill.deal_discount}</dd></>}
       {bill.discount > 0 && <><dt>{bill.rescued_from ? 'Food Rescue, half price' : `Discount (${bill.coupon_code})`}</dt><dd className="saving">−₹{bill.discount}</dd></>}
       {bill.gold_discount > 0 && <><dt>Tomato Gold</dt><dd className="saving">−₹{bill.gold_discount}</dd></>}
-      <dt>{t('Delivery')}{bill.distance_km != null && ` (${formatKm(bill.distance_km)})`}</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : t('Free')}</dd>
+      {!bill.pickup && <><dt>{t('Delivery')}{bill.distance_km != null && ` (${formatKm(bill.distance_km)})`}</dt><dd>{bill.delivery_fee ? `₹${bill.delivery_fee}` : t('Free')}</dd></>}
       {bill.fees?.map((fee) => <Fragment key={fee.name}><dt>{t(fee.name)}</dt><dd>₹{fee.amount}</dd></Fragment>)}
       {bill.rescued_from ? <><dt>Tax</dt><dd>Included</dd></> : <><dt>{t('Tax (5%)')}</dt><dd>₹{bill.tax}</dd></>}
       {bill.tip > 0 && <><dt>{t('Tip for the delivery agent')}</dt><dd>₹{bill.tip}</dd></>}
@@ -77,7 +77,7 @@ export const clock = (value) => new Date(value).toLocaleTimeString('en-IN', { ti
 export const dayOf = (slot) => new Date(slot).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
 export const formatSlot = (value) => new Date(value).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const formatTime = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-export const paymentMethod = (o) => (o.payment_method === 'cod' ? 'Cash on delivery' : o.gateway === 'razorpay' ? 'Online' : o.gateway === 'wallet' ? 'Tomato wallet' : 'Online (demo)') + (o.wallet_used > 0 && o.total > 0 ? ' and wallet' : '');
+export const paymentMethod = (o) => (o.payment_method === 'cod' ? (o.pickup ? 'Pay at the counter' : 'Cash on delivery') : o.gateway === 'razorpay' ? 'Online' : o.gateway === 'wallet' ? 'Tomato wallet' : 'Online (demo)') + (o.wallet_used > 0 && o.total > 0 ? ' and wallet' : '');
 export const paymentState = { paid: 'paid', refund_due: 'refund on its way', refunded: 'refunded' };
 /** What an agent must do about payment. */
 export const paymentText = (o) => (o.payment_method === 'cod' ? `Collect ₹${o.total} in cash` : 'Already paid, nothing to collect');

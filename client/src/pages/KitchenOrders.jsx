@@ -66,6 +66,7 @@ function Order({ order: o, reasons, now, reload }) {
   return (
     <li className="job">
       <div className="job-head"><h3>#{o.id} for {o.customer_name}</h3><strong>₹{o.subtotal}</strong></div>
+      {o.pickup && <p className="booked">Takeaway: {o.customer_name} collects it here{o.collect ? `, and pays ₹${o.collect} at the counter` : ', already paid'}</p>}
       {o.scheduled_for && <p className="booked">Deliver at {formatSlot(o.scheduled_for)}</p>}
       {!o.is_due && <p>You can start it from {formatSlot(o.starts_at)}.</p>}
       {isNew && o.is_due && !o.scheduled_for && <p>{age ? `Ordered ${age} min ago` : 'Ordered just now'}</p>}
@@ -86,7 +87,13 @@ function Order({ order: o, reasons, now, reload }) {
       {o.note && <p className="note">Note: {o.note}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {isNew && <NewOrderActions order={o} reasons={reasons} busy={busy} act={act} />}
-      {!isNew && <p>{o.agent_name ? `${o.agent_name} will collect this order.` : 'Finding a delivery agent.'}</p>}
+      {!isNew && !o.pickup && <p>{o.agent_name ? `${o.agent_name} will collect this order.` : 'Finding a delivery agent.'}</p>}
+      {o.pickup && o.status === 'ready' && (
+        <form className="row actions" onSubmit={(e) => { e.preventDefault(); act('collected', { code: new FormData(e.currentTarget).get('code') }); }}>
+          <input name="code" required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} aria-label={`Pickup code for order ${o.id}`} placeholder="Customer's code" />
+          <button className="button" disabled={busy} aria-label={`Hand over order ${o.id}`}>Handed over</button>
+        </form>
+      )}
       {o.status === 'preparing' && (
         <div className="row actions">
           <button className="button" disabled={busy} aria-label={`Food is ready for order ${o.id}`} onClick={() => act('ready')}>Food is ready</button>
@@ -103,7 +110,7 @@ function Order({ order: o, reasons, now, reload }) {
 const columns = [
   ['New', (o) => ['placed', 'confirmed'].includes(o.status) && o.is_due, 'New orders appear here on their own.'],
   ['Cooking', (o) => o.status === 'preparing', 'Orders you accept move here.'],
-  ['Ready for pickup', (o) => o.status === 'ready', 'Finished orders wait here for the delivery agent.'],
+  ['Ready for pickup', (o) => o.status === 'ready', 'Finished orders wait here for the delivery agent, or the customer on a takeaway.'],
   // Shown only when there are some.
   ['Booked for later', (o) => !o.is_due],
 ];

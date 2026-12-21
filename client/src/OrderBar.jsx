@@ -12,7 +12,8 @@ export default function OrderBar() {
   const order = data?.[0];
   if (!order || pathname === `/orders/${order.id}` || pathname === '/checkout') return null;
   const due = dueAt(order);
-  const when = order.scheduled_for && order.status === 'placed' ? `Booked for ${formatSlot(order.scheduled_for)}`
+  const when = order.pickup ? (order.status === 'ready' ? 'Ready to collect' : order.ready_by ? `Ready around ${clock(order.ready_by)}` : 'Waiting for the restaurant')
+    : order.scheduled_for && order.status === 'placed' ? `Booked for ${formatSlot(order.scheduled_for)}`
     : now < due ? `Arriving around ${clock(due)}` : 'Almost there';
   return (
     <div className="order-bar" role="region" aria-label="Your order">
