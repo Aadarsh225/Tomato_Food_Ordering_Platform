@@ -19,6 +19,7 @@ import { uploadDir } from './menu.js';
 import { orderRoutes } from './orders.js';
 import { partnerRoutes } from './partners.js';
 import { passwordResetRoutes } from './password-reset.js';
+import { loginCodeRoutes } from './login-codes.js';
 import { razorpayIsSetUp } from './payments.js';
 import { rescueRoutes } from './rescue.js';
 import { restaurantRoutes } from './restaurants.js';
@@ -72,6 +73,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/auth', passwordResetRoutes);
+  app.use('/api/auth', loginCodeRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/agent', agentRoutes);
   app.use('/api/kitchen', kitchenRoutes);

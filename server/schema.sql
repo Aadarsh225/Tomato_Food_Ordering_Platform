@@ -470,3 +470,12 @@ CREATE INDEX IF NOT EXISTS agent_shifts_day_idx ON agent_shifts (day, shift);
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS fssai_licence TEXT CHECK (fssai_licence ~ '^[0-9]{14}$');
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS hygiene_rating TEXT CHECK (hygiene_rating IN ('excellent', 'very_good', 'good', 'needs_improvement'));
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS hygiene_checked_on DATE;
+
+-- One login code per phone number at a time. Only the code's hash is stored.
+CREATE TABLE IF NOT EXISTS login_codes (
+  phone      TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  code_hash  TEXT NOT NULL,
+  attempts   INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL
+);

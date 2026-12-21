@@ -45,7 +45,13 @@ test('two cash orders refused at the door turn off cash on delivery until an adm
   assert.deepEqual(o, { status: 'cancelled', cancel_reason: 'The order was refused at the door' });
   assert.equal((await refuse(first)).status, 409, 'once');
   assert.equal(await cashAllowed(), true, 'one refusal is allowed');
-  assert.match((await pool.query('SELECT body FROM notifications WHERE user_id = $1 ORDER BY id DESC LIMIT 1', [customerId])).rows[0].body, /If another cash order is refused/);
+  // The note is saved in the background, so wait for it.
+  let note;
+  for (let i = 0; i < 50 && !note; i++) {
+    [note] = (await pool.query("SELECT body FROM notifications WHERE user_id = $1 AND body LIKE '%If another cash order is refused%'", [customerId])).rows;
+    if (!note) await new Promise((done) => setTimeout(done, 20));
+  }
+  assert.ok(note, 'the customer was told');
 
   const second = await onTheWay();
   await imran('POST', `/agent/orders/${second}/pickup`);

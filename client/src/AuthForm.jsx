@@ -13,8 +13,8 @@ export function Field({ label, hint, ...input }) {
   );
 }
 
-/** Posts its fields to an auth endpoint and signs the user in; GuestOnly then redirects them. */
-export default function AuthForm({ title, intro, image, endpoint, extra, submit, children, footer }) {
+/** Posts its fields to an auth endpoint and signs the user in; GuestOnly then redirects them. With onResult, hands over the answer instead. */
+export default function AuthForm({ title, intro, image, endpoint, extra, submit, children, footer, onResult }) {
   const { setUser } = useAuth();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -25,7 +25,10 @@ export default function AuthForm({ title, intro, image, endpoint, extra, submit,
     setBusy(true);
     setError('');
     try {
-      setUser(await api(endpoint, { method: 'POST', body: { ...fields, ...extra } }));
+      const result = await api(endpoint, { method: 'POST', body: { ...fields, ...extra } });
+      if (!onResult) return setUser(result);
+      onResult(result);
+      setBusy(false);
     } catch (err) {
       setError(err.message);
       setBusy(false);

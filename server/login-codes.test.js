@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { browser, pool } from './test-app.js';
+
+const phone = '9123456780';
+const signup = (role, email, extra = {}) => browser()('POST', '/auth/signup', { name: 'Asha Rao', email, phone, password: 'password1', role, ...extra });
+const ask = (who = browser()) => who('POST', '/auth/code', { phone });
+
+test('a customer logs in with a code shown on screen, only while the demo is turned on', async () => {
+  process.env.SMS_DEMO = '';
+  assert.equal((await browser()('GET', '/auth/code')).data.on, false);
+  assert.equal((await ask()).status, 503);
+  process.env.SMS_DEMO = '1';
+  assert.equal((await browser()('GET', '/auth/code')).data.on, true);
+
+  assert.equal((await ask()).status, 404, 'no account yet');
+  assert.equal((await browser()('POST', '/auth/code', { phone: '12345' })).status, 400);
+  await signup('customer', 'asha@example.com');
+  await signup('agent', 'asha.rides@example.com', { vehicle: 'Scooter' });
+
+  const me = browser();
+  const { status, data } = await ask(me);
+  assert.equal(status, 200);
+  assert.match(data.demoCode, /^\d{6}$/);
+  const { rows: [saved] } = await pool.query('SELECT code_hash FROM login_codes WHERE phone = $1', [phone]);
+  assert.notEqual(saved.code_hash, data.demoCode, 'only the hash is stored');
+
+  const wrong = data.demoCode === '000000' ? '000001' : '000000';
+  const miss = await me('POST', '/auth/code/login', { phone, code: wrong });
+  assert.deepEqual([miss.status, miss.data.error], [401, 'That code is not right. 4 tries left.']);
+  const ok = await me('POST', '/auth/code/login', { phone, code: data.demoCode });
+  assert.equal(ok.status, 200);
+  assert.deepEqual([ok.data.email, ok.data.role], ['asha@example.com', 'customer'], 'the customer, never the agent with the same number');
+  assert.equal((await me('GET', '/auth/me')).data.email, 'asha@example.com');
+  assert.equal((await me('POST', '/auth/code/login', { phone, code: data.demoCode })).status, 401, 'a code works once');
+});
+
+test('five wrong tries use up a code, and a second customer on the number means email only', async () => {
+  process.env.SMS_DEMO = '1';
+  const { data } = await ask();
+  const wrong = data.demoCode === '000000' ? '000001' : '000000';
+  for (let i = 0; i < 5; i++) await browser()('POST', '/auth/code/login', { phone, code: wrong });
+  const late = await browser()('POST', '/auth/code/login', { phone, code: data.demoCode });
+  assert.deepEqual([late.status, late.data.error], [401, 'This code has expired. Ask for a new one.']);
+
+  await pool.query("UPDATE login_codes SET expires_at = now() - interval '1 second'");
+  await signup('customer', 'asha.two@example.com');
+  assert.equal((await ask()).status, 404);
+});
+
+test('asking for codes is limited per number', async () => {
+  process.env.SMS_DEMO = '1';
+  const other = '9988776655';
+  await browser()('POST', '/auth/signup', { name: 'Ravi K', email: 'ravi@example.com', phone: other, password: 'password1', role: 'customer' });
+  const statuses = [];
+  for (let i = 0; i < 6; i++) statuses.push((await browser()('POST', '/auth/code', { phone: other })).status);
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
+});

@@ -35,7 +35,7 @@ function readToken(req) {
 
 const cookieOptions = (req) => ({ httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' });
 
-async function startSession(req, res, userId) {
+export async function startSession(req, res, userId) {
   const token = randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
   await query('DELETE FROM sessions WHERE expires_at < now()');
@@ -43,7 +43,7 @@ async function startSession(req, res, userId) {
   res.cookie(COOKIE, token, { ...cookieOptions(req), expires });
 }
 
-const publicUser = ({ id, name, email, phone, role, status, vehicle }) => ({ id, name, email, phone, role, status, vehicle });
+export const publicUser = ({ id, name, email, phone, role, status, vehicle }) => ({ id, name, email, phone, role, status, vehicle });
 
 /** The user for a request's session, or null. Only the token's hash is stored. */
 export async function findUser(req) {
