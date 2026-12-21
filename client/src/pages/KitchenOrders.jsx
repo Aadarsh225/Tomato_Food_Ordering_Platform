@@ -84,6 +84,7 @@ function Order({ order: o, reasons, now, reload }) {
           </li>
         ))}
       </ul>
+      {o.no_cutlery && <p className="note">No cutlery, please</p>}
       {o.note && <p className="note">Note: {o.note}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {isNew && <NewOrderActions order={o} reasons={reasons} busy={busy} act={act} />}

@@ -533,3 +533,6 @@ ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind 
 -- Day 57: dishes served only at some times of day, in India time, such as breakfast. The same time twice means all day.
 ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS served_from TIME NOT NULL DEFAULT '00:00';
 ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS served_until TIME NOT NULL DEFAULT '00:00';
+
+-- Day 59: the customer asked for no cutlery, to cut waste.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS no_cutlery BOOLEAN NOT NULL DEFAULT false;

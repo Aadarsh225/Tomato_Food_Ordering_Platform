@@ -33,7 +33,7 @@ kitchenRoutes.use(async (req, res, next) => {
 kitchenRoutes.get('/', async (req, res) => {
   const [orders, today] = await Promise.all([
     query(
-      `SELECT o.id, o.status, o.note, o.subtotal, o.created_at, o.ready_by, o.scheduled_for, o.starts_at, o.pickup,
+      `SELECT o.id, o.status, o.note, o.subtotal, o.created_at, o.ready_by, o.scheduled_for, o.starts_at, o.pickup, o.no_cutlery,
          CASE WHEN o.pickup AND o.payment_status <> 'paid' THEN o.total END AS collect, coalesce(o.starts_at <= now(), TRUE) AS is_due, split_part(c.name, ' ', 1) AS customer_name,
          a.name AS agent_name, a.phone AS agent_phone, ${ITEMS}
        FROM orders o JOIN users c ON c.id = o.customer_id LEFT JOIN users a ON a.id = o.agent_id
@@ -124,7 +124,7 @@ kitchenRoutes.get('/insights', async (req, res) => {
       [id, days],
     ),
     query(
-      `SELECT count(DISTINCT o.customer_id)::int AS total,
+      `SELECT count(DISTINCT o.customer_id)::int AS total, count(*) FILTER (WHERE o.no_cutlery)::int AS no_cutlery, count(*)::int AS orders,
          count(DISTINCT o.customer_id) FILTER (WHERE EXISTS (SELECT 1 FROM orders p WHERE p.restaurant_id = $1 AND p.customer_id = o.customer_id
            AND p.status = 'delivered' AND p.delivered_at < o.delivered_at))::int AS returning
        FROM orders o WHERE ${DELIVERED}`,

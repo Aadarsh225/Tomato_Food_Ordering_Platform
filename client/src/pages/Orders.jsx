@@ -292,6 +292,7 @@ export function OrderDetails() {
               ? <><dt>Pick up from</dt><dd>{o.restaurant_name}, {o.restaurant_area}{o.restaurant_lat != null && <><br /><a href={`https://www.google.com/maps/dir/?api=1&destination=${o.restaurant_lat},${o.restaurant_lng}`} target="_blank" rel="noreferrer">Get directions</a> <small>(opens Google Maps)</small></>}</dd></>
               : <><dt>Deliver to</dt><dd>{o.recipient_name && <>{o.recipient_name}, {o.recipient_phone}<br /></>}{o.address}, {o.area}{o.directions && <><br />{o.directions}</>}</dd></>}
             {o.instructions.length > 0 && <><dt>Instructions</dt><dd>{instructionsText(o.instructions)}</dd></>}
+            {o.no_cutlery && <><dt>Cutlery</dt><dd>Not needed</dd></>}
             <dt>Payment</dt><dd>{paymentMethod(o)}{paymentState[o.payment_status] && `, ${paymentState[o.payment_status]}`}</dd>
             {o.agent_name && <><dt>Delivery agent</dt><dd>{o.agent_name}{o.agent_phone && <><br /><CallLink who={o.agent_name} phone={o.agent_phone} /></>}</dd></>}
             {o.note && <><dt>Note</dt><dd>{o.note}</dd></>}

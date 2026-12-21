@@ -73,6 +73,7 @@ export default function KitchenInsights() {
               <h2>Customers</h2>
               <p className="insight">{customers.total === 0 ? 'No customers in this period.'
                 : `${customers.returning} of ${customers.total} ${customers.total === 1 ? 'customer had' : 'customers had'} ordered from you before (${Math.round((customers.returning / customers.total) * 100)}%).`}</p>
+              {customers.no_cutlery > 0 && <p className="insight">{customers.no_cutlery} of {customers.orders} orders asked for no cutlery.</p>}
             </section>
           </div>
         </>

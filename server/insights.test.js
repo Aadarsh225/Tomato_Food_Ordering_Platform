@@ -49,11 +49,11 @@ test('a restaurant sees its sales, top dishes, busy hours, ratings and returning
   assert.equal(data.dishes[0].quantity, 6);
   assert.deepEqual(data.hours, [{ hour: 20, orders: 2 }, { hour: 13, orders: 1 }]);
   assert.deepEqual(data.ratings, { now: 4.5, count: 2, before: 3 });
-  assert.deepEqual(data.customers, { total: 2, returning: 2 }, 'both had ordered before');
+  assert.deepEqual(data.customers, { total: 2, returning: 2, no_cutlery: 0, orders: 3 }, 'both had ordered before');
 
   const month = (await kitchen('GET', '/kitchen/insights?days=30')).data;
   assert.equal(month.daily.length, 30);
-  assert.deepEqual(month.customers, { total: 2, returning: 2 });
+  assert.deepEqual(month.customers, { total: 2, returning: 2, no_cutlery: 0, orders: 4 });
   assert.deepEqual(month.ratings, { now: 4, count: 3, before: null });
 
   assert.equal((await kitchen('GET', '/kitchen/insights?days=5')).status, 400);

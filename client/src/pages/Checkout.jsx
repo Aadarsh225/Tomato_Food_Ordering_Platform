@@ -66,6 +66,7 @@ export default function Checkout() {
   const [requestId] = useState(newRequestId);
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [note, setNote] = useState('');
+  const [noCutlery, setNoCutlery] = useState(false);
   const [instructions, setInstructions] = useState([]);
   const [recipient, setRecipient] = useState(null);
   const toggleInstruction = (key) => setInstructions((list) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]));
@@ -88,7 +89,7 @@ export default function Checkout() {
     try {
       const { id } = await api('/orders', {
         method: 'POST',
-        body: { ...toOrder(cart), ...(pickup ? { pickup: true } : { addressId, tip, instructions, recipient: recipient ?? undefined }), paymentMethod, note, scheduledFor, useWallet, requestId, total: bill.total },
+        body: { ...toOrder(cart), ...(pickup ? { pickup: true } : { addressId, tip, instructions, recipient: recipient ?? undefined }), paymentMethod, note, noCutlery, scheduledFor, useWallet, requestId, total: bill.total },
       });
       // Together, so the empty cart is never shown before the order page.
       startTransition(() => {
@@ -164,6 +165,8 @@ export default function Checkout() {
               <span>Note for the restaurant or delivery agent (optional)</span>
               <textarea rows="2" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
+            <Checkbox label={t("Don't send cutlery")} checked={noCutlery} onChange={(e) => setNoCutlery(e.target.checked)} />
+            <p className="hint">{t('Help cut plastic waste. The restaurant will leave out spoons, forks and napkins.')}</p>
           </section>
         </div>
         <aside className="panel">

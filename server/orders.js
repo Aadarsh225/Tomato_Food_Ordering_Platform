@@ -124,14 +124,14 @@ orderRoutes.post('/', async (req, res) => {
     const { rows: [order] } = await db.query(
       `INSERT INTO orders (customer_id, restaurant_id, address, area, note, payment_method, payment_status,
          subtotal, discount, delivery_fee, tax, total, coupon_code, delivery_code, request_id, lat, lng, distance_km, tip, scheduled_for, starts_at, gateway, status,
-         wallet_used, gold_discount, gold_saved, fees, agent_bonus, directions, instructions, recipient_name, recipient_phone, deal_discount, deal_text, pickup, promised_by)
+         wallet_used, gold_discount, gold_saved, fees, agent_bonus, directions, instructions, recipient_name, recipient_phone, deal_discount, deal_text, pickup, promised_by, no_cutlery)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35,
-         CASE WHEN NOT $35 THEN coalesce($20::timestamptz, now() + make_interval(mins => $36)) END)
+         CASE WHEN NOT $35 THEN coalesce($20::timestamptz, now() + make_interval(mins => $36)) END, $37)
        ON CONFLICT (customer_id, request_id) DO NOTHING RETURNING id`,
       [req.user.id, bill.restaurant.id, pickup ? 'Pickup at the restaurant' : address.line, pickup ? 'Pickup' : address.area, note, isCovered ? 'online' : paymentMethod, isCovered ? 'paid' : 'pending',
         bill.subtotal, bill.discount, bill.delivery_fee, bill.tax, bill.total, bill.coupon_code,
         String(randomInt(10_000)).padStart(4, '0'), requestId, address.lat ?? null, address.lng ?? null, bill.distance_km, bill.tip, scheduledFor, startsAt, gateway, mustPayFirst ? 'awaiting_payment' : 'placed',
-        bill.wallet_used, bill.gold_discount, bill.gold_saved, JSON.stringify(bill.fees), bill.agent_bonus, address.directions ?? '', instructions, recipientName, recipientPhone, bill.deal_discount, bill.deal_text, pickup, bill.restaurant.eta_minutes],
+        bill.wallet_used, bill.gold_discount, bill.gold_saved, JSON.stringify(bill.fees), bill.agent_bonus, address.directions ?? '', instructions, recipientName, recipientPhone, bill.deal_discount, bill.deal_text, pickup, bill.restaurant.eta_minutes, req.body.noCutlery === true],
     );
     if (!order) return findExisting(db);
 
@@ -153,7 +153,7 @@ orderRoutes.post('/', async (req, res) => {
 });
 
 const orderSelect = `
-  SELECT o.id, o.status, o.pickup, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.deal_discount, o.deal_text, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,
+  SELECT o.id, o.status, o.pickup, o.no_cutlery, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.deal_discount, o.deal_text, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,
     o.distance_km, o.delivery_fee, o.fees, o.tax, o.tip, o.tip_after, o.total, o.items_refund, o.coupon_code, o.rescued_from, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
     r.name AS restaurant_name, r.image AS restaurant_image, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng, r.eta_minutes, o.ready_by, o.scheduled_for, o.promised_by, ${LATE_CREDIT} AS late_credit,
     (SELECT w.amount FROM wallet_entries w WHERE w.order_id = o.id AND w.kind = 'late') AS late_refund,
