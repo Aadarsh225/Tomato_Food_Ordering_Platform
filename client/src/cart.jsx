@@ -3,7 +3,8 @@ import { api } from './api.js';
 
 const STORAGE_KEY = 'tomato-cart';
 export const MAX_QUANTITY = 20;
-const emptyCart = { restaurantId: null, restaurantName: '', items: [], couponCode: '' };
+// groupToken is set when the cart holds everyone's dishes from a group order.
+const emptyCart = { restaurantId: null, restaurantName: '', items: [], couponCode: '', groupToken: null };
 
 /** Tells cart lines apart: the same dish with other choices is a separate line. */
 export const lineKey = ({ id, size = null, addons = [] }) => JSON.stringify([id, size, [...addons].sort()]);
@@ -66,7 +67,7 @@ export function CartProvider({ children }) {
     quantityOf,
     setQuantity,
     add,
-    replace: (restaurant, items) => setCart({ ...emptyCart, restaurantId: restaurant.id, restaurantName: restaurant.name, items }),
+    replace: (restaurant, items, groupToken = null) => setCart({ ...emptyCart, restaurantId: restaurant.id, restaurantName: restaurant.name, items, groupToken }),
     setCoupon: (couponCode) => setCart((current) => ({ ...current, couponCode })),
     clear: () => setCart(emptyCart),
   };
@@ -77,6 +78,7 @@ export const toOrder = (cart) => ({
   restaurantId: cart.restaurantId,
   items: cart.items.map(({ id, size, addons, quantity }) => ({ id, size, addons, quantity })),
   couponCode: cart.couponCode,
+  groupToken: cart.groupToken ?? undefined,
 });
 
 /** The server's bill for the cart, with the delivery fee for one saved address when its ID is given. `bill` is null whenever it does not match the current cart. */

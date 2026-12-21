@@ -35,7 +35,7 @@ export const agentEarning = (km) => AGENT_EARNING + distanceCharge(km);
 const isOption = (value) => typeof value === 'string' && value.length > 0 && value.length <= 40;
 
 /** The ordered dishes with their choices. The same dish can appear again with other choices. */
-function readItems(items) {
+export function readItems(items) {
   if (!Array.isArray(items) || !items.length) throw new HttpError(400, 'Your cart is empty.');
   if (items.length > MAX_LINES) throw new HttpError(400, `An order can have up to ${MAX_LINES} different dishes.`);
   const seen = new Set();

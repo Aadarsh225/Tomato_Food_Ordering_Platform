@@ -5,6 +5,7 @@ import { unreadBy } from './chat.js';
 import { pool, query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, readInt, text } from './input.js';
+import { linkGroupOrder, tellGroupItWasOrdered } from './groups.js';
 import { notifyChange, notifyUser } from './live.js';
 import { receiveCustomerPhoto } from './menu.js';
 import { COD_REFUSAL_LIMIT, ITEMS, addEvent, cancelOrder, lockOrder, removeRanOut } from './order-actions.js';
@@ -93,6 +94,7 @@ orderRoutes.post('/', async (req, res) => {
     return rows[0]?.id;
   };
 
+  let group = null;
   const id = await transaction(async (db) => {
     // First, so a customer's orders are placed one at a time and cannot spend the same wallet money.
     await lockCustomer(db, req.user.id);
@@ -138,9 +140,11 @@ orderRoutes.post('/', async (req, res) => {
     }
     if (bill.wallet_used) await addEntry(db, req.user.id, -bill.wallet_used, 'order', order.id);
     if (!mustPayFirst) await addEvent(db, order.id, 'placed', 'Order placed');
+    group = await linkGroupOrder(db, req.body.groupToken, req.user.id, order.id);
     return order.id;
   });
   notifyChange(req.user.id);
+  if (group) await tellGroupItWasOrdered(group, req.user);
   planRoute(id);
   res.status(201).json({ id });
 });

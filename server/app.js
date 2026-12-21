@@ -20,6 +20,7 @@ import { orderRoutes } from './orders.js';
 import { partnerRoutes } from './partners.js';
 import { passwordResetRoutes } from './password-reset.js';
 import { loginCodeRoutes } from './login-codes.js';
+import { groupRoutes } from './groups.js';
 import { razorpayIsSetUp } from './payments.js';
 import { rescueRoutes } from './rescue.js';
 import { restaurantRoutes } from './restaurants.js';
@@ -82,6 +83,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/chat', chatRoutes);
   app.use('/api/favourites', favouriteRoutes);
   app.use('/api/orders', orderRoutes);
+  app.use('/api/groups', groupRoutes);
   app.use('/api/wallet', walletRoutes);
   app.use('/api/support', supportRoutes);
   app.use('/api/bookings', bookingRoutes);

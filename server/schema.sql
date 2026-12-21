@@ -479,3 +479,21 @@ CREATE TABLE IF NOT EXISTS login_codes (
   attempts   INTEGER NOT NULL DEFAULT 0,
   expires_at TIMESTAMPTZ NOT NULL
 );
+
+-- Friends add dishes to one order through a shared link. The host checks out and pays.
+CREATE TABLE IF NOT EXISTS group_orders (
+  id            SERIAL PRIMARY KEY,
+  token         TEXT NOT NULL UNIQUE,
+  host_id       INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  locked        BOOLEAN NOT NULL DEFAULT false,
+  order_id      INTEGER REFERENCES orders ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS group_order_members (
+  group_id   INTEGER NOT NULL REFERENCES group_orders ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  items      JSONB NOT NULL DEFAULT '[]',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (group_id, user_id)
+);

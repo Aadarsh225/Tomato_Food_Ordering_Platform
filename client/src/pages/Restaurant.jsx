@@ -5,6 +5,8 @@ import { api } from '../api.js';
 import { DishBadges, DishNote, HYGIENE_LABELS, QuantityControl, VegMark, closedText, hoursText } from '../Bits.jsx';
 import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
+import { GroupNote, StartGroup } from './Group.jsx';
+import { useAuth } from '../auth.jsx';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
 import { distanceKm, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
@@ -152,6 +154,7 @@ function Overview({ r, place, favourites }) {
 
 export default function Restaurant() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [restaurant, setRestaurant] = useState(null);
   const [error, setError] = useState('');
   const [vegOnly] = useVegMode();
@@ -207,7 +210,9 @@ export default function Restaurant() {
         </div>
         <img src={r.image} alt="" width="640" height="480" />
       </section>
+      <GroupNote restaurantId={r.id} />
       <BookTable restaurant={r} />
+      {user?.role === 'customer' && r.taking_orders && <StartGroup restaurant={r} />}
 
       <nav className="admin-nav tabs" aria-label="Restaurant">
         {Object.entries(TABS).map(([key, label]) => (

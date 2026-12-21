@@ -35,6 +35,7 @@ import Invoice from './pages/Invoice.jsx';
 import Login from './pages/Login.jsx';
 import KitchenInsights from './pages/KitchenInsights.jsx';
 import { OrderDetails, OrderList, SharedTracking } from './pages/Orders.jsx';
+import Group from './pages/Group.jsx';
 import { ForgotPassword, ResetPassword } from './pages/ResetPassword.jsx';
 import Restaurant from './pages/Restaurant.jsx';
 import Signup from './pages/Signup.jsx';
@@ -159,6 +160,7 @@ export default function App() {
               <Route path="restaurants/:id/pay" element={<PayBill />} />
               <Route path="gift-cards" element={<GiftCards />} />
               <Route path="checkout" element={<Checkout />} />
+              <Route path="group/:token" element={<Group />} />
               <Route path="orders" element={<OrderList />} />
               <Route path="orders/:id" element={<OrderDetails />} />
               <Route path="orders/:id/invoice" element={<Invoice />} />

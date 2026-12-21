@@ -6,6 +6,7 @@ import { choicesText, lineKey, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
 import { usePlace } from '../place.jsx';
+import { GroupNote } from './Group.jsx';
 
 function Coupons({ bill }) {
   const { cart, setCoupon } = useCart();
@@ -97,6 +98,7 @@ export default function Cart() {
       <div className="split">
         <section>
           <h2>From <Link to={`/restaurants/${cart.restaurantId}`}>{cart.restaurantName}</Link></h2>
+          <GroupNote restaurantId={cart.restaurantId} />
           {missing?.length > 0 && <p role="status">No longer available, so not added: {missing.join(', ')}.</p>}
           {closed && <p className="error" role="alert">This restaurant is closed right now.</p>}
           {bill?.restaurant.taking_orders && !bill.restaurant.is_open && <p role="status">{closedText(bill.restaurant)}. Choose a delivery time at checkout.</p>}
