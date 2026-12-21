@@ -69,13 +69,14 @@ adminOrderRoutes.post('/:id/status', async (req, res) => {
 
 /** For when the customer cannot give the agent their code. */
 adminOrderRoutes.post('/:id/complete', async (req, res) => {
-  const { customerId, agentId, notes } = await transaction(async (db) => {
+  const { customerId, agentId, notes, sorry } = await transaction(async (db) => {
     const order = await lockOrder(db, req.params.id);
     if (order.status !== (order.pickup ? 'ready' : 'picked_up')) throw new HttpError(409, order.pickup ? 'Only a ready takeaway order can be marked as collected.' : 'Only an order that is on the way can be marked as delivered.');
-    const { agentId, notes } = await completeDelivery(db, order.id);
-    return { customerId: order.customer_id, agentId, notes };
+    const { agentId, notes, sorry } = await completeDelivery(db, order.id);
+    return { customerId: order.customer_id, agentId, notes, sorry };
   });
   notifyChange(customerId);
+  if (sorry) notifyUser(customerId, sorry);
   notes.forEach((note) => notifyUser(agentId, note));
   res.status(204).end();
 });

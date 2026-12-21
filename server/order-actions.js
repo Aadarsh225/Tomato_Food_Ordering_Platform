@@ -6,6 +6,10 @@ export const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up']
 /** Stages at which a delivery agent can be found or changed. */
 export const OFFERABLE = ['confirmed', 'preparing', 'ready'];
 export const MAX_CODE_ATTEMPTS = 5;
+/** A delivery more than this many minutes past its promised time earns the customer LATE_CREDIT rupees. */
+export const LATE_MINUTES = 10;
+export const LATE_CREDIT = 50;
+export const IS_LATE = `o.delivered_at > o.promised_by + interval '${LATE_MINUTES} minutes'`;
 /** Cash orders a customer may refuse at the door before they have to pay online. */
 export const COD_REFUSAL_LIMIT = 2;
 export const REJECT_REASONS = ['The kitchen is too busy', 'A dish has run out', 'The restaurant is closing'];
@@ -94,5 +98,9 @@ export async function completeDelivery(db, orderId) {
   );
   await addEvent(db, orderId, 'delivered', 'Order delivered');
   await rewardInvite(db, orderId);
-  return payIncentives(db, orderId);
+  const { rows: [late] } = await db.query(`SELECT o.customer_id FROM orders o WHERE o.id = $1 AND ${IS_LATE}`, [orderId]);
+  const sorry = late && await addEntry(db, late.customer_id, LATE_CREDIT, 'late', orderId)
+    ? { title: 'Sorry your order was late', body: `It arrived more than ${LATE_MINUTES} minutes after the time we promised, so ₹${LATE_CREDIT} is in your wallet.`, url: `/orders/${orderId}` }
+    : null;
+  return { ...await payIncentives(db, orderId), sorry };
 }

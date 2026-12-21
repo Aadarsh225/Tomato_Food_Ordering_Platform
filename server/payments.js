@@ -35,7 +35,9 @@ async function razorpay(method, path, body) {
 
 /** Places an order that was waiting for its payment. The restaurant's clock starts now. */
 async function placePaid(db, orderId, paymentId) {
-  await db.query("UPDATE orders SET status = 'placed', payment_status = 'paid', gateway_payment_id = $1, created_at = now() WHERE id = $2", [paymentId, orderId]);
+  // An order paid for later keeps the same promise, counted from when it reaches the kitchen.
+  await db.query(`UPDATE orders SET status = 'placed', payment_status = 'paid', gateway_payment_id = $1, created_at = now(),
+    promised_by = CASE WHEN scheduled_for IS NULL THEN promised_by + (now() - created_at) ELSE promised_by END WHERE id = $2`, [paymentId, orderId]);
   await addEvent(db, orderId, 'placed', 'Order placed');
 }
 

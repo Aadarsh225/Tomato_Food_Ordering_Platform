@@ -11,6 +11,7 @@ const shift = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86
 const REPORTS = [
   ['orders', 'Orders', 'Every order placed on these days, with its bill, payment and agent. Names only, no phone numbers or addresses.'],
   ['payouts', 'Restaurant payouts', 'What each restaurant is owed for orders delivered and dining bills paid on these days.'],
+  ['ontime', 'On-time deliveries', 'How many deliveries each restaurant and agent finished on these days, and how many arrived more than 10 minutes after the promised time.'],
   ['agents', 'Agent earnings', 'Each agent’s deliveries, pay, goal bonuses and cash collected on these days.'],
 ];
 

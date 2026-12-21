@@ -518,3 +518,8 @@ CREATE TABLE IF NOT EXISTS payouts (
 
 -- Takeaway: the customer collects the order at the restaurant, so it has no address, delivery fee or agent.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Day 55: each delivery order promises an arrival time. Much later than that, the customer gets wallet credit.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS promised_by TIMESTAMPTZ;
+ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
+ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support', 'gift_sent', 'gift', 'tip', 'dining', 'late'));

@@ -206,7 +206,7 @@ agentRoutes.post('/orders/:id/deliver', async (req, res) => {
   if (code && !/^\d{4}$/.test(code)) throw new HttpError(400, 'Enter the 4-digit code from the customer.');
   const locked = 'Too many wrong codes. Ask an admin to complete this delivery.';
   // Returned, not thrown, so a wrong attempt is saved instead of rolled back.
-  const { problem, customerId, notes } = await transaction(async (db) => {
+  const { problem, customerId, notes, sorry } = await transaction(async (db) => {
     const order = await lockMyDelivery(db, req.params.id, req.user.id, 'picked_up', 'Pick up the order first.');
     // A paid order the customer asked to have left at the door needs no code.
     const atDoor = !code && order.instructions.includes('door') && order.payment_status === 'paid';
@@ -217,10 +217,11 @@ agentRoutes.post('/orders/:id/deliver', async (req, res) => {
       const left = MAX_CODE_ATTEMPTS - order.code_attempts - 1;
       return { problem: left ? `That code is wrong. ${left} ${left === 1 ? 'try' : 'tries'} left.` : locked, customerId: order.customer_id };
     }
-    const { notes } = await completeDelivery(db, order.id);
-    return { customerId: order.customer_id, notes };
+    const { notes, sorry } = await completeDelivery(db, order.id);
+    return { customerId: order.customer_id, notes, sorry };
   });
   notifyChange(customerId);
+  if (sorry) notifyUser(customerId, sorry);
   notes?.forEach((note) => notifyUser(req.user.id, note));
   if (problem) throw new HttpError(409, problem);
   res.status(204).end();

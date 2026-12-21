@@ -3,6 +3,7 @@ import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, readText, text } from './input.js';
 import { PACKAGING, SALES, payout } from './kitchen.js';
+import { IS_LATE } from './order-actions.js';
 import { notifyChange } from './live.js';
 import { isPhoto } from './menu.js';
 
@@ -60,6 +61,19 @@ export const REPORTS = {
           FROM users u LEFT JOIN orders o ON o.agent_id = u.id AND o.status = 'delivered' AND ${INDIA_DAY('o.delivered_at')}
           WHERE u.role = 'agent' GROUP BY u.id ORDER BY u.name`,
     map: (row) => ({ ...row, total: row.delivery_pay + row.bonuses }),
+  },
+  // How often each restaurant and agent delivered later than promised. Takeaway orders have no promise.
+  ontime: {
+    columns: [['kind', 'Type'], ['name', 'Name'], ['deliveries', 'Deliveries'], ['late', 'Late'], ['late_percent', 'Late %']],
+    sql: `SELECT 'Restaurant' AS kind, r.name, count(o.id)::int AS deliveries, count(o.id) FILTER (WHERE ${IS_LATE})::int AS late
+          FROM restaurants r LEFT JOIN orders o ON o.restaurant_id = r.id AND o.status = 'delivered' AND o.promised_by IS NOT NULL AND ${INDIA_DAY('o.delivered_at')}
+          GROUP BY r.id
+          UNION ALL
+          SELECT 'Agent', u.name, count(o.id)::int, count(o.id) FILTER (WHERE ${IS_LATE})::int
+          FROM users u LEFT JOIN orders o ON o.agent_id = u.id AND o.status = 'delivered' AND o.promised_by IS NOT NULL AND ${INDIA_DAY('o.delivered_at')}
+          WHERE u.role = 'agent' GROUP BY u.id
+          ORDER BY 1 DESC, 2`,
+    map: (row) => ({ ...row, late_percent: row.deliveries ? Math.round((row.late * 100) / row.deliveries) : null }),
   },
 };
 

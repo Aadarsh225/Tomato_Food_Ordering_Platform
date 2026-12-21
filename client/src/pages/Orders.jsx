@@ -254,6 +254,8 @@ export function OrderDetails() {
         <section>
           <RanOut order={o} onDone={reload} />
           {active && <p className="arrival">{arrivalText(o, agent, now)}</p>}
+          {active && o.promised_by && <p className="hint">{t('Promised by {time}. If it is more than 10 minutes late, ₹{n} goes to your wallet.', { time: clock(o.promised_by), n: o.late_credit })}</p>}
+          {o.late_refund && <p>{t('Sorry this order was late. ₹{n} is in your wallet.', { n: o.late_refund })} <Link to="/wallet">{t('Wallet')}</Link></p>}
           {active && o.tracking && <TrackMap tracking={o.tracking} agent={agent} />}
           {o.status === 'cancelled'
             ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && o.gateway === 'razorpay' && ' Your payment has been refunded. Banks can take 5 to 7 days to show it.'}{o.payment_status === 'refund_due' && ' Your payment is being refunded.'}{toWallet > 0 && <> ₹{toWallet} is back in your <Link to="/wallet">wallet</Link>.</>}</p>
