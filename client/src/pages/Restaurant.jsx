@@ -2,7 +2,7 @@ import { ArrowLeft, BadgePercent, Clock, Leaf, MapPin, Search, ShieldCheck } fro
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { DishBadges, DishNote, HYGIENE_LABELS, QuantityControl, VegMark, closedText, hoursText } from '../Bits.jsx';
+import { DishBadges, DishNote, HYGIENE_LABELS, QuantityControl, VegMark, closedText, hoursText, servedText } from '../Bits.jsx';
 import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
 import { GroupNote, StartGroup } from './Group.jsx';
@@ -67,7 +67,7 @@ export function MenuItem({ item, restaurant, from }) {
   const hasChoices = item.sizes.length > 0 || item.addons.length > 0;
   const inCart = cart.items.reduce((sum, line) => sum + (line.id === item.id ? line.quantity : 0), 0);
   // Outside its hours, a restaurant still takes orders booked for later.
-  const canOrder = restaurant.taking_orders && item.is_available;
+  const canOrder = restaurant.taking_orders && item.is_available && item.served_now;
   return (
     <li className={item.is_available ? 'dish' : 'dish soldout'}>
       <div>
@@ -85,6 +85,7 @@ export function MenuItem({ item, restaurant, from }) {
         <p>{item.description}</p>
         <DishNote tags={item.tags} calories={item.calories} />
         {!item.is_available && <strong>Sold out</strong>}
+        {item.is_available && item.served_from !== item.served_until && <p className={item.served_now ? 'ordered' : ''}>{item.served_now ? servedText(item) : <strong>{servedText(item)}</strong>}</p>}
         {canOrder && hasChoices && (
           <>
             <button className="button secondary" aria-label={t('Add {name}', { name: item.name })} onClick={() => setChoosing(true)}>{t('Add')}</button>

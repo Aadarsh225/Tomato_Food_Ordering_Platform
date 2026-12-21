@@ -529,3 +529,7 @@ ALTER TABLE group_order_members ADD COLUMN IF NOT EXISTS share INTEGER;
 ALTER TABLE group_order_members ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
 ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_kind_check;
 ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_kind_check CHECK (kind IN ('added', 'order', 'refund', 'gold', 'welcome', 'invite', 'support', 'gift_sent', 'gift', 'tip', 'dining', 'late', 'split_sent', 'split'));
+
+-- Day 57: dishes served only at some times of day, in India time, such as breakfast. The same time twice means all day.
+ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS served_from TIME NOT NULL DEFAULT '00:00';
+ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS served_until TIME NOT NULL DEFAULT '00:00';

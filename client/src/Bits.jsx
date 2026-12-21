@@ -57,6 +57,8 @@ export const formatHour = (time) => {
   const [hour, minute] = time.split(':').map(Number);
   return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''} ${hour < 12 ? 'am' : 'pm'}`;
 };
+/** For a dish served only at some times, such as "Served 7 am to 11 am". */
+export const servedText = (d) => t('Served {from} to {until}', { from: formatHour(d.served_from), until: formatHour(d.served_until) });
 export const hoursText = (r) => (r.opens_at === r.closes_at ? 'Open 24 hours' : `${formatHour(r.opens_at)} to ${formatHour(r.closes_at)}`);
 /** For a restaurant that is not taking orders now. */
 export const closedText = (r) => (r.paused_until ? `Busy right now, taking orders again at ${clock(r.paused_until)}`

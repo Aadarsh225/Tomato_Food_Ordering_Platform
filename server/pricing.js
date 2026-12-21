@@ -2,7 +2,7 @@ import { HttpError } from './errors.js';
 import { DEAL, dealDiscount } from './deals.js';
 import { cityName, cityOf, distanceKm } from './geo.js';
 import { isId, readInt, text } from './input.js';
-import { MENU_COLUMNS } from './menu.js';
+import { MENU_COLUMNS, SERVED_NOW } from './menu.js';
 import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL, isLateNight } from './schedule.js';
 import { walletBalance } from './wallet.js';
 
@@ -68,7 +68,7 @@ export function priceItem(dish, { size, addons }) {
 /** A restaurant's available dishes by ID. */
 export async function availableDishes(db, restaurantId, ids) {
   const { rows } = await db.query(
-    `SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 AND is_available AND id = ANY($2::int[])`,
+    `SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 AND is_available AND ${SERVED_NOW} AND id = ANY($2::int[])`,
     [restaurantId, ids],
   );
   return new Map(rows.map((dish) => [dish.id, dish]));

@@ -59,9 +59,14 @@ export async function lockRestaurant(db, id) {
   return rows[0];
 }
 
+/** Whether a dish is served at this time of day. Orders booked for later are checked against now too, as the cart is. */
+export const SERVED_NOW = "open_at(served_from, served_until, (now() AT TIME ZONE 'Asia/Kolkata')::time)";
+const isTime = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
 /** The columns of a dish that its restaurant's menu shows. */
 export const MENU_COLUMNS = `id, category, name, description, price, image, is_veg, is_bestseller, is_available,
-  coalesce(sizes, '[]') AS sizes, coalesce(addons, '[]') AS addons, tags, calories`;
+  coalesce(sizes, '[]') AS sizes, coalesce(addons, '[]') AS addons, tags, calories,
+  to_char(served_from, 'HH24:MI') AS served_from, to_char(served_until, 'HH24:MI') AS served_until, ${SERVED_NOW} AS served_now`;
 
 /** Tags a restaurant can give a dish. The last three say what it contains. */
 export const DISH_TAGS = ['spicy', 'healthy', 'nuts', 'dairy', 'gluten'];
@@ -83,6 +88,11 @@ function readOptions(list, what, minPrice, max) {
   return options;
 }
 
+function readServed({ served_from = '00:00', served_until = '00:00' }) {
+  if (!isTime(served_from) || !isTime(served_until)) throw new HttpError(400, 'Enter the times this dish is served, or leave them the same for all day.');
+  return [served_from, served_until];
+}
+
 function readItem(body, restaurant) {
   const sizes = readOptions(body?.sizes, 'size', 1, 5).sort((a, b) => a.price - b.price);
   if (sizes.length === 1) throw new HttpError(400, 'Add at least two sizes, or none.');
@@ -102,6 +112,7 @@ function readItem(body, restaurant) {
     JSON.stringify(readOptions(body.addons, 'add-on', 0, 10)),
     readTags(body.tags),
     body.calories === null || body.calories === undefined ? null : readInt(body.calories, 'The calories', 10, 3000),
+    ...readServed(body),
   ];
 }
 
@@ -110,8 +121,8 @@ const dishNotFound = () => new HttpError(404, 'Dish not found.');
 export const addDish = (restaurantId, body) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, restaurantId);
   const { rows } = await db.query(
-    `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, tags, calories, restaurant_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+    `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, tags, calories, served_from, served_until, restaurant_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
     [...readItem(body, restaurant), restaurant.id],
   );
   return rows[0];
@@ -124,7 +135,7 @@ export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, item.restaurant_id);
   await db.query(
     `UPDATE menu_items SET category = $1, name = $2, description = $3, price = $4, image = $5,
-       is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10, tags = $11, calories = $12 WHERE id = $13`,
+       is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10, tags = $11, calories = $12, served_from = $13, served_until = $14 WHERE id = $15`,
     [...readItem(body, restaurant), id],
   );
 });
