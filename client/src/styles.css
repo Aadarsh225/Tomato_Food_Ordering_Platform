@@ -812,3 +812,5 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 /* Agent waiting at the door */
 .waiting { margin-block: 1rem; }
 .waiting p { margin-block: 0 .5rem; }
+.activity .details-text { overflow-wrap: anywhere; }
+.activity-search { align-items: flex-end; }

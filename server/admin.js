@@ -6,6 +6,7 @@ import { COD_REFUSAL_LIMIT } from './order-actions.js';
 import { cashInHand } from './cash.js';
 import { adminBannerRoutes, adminReportRoutes } from './admin-reports.js';
 import { adminPayoutRoutes } from './payouts.js';
+import { adminLogRoutes, logAdminChanges } from './admin-log.js';
 import { requireRole } from './auth.js';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
@@ -18,6 +19,8 @@ import { adminSupportRoutes } from './support.js';
 
 export const adminRoutes = Router();
 adminRoutes.use(requireRole('admin'));
+adminRoutes.use(logAdminChanges);
+adminRoutes.use('/activity', adminLogRoutes);
 adminRoutes.use('/orders', adminOrderRoutes);
 adminRoutes.use('/dashboard', adminDashboardRoutes);
 adminRoutes.use('/reports', adminReportRoutes);

@@ -13,6 +13,7 @@ import Account from './pages/Account.jsx';
 import AdminOrders from './pages/AdminOrders.jsx';
 import AdminCoupons from './pages/AdminCoupons.jsx';
 import { AdminBanners, AdminReports } from './pages/AdminReports.jsx';
+import AdminActivity from './pages/AdminActivity.jsx';
 import AdminPayouts from './pages/AdminPayouts.jsx';
 import AdminCustomers from './pages/AdminCustomers.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
@@ -104,6 +105,7 @@ function AdminLayout() {
         <NavLink to="/admin/banners">Banners</NavLink>
         <NavLink to="/admin/payouts">Payouts</NavLink>
         <NavLink to="/admin/reports">Reports</NavLink>
+        <NavLink to="/admin/activity">Activity</NavLink>
       </nav>
       <Outlet />
     </>
@@ -200,6 +202,7 @@ export default function App() {
                 <Route path="banners" element={<AdminBanners />} />
                 <Route path="reports" element={<AdminReports />} />
                 <Route path="payouts" element={<AdminPayouts />} />
+                <Route path="activity" element={<AdminActivity />} />
               </Route>
             </Route>
             <Route path="*" element={<NotFound />} />

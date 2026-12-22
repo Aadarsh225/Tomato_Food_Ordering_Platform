@@ -543,3 +543,14 @@ CREATE INDEX IF NOT EXISTS order_items_menu_item_idx ON order_items (menu_item_i
 
 -- Day 61: when the agent started waiting at the door for a customer who does not answer.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS waiting_since TIMESTAMPTZ;
+
+-- Day 62: every change an admin makes, for checking later who did what.
+CREATE TABLE IF NOT EXISTS admin_log (
+  id         SERIAL PRIMARY KEY,
+  admin_id   INTEGER REFERENCES users ON DELETE SET NULL,
+  method     TEXT NOT NULL,
+  path       TEXT NOT NULL,
+  details    JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS admin_log_created_idx ON admin_log (created_at DESC);
