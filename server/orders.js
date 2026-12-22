@@ -10,7 +10,7 @@ import { notifyChange, notifyUser } from './live.js';
 import { receiveCustomerPhoto } from './menu.js';
 import { COD_REFUSAL_LIMIT, ITEMS, LATE_CREDIT, addEvent, cancelOrder, lockOrder, removeRanOut } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
-import { MAX_TIP, availableDishes, priceCart, priceItem } from './pricing.js';
+import { MAX_TIP, availableDishes, priceCart, priceItem, readItems } from './pricing.js';
 import { requireRateable, saveReview } from './reviews.js';
 import { ETA, OPEN_NOW, openSlots, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
@@ -106,6 +106,8 @@ orderRoutes.post('/', async (req, res) => {
     if (!address) throw new HttpError(400, 'Choose a delivery address.');
     if (pickup && instructions.length) throw new HttpError(400, 'Delivery instructions are only for delivered orders.');
 
+    // Locks dishes with a daily stock first, so two orders cannot both take the last one.
+    await db.query('SELECT id FROM menu_items WHERE id = ANY($1::int[]) AND daily_stock IS NOT NULL ORDER BY id FOR UPDATE', [readItems(req.body.items).map((i) => i.id)]);
     const bill = await priceCart(db, req.body, address, req.user.id);
     if (!bill.restaurant.taking_orders) throw new HttpError(409, `${bill.restaurant.name} is closed right now.`);
     if (!bill.restaurant.is_open && !req.body.scheduledFor) throw new HttpError(409, `${bill.restaurant.name} is ${bill.restaurant.paused_until ? 'too busy for new orders' : 'closed'} now. Book a delivery for later.`);

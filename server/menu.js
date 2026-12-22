@@ -61,12 +61,17 @@ export async function lockRestaurant(db, id) {
 
 /** Whether a dish is served at this time of day. Orders booked for later are checked against now too, as the cart is. */
 export const SERVED_NOW = "open_at(served_from, served_until, (now() AT TIME ZONE 'Asia/Kolkata')::time)";
+/** What is left of a dish's daily stock: its count less what was ordered today, India time, in orders not cancelled. */
+export const STOCK_LEFT = `CASE WHEN daily_stock IS NOT NULL THEN daily_stock - (SELECT coalesce(sum(i.quantity), 0) FROM order_items i JOIN orders o ON o.id = i.order_id
+  WHERE i.menu_item_id = menu_items.id AND o.status <> 'cancelled' AND i.ran_out IS DISTINCT FROM 'removed'
+    AND (o.created_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date)::int END`;
 const isTime = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 /** The columns of a dish that its restaurant's menu shows. */
 export const MENU_COLUMNS = `id, category, name, description, price, image, is_veg, is_bestseller, is_available,
   coalesce(sizes, '[]') AS sizes, coalesce(addons, '[]') AS addons, tags, calories,
-  to_char(served_from, 'HH24:MI') AS served_from, to_char(served_until, 'HH24:MI') AS served_until, ${SERVED_NOW} AS served_now`;
+  to_char(served_from, 'HH24:MI') AS served_from, to_char(served_until, 'HH24:MI') AS served_until, ${SERVED_NOW} AS served_now,
+  daily_stock, ${STOCK_LEFT} AS stock_left`;
 
 /** Tags a restaurant can give a dish. The last three say what it contains. */
 export const DISH_TAGS = ['spicy', 'healthy', 'nuts', 'dairy', 'gluten'];
@@ -113,6 +118,7 @@ function readItem(body, restaurant) {
     readTags(body.tags),
     body.calories === null || body.calories === undefined ? null : readInt(body.calories, 'The calories', 10, 3000),
     ...readServed(body),
+    body.daily_stock === null || body.daily_stock === undefined ? null : readInt(body.daily_stock, 'The daily stock', 1, 10_000),
   ];
 }
 
@@ -121,8 +127,8 @@ const dishNotFound = () => new HttpError(404, 'Dish not found.');
 export const addDish = (restaurantId, body) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, restaurantId);
   const { rows } = await db.query(
-    `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, tags, calories, served_from, served_until, restaurant_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+    `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, tags, calories, served_from, served_until, daily_stock, restaurant_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
     [...readItem(body, restaurant), restaurant.id],
   );
   return rows[0];
@@ -135,7 +141,7 @@ export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, item.restaurant_id);
   await db.query(
     `UPDATE menu_items SET category = $1, name = $2, description = $3, price = $4, image = $5,
-       is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10, tags = $11, calories = $12, served_from = $13, served_until = $14 WHERE id = $15`,
+       is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10, tags = $11, calories = $12, served_from = $13, served_until = $14, daily_stock = $15 WHERE id = $16`,
     [...readItem(body, restaurant), id],
   );
 });

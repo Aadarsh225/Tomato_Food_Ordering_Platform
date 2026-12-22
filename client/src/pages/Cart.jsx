@@ -107,9 +107,9 @@ export default function Cart() {
             {cart.items.map((item, index) => (
               <li key={lineKey(item)}>
                 <VegMark isVeg={item.is_veg} />
-                <span className="grow">{item.name}{choicesText(item) && <><br /><small>{choicesText(item)}</small></>}{soldOut.has(index) && <><br /><strong className="error">{t('Not available now')}</strong></>}</span>
+                <span className="grow">{item.name}{choicesText(item) && <><br /><small>{choicesText(item)}</small></>}{soldOut.has(index) && <><br /><strong className="error">{bill.only_left[index] === undefined ? t('Not available now') : bill.only_left[index] ? t('Only {n} left today', { n: bill.only_left[index] }) : t('Sold out for today')}</strong></>}</span>
                 {soldOut.has(index)
-                  ? <button className="link danger" onClick={() => setQuantity(lineKey(item), 0)}>{t('Remove')}</button>
+                  ? <>{bill.only_left[index] > 0 && <button className="link" onClick={() => setQuantity(lineKey(item), bill.only_left[index])}>{t('Keep {n}', { n: bill.only_left[index] })}</button>}<button className="link danger" onClick={() => setQuantity(lineKey(item), 0)}>{t('Remove')}</button></>
                   : <><QuantityControl lineKey={lineKey(item)} name={item.name} /><span className="amount">₹{(currentPrice.get(index) ?? item.price) * item.quantity}</span></>}
               </li>
             ))}

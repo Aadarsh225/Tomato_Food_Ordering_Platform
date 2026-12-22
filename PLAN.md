@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-All 59 days are complete. See the [README](README.md) to run the app.
+All 60 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -87,6 +87,7 @@ All 59 days are complete. See the [README](README.md) to run the app.
 | 57 | Dishes by time of day | Restaurants set the hours a dish is served, such as breakfast only in the morning; outside them the menu shows the hours and the dish cannot be ordered |
 | 58 | Login codes by text message | With MSG91 keys in .env, login codes are sent by real SMS and never shown on screen; tests use a stand-in SMS service |
 | 59 | No cutlery | Customers can tick "Don't send cutlery" at checkout; the kitchen ticket and order page show it, and restaurant insights count those orders |
+| 60 | Daily stock | Kitchens set how many of a dish they can make each day; orders count it down, the dish sells out by itself at zero, cancelled orders give portions back, and it starts full again the next day |
 | Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included

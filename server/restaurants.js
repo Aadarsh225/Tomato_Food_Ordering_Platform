@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId } from './input.js';
-import { DISH_TAGS, MENU_COLUMNS } from './menu.js';
+import { DISH_TAGS, MENU_COLUMNS, STOCK_LEFT } from './menu.js';
 import { DEAL } from './deals.js';
 import { citySql } from './geo.js';
 import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
@@ -164,7 +164,7 @@ restaurantRoutes.get('/:id/suggestions', async (req, res) => {
   const inCart = String(req.query.items ?? '').split(',').filter(isId).slice(0, 30).map(Number);
   const { rows } = await query(
     `SELECT ${MENU_COLUMNS} FROM menu_items
-     WHERE restaurant_id = $1 AND is_available AND (sizes IS NULL OR jsonb_array_length(sizes) = 0) AND id <> ALL($2::int[])
+     WHERE restaurant_id = $1 AND is_available AND coalesce(${STOCK_LEFT} > 0, true) AND (sizes IS NULL OR jsonb_array_length(sizes) = 0) AND id <> ALL($2::int[])
        AND lower(category) NOT IN (SELECT lower(c.category) FROM menu_items c WHERE c.id = ANY($2::int[]))
      ORDER BY (SELECT coalesce(sum(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
                WHERE oi.menu_item_id = menu_items.id AND o.status NOT IN ('cancelled', 'awaiting_payment') AND o.created_at > now() - interval '30 days') DESC,

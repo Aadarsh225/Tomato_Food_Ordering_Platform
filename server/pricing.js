@@ -122,10 +122,18 @@ export async function priceCart(db, body, address, customerId = null) {
   const dishes = await availableDishes(db, restaurant.id, items.map((item) => item.id));
   const lines = [];
   const unavailable = [];
+  // Dishes with too little of today's stock left for the whole cart, and how many are left.
+  const only_left = {};
+  const wanted = new Map();
+  for (const item of items) wanted.set(item.id, (wanted.get(item.id) ?? 0) + item.quantity);
   items.forEach((item, index) => {
-    const line = priceItem(dishes.get(item.id), item);
-    if (line) lines.push({ ...line, index, quantity: item.quantity });
-    else unavailable.push(index);
+    const dish = dishes.get(item.id);
+    const line = priceItem(dish, item);
+    if (line && (dish.stock_left === null || wanted.get(item.id) <= dish.stock_left)) lines.push({ ...line, index, quantity: item.quantity });
+    else {
+      unavailable.push(index);
+      if (line) only_left[index] = Math.max(dish.stock_left, 0);
+    }
   });
 
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
@@ -158,7 +166,7 @@ export async function priceCart(db, body, address, customerId = null) {
   const wallet_balance = customerId ? await walletBalance(db, customerId) : 0;
   const wallet_used = body.useWallet === true ? Math.min(wallet_balance, full) : 0;
   return {
-    pickup, restaurant, lines, unavailable, subtotal, deal, deal_discount, deal_text: deal_discount ? deal.text : null, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
+    pickup, restaurant, lines, unavailable, only_left, subtotal, deal, deal_discount, deal_text: deal_discount ? deal.text : null, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
     gold_saved: member ? goldSaving : 0, gold_could_save: member ? 0 : goldSaving, wallet_balance, wallet_used, total: full - wallet_used,
   };
 }

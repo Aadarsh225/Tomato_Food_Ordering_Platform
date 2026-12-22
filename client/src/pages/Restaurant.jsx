@@ -67,9 +67,11 @@ export function MenuItem({ item, restaurant, from }) {
   const hasChoices = item.sizes.length > 0 || item.addons.length > 0;
   const inCart = cart.items.reduce((sum, line) => sum + (line.id === item.id ? line.quantity : 0), 0);
   // Outside its hours, a restaurant still takes orders booked for later.
-  const canOrder = restaurant.taking_orders && item.is_available && item.served_now;
+  // stock_left is null when the dish has no daily limit.
+  const gone = item.stock_left !== null && item.stock_left <= 0;
+  const canOrder = restaurant.taking_orders && item.is_available && item.served_now && !gone;
   return (
-    <li className={item.is_available ? 'dish' : 'dish soldout'}>
+    <li className={item.is_available && !gone ? 'dish' : 'dish soldout'}>
       <div>
         <p className="tags">
           <VegMark isVeg={item.is_veg} />
@@ -85,6 +87,8 @@ export function MenuItem({ item, restaurant, from }) {
         <p>{item.description}</p>
         <DishNote tags={item.tags} calories={item.calories} />
         {!item.is_available && <strong>Sold out</strong>}
+        {item.is_available && gone && <strong>{t('Sold out for today')}</strong>}
+        {canOrder && item.stock_left <= 5 && item.stock_left !== null && <p className="ordered">{t('Only {n} left today', { n: item.stock_left })}</p>}
         {item.is_available && item.served_from !== item.served_until && <p className={item.served_now ? 'ordered' : ''}>{item.served_now ? servedText(item) : <strong>{servedText(item)}</strong>}</p>}
         {canOrder && hasChoices && (
           <>
