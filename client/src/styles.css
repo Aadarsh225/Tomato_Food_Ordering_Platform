@@ -808,3 +808,7 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .payout-list .row { margin: 0; gap: .5rem; }
 .payout-list input { width: 12rem; max-width: 100%; }
 .paid-note { margin-block: .6rem 1rem; }
+
+/* Agent waiting at the door */
+.waiting { margin-block: 1rem; }
+.waiting p { margin-block: 0 .5rem; }

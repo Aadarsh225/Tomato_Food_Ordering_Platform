@@ -32,11 +32,11 @@ agentRoutes.get('/', async (req, res) => {
     query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash, ${onShift('users.id', '$2')} AS on_shift FROM users WHERE id = $1`, [me, shift?.key ?? null]),
     query(
       `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by,
-         o.code_attempts >= $3 AS code_locked, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
+         o.code_attempts >= $3 AS code_locked, o.waiting_since + make_interval(mins => $4) AS can_return_at, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          c.name AS customer_name, c.phone AS customer_phone, ${ITEMS}, ${unreadBy('agent')}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
        WHERE o.agent_id = $1 AND o.status = ANY($2)`,
-      [me, ACTIVE, MAX_CODE_ATTEMPTS],
+      [me, ACTIVE, MAX_CODE_ATTEMPTS, WAIT_MINUTES],
     ),
     query(
       `SELECT o.id, o.area, o.agent_earning, o.delivered_at, r.name AS restaurant_name
@@ -196,6 +196,54 @@ agentRoutes.post('/orders/:id/refused', async (req, res) => {
   notifyUser(customerId, {
     title: 'Your order was refused at the door',
     body: refusals >= COD_REFUSAL_LIMIT ? 'Cash on delivery is now turned off for your account. Please pay online for your next orders.' : 'If another cash order is refused, cash on delivery will be turned off for your account.',
+    url: `/orders/${req.params.id}`,
+  });
+  res.status(204).end();
+});
+
+/** How long an agent waits at the door for a customer who does not answer, before the order can be returned. */
+const WAIT_MINUTES = 10;
+
+agentRoutes.post('/orders/:id/not-answering', async (req, res) => {
+  const customerId = await transaction(async (db) => {
+    const order = await lockMyDelivery(db, req.params.id, req.user.id, 'picked_up', 'Pick up the order first.');
+    if (order.waiting_since) throw new HttpError(409, 'You are already waiting for this customer.');
+    await db.query('UPDATE orders SET waiting_since = now() WHERE id = $1', [order.id]);
+    return order.customer_id;
+  });
+  notifyChange(customerId);
+  notifyUser(customerId, {
+    title: 'Your delivery agent is at your door',
+    body: `They cannot reach you. Please answer within ${WAIT_MINUTES} minutes, or your order may be taken back.`,
+    url: `/orders/${req.params.id}`,
+  });
+  res.status(204).end();
+});
+
+/** After the wait, the food goes back. A cash order counts as refused; a paid one is not refunded, as the food was brought. */
+agentRoutes.post('/orders/:id/undelivered', async (req, res) => {
+  const reason = 'The customer could not be reached at the door';
+  const { customerId, paid } = await transaction(async (db) => {
+    const order = await lockMyDelivery(db, req.params.id, req.user.id, 'picked_up', 'Pick up the order first.');
+    const { rows: [{ waited }] } = await db.query('SELECT coalesce(waiting_since <= now() - make_interval(mins => $2), false) AS waited FROM orders WHERE id = $1', [order.id, WAIT_MINUTES]);
+    if (!waited) throw new HttpError(409, `Wait ${WAIT_MINUTES} minutes for the customer after pressing Customer not answering.`);
+    const paid = order.payment_status === 'paid';
+    if (paid) {
+      await db.query(
+        "UPDATE orders SET status = 'cancelled', cancel_reason = $1, agent_lat = NULL, agent_lng = NULL, agent_seen_at = NULL WHERE id = $2",
+        [reason, order.id],
+      );
+      await addEvent(db, order.id, 'cancelled', 'Order cancelled');
+    } else {
+      await cancelOrder(db, order.id, reason);
+      await db.query('UPDATE users SET cod_refusals = cod_refusals + 1 WHERE id = $1', [order.customer_id]);
+    }
+    return { customerId: order.customer_id, paid };
+  });
+  notifyChange(customerId);
+  notifyUser(customerId, {
+    title: 'We could not deliver your order',
+    body: paid ? 'Nobody answered at the door, so the food was taken back. Orders that cannot be delivered are not refunded.' : 'Nobody answered at the door, so the food was taken back. This counts as a refused cash order.',
     url: `/orders/${req.params.id}`,
   });
   res.status(204).end();

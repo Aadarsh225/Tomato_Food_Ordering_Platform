@@ -540,3 +540,6 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS no_cutlery BOOLEAN NOT NULL DEFAULT 
 -- Day 60: how many of a dish the kitchen can make each day. Empty means no limit.
 ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS daily_stock INTEGER CHECK (daily_stock BETWEEN 1 AND 10000);
 CREATE INDEX IF NOT EXISTS order_items_menu_item_idx ON order_items (menu_item_id);
+
+-- Day 61: when the agent started waiting at the door for a customer who does not answer.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS waiting_since TIMESTAMPTZ;

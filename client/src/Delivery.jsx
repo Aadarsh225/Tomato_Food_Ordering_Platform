@@ -1,5 +1,6 @@
 import { Navigation } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useNow } from './hooks.js';
 import { api } from './api.js';
 import Chat from './Chat.jsx';
 import { CallLink, clock, formatSlot, instructionsText, leaveAtDoor, paymentText } from './Bits.jsx';
@@ -95,6 +96,7 @@ function googleMaps({ lat, lng, text }) {
 
 /** The agent's current delivery: where to go now, then what to do there, then the details. */
 export default function Delivery({ delivery: d, busy, act }) {
+  const now = useNow();
   const pickedUp = d.status === 'picked_up';
   const receiver = d.recipient_name ? { name: d.recipient_name, phone: d.recipient_phone } : { name: d.customer_name, phone: d.customer_phone };
   const stop = pickedUp
@@ -135,6 +137,14 @@ export default function Delivery({ delivery: d, busy, act }) {
             <button className="button" disabled={busy}>Complete delivery</button>
           </form>
         ))}
+      {pickedUp && (d.can_return_at
+        ? (
+          <div className="waiting" role="status">
+            <p>Waiting for {receiver.name.split(' ')[0]}. Keep calling. {now < new Date(d.can_return_at) ? `If nobody answers, you can take the food back at ${clock(d.can_return_at)}.` : 'You can now take the food back.'}</p>
+            <button className="button secondary" disabled={busy || now < new Date(d.can_return_at)} onClick={() => confirm('Take the food back? The order will be marked as not delivered.') && act(`/agent/orders/${d.id}/undelivered`)}>Could not deliver</button>
+          </div>
+        )
+        : <p><button className="link" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/not-answering`)}>Customer not answering</button></p>)}
       {pickedUp && d.payment_method === 'cod' && d.payment_status !== 'paid' && (
         <p><button className="link danger" disabled={busy}
           onClick={() => confirm(`Did ${receiver.name.split(' ')[0]} refuse to take or pay for the order? It will be cancelled.`) && act(`/agent/orders/${d.id}/refused`)}>Customer refused the order</button></p>
