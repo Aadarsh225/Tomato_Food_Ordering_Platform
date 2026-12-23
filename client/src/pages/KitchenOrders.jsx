@@ -158,6 +158,7 @@ export default function KitchenOrders() {
           : r.paused_until ? `Paused until ${clock(r.paused_until)}. Customers can book for later`
             : r.is_open_now ? 'Open for orders' : `Closed until ${formatHour(r.opens_at)}. Customers can book for later`}</span>
         <span>Hours <strong>{hoursText(r)}</strong></span>
+        <span title={r.learned_eta ? `From your last ${r.learned_from} delivered orders. You set ${r.set_eta} min.` : 'As set. Once 5 orders are delivered, it is worked out from how long they really took.'}>Delivery time <strong>{r.learned_eta ?? r.set_eta} min</strong>{r.learned_eta && <small> from your last {r.learned_from} orders</small>}</span>
         <span>Delivered today <strong>{today.orders}</strong></span>
         {today.sales !== undefined && <span>Food sales today <strong>₹{today.sales}</strong></span>}
       </p>

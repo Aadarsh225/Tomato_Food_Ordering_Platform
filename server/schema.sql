@@ -635,3 +635,6 @@ CREATE TABLE IF NOT EXISTS sponsor_events (
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (sponsorship_id, kind, viewer)
 );
+
+-- Day 73: the delivery time worked out from the restaurant's recent orders, from order to door. NULL until there are enough; then it replaces eta_minutes.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS learned_eta INTEGER, ADD COLUMN IF NOT EXISTS learned_from INTEGER;

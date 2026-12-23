@@ -12,7 +12,8 @@ import { SPONSORED } from './sponsored.js';
 export const restaurantRoutes = Router();
 
 // is_open: taking orders now. taking_orders: the restaurant's own switch, so it can take bookings outside its hours.
-const columns = `r.id, r.name, r.cuisines, r.area, r.image, ${ETA}, ${PAUSED_UNTIL}, r.cost_for_two, r.pure_veg, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders,
+// set_eta is the time the restaurant set, for the admin's form; eta_minutes is what customers see.
+const columns = `r.id, r.name, r.cuisines, r.area, r.image, ${ETA}, r.eta_minutes AS set_eta, r.learned_from, ${PAUSED_UNTIL}, r.cost_for_two, r.pure_veg, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders,
   ${HOURS}, r.packaging_fee, r.delivery_km, r.fssai_licence, r.hygiene_rating, to_char(r.hygiene_checked_on, 'YYYY-MM-DD') AS hygiene_checked_on, r.lat, r.lng, ${citySql('r.lat', 'r.lng')} AS city, ${restaurantRating},
   (SELECT json_build_object('code', c.code, 'description', c.description, 'percent_off', c.percent_off, 'max_discount', c.max_discount)
    FROM coupons c WHERE c.restaurant_id = r.id AND c.is_active ORDER BY c.max_discount DESC, c.code LIMIT 1) AS offer, ${DEAL}, ${SPONSORED}`;

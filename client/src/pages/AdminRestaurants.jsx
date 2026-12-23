@@ -35,7 +35,7 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose, uploadT
       <Field label="Area" name="area" defaultValue={r?.area} minLength={2} maxLength={80} />
       <PinPicker label="Where is the restaurant?" value={pin} onChange={setPin} />
       <div className="pair">
-        <Field label="Delivery time (minutes)" name="eta_minutes" type="number" min={5} max={180} defaultValue={r?.eta_minutes ?? 30} />
+        <Field label="Delivery time (minutes)" name="eta_minutes" type="number" min={5} max={180} defaultValue={r?.set_eta ?? 30} hint="Used until 5 orders are delivered; then customers see the time learned from real orders" />
         <Field label="Cost for two (₹)" name="cost_for_two" type="number" min={1} max={100000} defaultValue={r?.cost_for_two} />
       </div>
       <div className="pair">

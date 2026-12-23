@@ -29,7 +29,9 @@ export const IN_HOURS = "(r.is_open AND open_at(r.opens_at, r.closes_at, (now() 
 export const CLOSED_DATES = "array(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(r.closed_dates) d WHERE d >= (now() AT TIME ZONE 'Asia/Kolkata')::date ORDER BY d) AS closed_dates"
 export const OPEN_NOW = `(${IN_HOURS} AND NOT coalesce(r.paused_until > now(), false))`;
 /** The delivery time, with the minutes a busy kitchen has added. */
-export const ETA = 'r.eta_minutes + CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END AS eta_minutes';
+/** The usual delivery time: learned from recent orders when there are enough, else the one the restaurant set. Needs the restaurant as `r`. */
+export const BASE_ETA = 'coalesce(r.learned_eta, r.eta_minutes)';
+export const ETA = `${BASE_ETA} + CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END AS eta_minutes`;
 /** When a paused restaurant takes orders again, or null. */
 export const PAUSED_UNTIL = 'CASE WHEN r.paused_until > now() THEN r.paused_until END AS paused_until';
 /** Opening hours as `HH:MM`, for a query on `r`. */
