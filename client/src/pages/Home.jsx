@@ -252,6 +252,8 @@ export default function Home() {
     .map((r) => ({ ...r, km: distanceKm(places.place, r) }))
     .sort(Object.hasOwn(sorts, sort) ? sorts[sort] : () => 0);
   const topRated = shown.filter((r) => r.is_open && r.rating >= 4).sort(sorts.rating).slice(0, 8);
+  // Paid placement: always labelled on the card, and open ones only, so the top of the page is somewhere you can order.
+  const sponsored = shown.filter((r) => r.sponsored && r.is_open);
 
   return (
     <>
@@ -281,6 +283,7 @@ export default function Home() {
 
       {!filtered && !showMap && (
         <>
+          <Shelf title="Sponsored" className="picks">{sponsored.map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} />)}</Shelf>
           <HomeShelves />
           {restaurants && <PickShelves restaurants={shown} favourites={favourites} near={Boolean(places.place)} />}
           {restaurants && <CollectionsShelf restaurants={here} />}

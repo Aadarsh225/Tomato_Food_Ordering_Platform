@@ -86,7 +86,7 @@ export function AdminApplications() {
   );
 }
 
-const weekText = (start) => {
+export const weekText = (start) => {
   const from = new Date(`${start}T00:00:00+05:30`);
   const to = new Date(from.getTime() + 6 * 86_400_000);
   const day = (d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
@@ -104,23 +104,57 @@ export function KitchenPayouts() {
       {!data && !error && <p role="status">Loading payouts…</p>}
       {data && (
         <>
-          <p>Each week runs Monday to Sunday and is paid the next Monday. Tomato keeps {data.percent}% of food sales from delivered orders and of dining bills paid through Tomato; packaging charges are yours in full. Coupons and Gold savings are paid by Tomato. Your own deals, your dining discount and Food Rescue prices come off your sales.</p>
+          <p>Each week runs Monday to Sunday and is paid the next Monday. Tomato keeps {data.percent}% of food sales from delivered orders and of dining bills paid through Tomato; packaging charges are yours in full. Coupons and Gold savings are paid by Tomato. Your own deals, your dining discount and Food Rescue prices come off your sales. A sponsored week's fee comes off that week's payout.</p>
           <div className="table-scroll">
             <table className="payouts">
-              <thead><tr><th scope="col">Week</th><th scope="col">Orders</th><th scope="col">Food sales</th><th scope="col">Dining</th><th scope="col">Packaging</th><th scope="col">Commission</th><th scope="col">Payout</th><th scope="col">Paid</th></tr></thead>
+              <thead><tr><th scope="col">Week</th><th scope="col">Orders</th><th scope="col">Food sales</th><th scope="col">Dining</th><th scope="col">Packaging</th><th scope="col">Commission</th><th scope="col">Sponsored</th><th scope="col">Payout</th><th scope="col">Paid</th></tr></thead>
               <tbody>
                 {data.weeks.map((w, i) => (
                   <tr key={w.week}>
                     <th scope="row">{weekText(w.week)}{i === 0 && <small> (this week, so far)</small>}</th>
-                    <td>{w.orders}</td><td>₹{w.sales}</td><td>₹{w.dining}</td><td>₹{w.packaging}</td><td>−₹{w.commission}</td><td><strong>₹{w.payout}</strong></td>
+                    <td>{w.orders}</td><td>₹{w.sales}</td><td>₹{w.dining}</td><td>₹{w.packaging}</td><td>−₹{w.commission}</td><td>{w.sponsored ? `−₹${w.sponsored}` : '—'}</td><td><strong>{w.payout < 0 ? `−₹${-w.payout}` : `₹${w.payout}`}</strong></td>
                     <td>{w.paid ? <>₹{w.paid.amount} on {paidOn(w.paid)}{w.paid.reference && <><br /><small>Ref. {w.paid.reference}</small></>}</> : i === 0 ? 'Week not over' : w.payout > 0 ? 'Not paid yet' : '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <Sponsor />
         </>
       )}
     </>
+  );
+}
+
+const SPONSOR_STATUS = { pending: 'Waiting for Tomato', approved: 'Approved', declined: 'Not approved' };
+
+/** Asking to be featured at the top of the home page in the restaurant's city for a week. */
+function Sponsor() {
+  const { data, reload } = useLoad('/kitchen/sponsored');
+  const { busy, error, run } = useAction();
+  const [week, setWeek] = useState('');
+  if (!data) return null;
+  const free = data.weeks.filter((w) => !data.requests.some((r) => r.week === w));
+  return (
+    <section className="edit-form">
+      <h2>Get featured</h2>
+      <p>Appear at the top of the home page in your city for a week, marked as Sponsored. It costs ₹{data.fee} a week, taken off that week's payout once Tomato approves. Nothing is charged if it is not approved.</p>
+      {data.requests.length > 0 && (
+        <ul className="lines">{data.requests.map((r) => <li key={r.id}><span className="grow">{weekText(r.week)}</span><span className={`status ${r.status === 'approved' ? 'active' : r.status}`}>{SPONSOR_STATUS[r.status]}</span></li>)}</ul>
+      )}
+      {free.length > 0 && (
+        <form className="row" onSubmit={(e) => { e.preventDefault(); run(async () => { await api('/kitchen/sponsored', { method: 'POST', body: { week } }); setWeek(''); await reload(); }); }}>
+          <label className="field">
+            <span>Week</span>
+            <select name="week" value={week} onChange={(e) => setWeek(e.target.value)} required>
+              <option value="">Choose a week</option>
+              {free.map((w) => <option key={w} value={w}>{weekText(w)}</option>)}
+            </select>
+          </label>
+          <button className="button secondary" disabled={busy || !week}>Ask to be featured</button>
+        </form>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
   );
 }

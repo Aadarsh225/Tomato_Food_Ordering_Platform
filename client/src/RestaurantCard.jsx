@@ -13,6 +13,7 @@ export default function RestaurantCard({ r, favourites, as: Tag = 'li' }) {
       <Link to={`/restaurants/${r.id}`}>
         <img src={r.image} alt="" width="640" height="480" />
         {r.deal ? <p className="offer-tag">{r.deal.text}</p> : r.offer && <p className="offer-tag">{r.offer.percent_off}% off up to ₹{r.offer.max_discount}</p>}
+        {r.sponsored && <p className="sponsored">{t('Sponsored')}</p>}
         <h3>{r.name}</h3>
         <p>{r.cuisines}</p>
         {r.matched_dishes.length > 0 && <p className="match">Serves {r.matched_dishes.slice(0, 2).join(', ')}</p>}

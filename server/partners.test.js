@@ -78,7 +78,7 @@ test('the payout statement covers 8 weeks and takes the commission from food sal
   const { percent, weeks } = (await kitchen('GET', '/kitchen/payouts')).data;
   assert.equal(percent, 20);
   assert.equal(weeks.length, 8);
-  assert.deepEqual(weeks[0], { week: weeks[0].week, orders: 2, sales: 700, packaging: 20, dining: 0, commission: 140, payout: 580, paid: null });
+  assert.deepEqual(weeks[0], { week: weeks[0].week, orders: 2, sales: 700, packaging: 20, dining: 0, commission: 140, sponsored: 0, payout: 580, paid: null });
   assert.ok(weeks.slice(1).every((w) => w.orders === 0 && w.payout === 0));
   assert.equal((await customer('GET', '/kitchen/payouts')).status, 403);
 });

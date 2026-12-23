@@ -573,3 +573,18 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS closed_dates DATE[] NOT NULL DE
 -- Day 66: support staff, who help with orders, help requests and customers but cannot see money or settings.
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('customer', 'agent', 'admin', 'restaurant', 'support'));
+
+-- Day 67: a restaurant featured at the top of the home page in its city for one week, Monday to Sunday in India.
+-- The fee is taken off that week's payout once an admin approves.
+CREATE TABLE IF NOT EXISTS sponsorships (
+  id            SERIAL PRIMARY KEY,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  week          DATE NOT NULL,
+  fee           INTEGER NOT NULL CHECK (fee > 0),
+  status        TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'declined')),
+  requested_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  decided_at    TIMESTAMPTZ,
+  decided_by    INTEGER REFERENCES users ON DELETE SET NULL,
+  UNIQUE (restaurant_id, week)
+);
+CREATE INDEX IF NOT EXISTS sponsorships_week_idx ON sponsorships (week) WHERE status = 'approved';

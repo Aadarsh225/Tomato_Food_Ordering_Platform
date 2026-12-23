@@ -7,6 +7,7 @@ import { DEAL } from './deals.js';
 import { citySql } from './geo.js';
 import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
 import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL } from './schedule.js';
+import { SPONSORED } from './sponsored.js';
 
 export const restaurantRoutes = Router();
 
@@ -14,7 +15,7 @@ export const restaurantRoutes = Router();
 const columns = `r.id, r.name, r.cuisines, r.area, r.image, ${ETA}, ${PAUSED_UNTIL}, r.cost_for_two, r.pure_veg, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders,
   ${HOURS}, r.packaging_fee, r.delivery_km, r.fssai_licence, r.hygiene_rating, to_char(r.hygiene_checked_on, 'YYYY-MM-DD') AS hygiene_checked_on, r.lat, r.lng, ${citySql('r.lat', 'r.lng')} AS city, ${restaurantRating},
   (SELECT json_build_object('code', c.code, 'description', c.description, 'percent_off', c.percent_off, 'max_discount', c.max_discount)
-   FROM coupons c WHERE c.restaurant_id = r.id AND c.is_active ORDER BY c.max_discount DESC, c.code LIMIT 1) AS offer, ${DEAL}`;
+   FROM coupons c WHERE c.restaurant_id = r.id AND c.is_active ORDER BY c.max_discount DESC, c.code LIMIT 1) AS offer, ${DEAL}, ${SPONSORED}`;
 
 const CUISINES = (table) => `regexp_split_to_array(lower(trim(${table}.cuisines)), '\\s*,\\s*')`;
 /** SQL that is true when every word in $1 appears in the given text. */

@@ -6,6 +6,7 @@ import { PACKAGING, SALES, payout } from './kitchen.js';
 import { IS_LATE } from './order-actions.js';
 import { notifyChange } from './live.js';
 import { isPhoto } from './menu.js';
+import { SPONSOR_FEES } from './sponsored.js';
 
 const MAX_DAYS = 366;
 const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
@@ -46,8 +47,8 @@ export const REPORTS = {
   },
   // What each restaurant is owed for the days chosen, worked out as on its own payout page.
   payouts: {
-    columns: [['restaurant', 'Restaurant'], ['orders', 'Delivered orders'], ['sales', 'Food sales'], ['dining', 'Dining bills'], ['packaging', 'Packaging'], ['commission', 'Commission'], ['payout', 'Payout']],
-    sql: `SELECT r.id, r.name AS restaurant, count(o.id)::int AS orders, ${SALES} AS sales, ${PACKAGING} AS packaging,
+    columns: [['restaurant', 'Restaurant'], ['orders', 'Delivered orders'], ['sales', 'Food sales'], ['dining', 'Dining bills'], ['packaging', 'Packaging'], ['commission', 'Commission'], ['sponsored', 'Sponsored week'], ['payout', 'Payout']],
+    sql: `SELECT r.id, r.name AS restaurant, count(o.id)::int AS orders, ${SALES} AS sales, ${PACKAGING} AS packaging, ${SPONSOR_FEES('r.id', '$1::date', '$2::date')} AS sponsored,
             (SELECT coalesce(sum(b.amount - b.discount), 0)::int FROM dining_bills b WHERE b.restaurant_id = r.id AND ${INDIA_DAY('b.created_at')}) AS dining
           FROM restaurants r LEFT JOIN orders o ON o.restaurant_id = r.id AND o.status = 'delivered' AND ${INDIA_DAY('o.delivered_at')}
           GROUP BY r.id ORDER BY r.name`,

@@ -112,6 +112,8 @@ th { color: var(--muted); font-size: .9rem; font-weight: 600; }
 .chip[aria-pressed='true'] { border-color: var(--leaf-fill); background: var(--leaf-fill); color: #fff; }
 .card > a { display: block; color: inherit; text-decoration: none; }
 .card > a:hover h3 { color: var(--tomato); }
+.card .sponsored { margin-top: .5rem; font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.card .sponsored + h3 { margin-top: .2rem; }
 .card .match { color: var(--ink); font-weight: 600; }
 .back { display: inline-flex; align-items: center; gap: .35rem; margin-top: 1rem; }
 .restaurant-head { display: grid; grid-template-columns: 1fr minmax(0, 420px); align-items: center; gap: 2rem; margin-block: 1rem 2rem; }

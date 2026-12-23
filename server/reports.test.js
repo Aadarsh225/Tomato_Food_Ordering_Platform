@@ -57,7 +57,7 @@ test('the payout and agent reports match the restaurant\'s and agent\'s own page
   const forno = csv.split('\r\n').find((line) => line.startsWith(restaurantName));
   const sales = o.subtotal;
   const commission = Math.round(sales * 0.2);
-  assert.equal(forno, `${restaurantName},1,${sales},0,0,${commission},${sales - commission}`);
+  assert.equal(forno, `${restaurantName},1,${sales},0,0,${commission},0,${sales - commission}`);
   assert.equal(csv.trim().split('\r\n').length, 1 + (await pool.query('SELECT count(*)::int FROM restaurants')).rows[0].count, 'every restaurant, even with no orders');
 
   const agents = (await admin('GET', `/admin/reports/agents?from=${today}&to=${today}`)).data;

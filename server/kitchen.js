@@ -14,6 +14,7 @@ import { COMMISSION_PERCENT } from './pricing.js';
 import { reviewsOf } from './reviews.js';
 import { HOURS, OPEN_NOW, PAUSED_UNTIL, readHours } from './schedule.js';
 import { paidWeeks } from './paid-weeks.js';
+import { SPONSOR_FEES, kitchenSponsorRoutes } from './sponsored.js';
 
 export const kitchenRoutes = Router();
 const KITCHEN = ['placed', 'confirmed', 'preparing', 'ready'];
@@ -28,6 +29,7 @@ kitchenRoutes.use(async (req, res, next) => {
   req.restaurant = restaurant;
   next();
 });
+kitchenRoutes.use('/sponsored', kitchenSponsorRoutes);
 
 // The kitchen sees the customer's first name, never their phone number or address.
 kitchenRoutes.get('/', async (req, res) => {
@@ -66,15 +68,15 @@ kitchenRoutes.get('/history', async (req, res) => {
 export const SALES = `coalesce(sum(o.subtotal - o.deal_discount - CASE WHEN o.rescued_from IS NOT NULL THEN o.discount ELSE 0 END
   - (SELECT coalesce(sum(x.price * x.quantity), 0) FROM order_items x WHERE x.order_id = o.id AND x.ran_out = 'removed')), 0)::int`;
 export const PACKAGING = "coalesce(sum((SELECT sum((f->>'amount')::int) FROM jsonb_array_elements(o.fees) f WHERE f->>'name' = 'Packaging')), 0)::int";
-/** What a restaurant is paid, from its sales, dining bills and packaging. */
+/** What a restaurant is paid, from its sales, dining bills and packaging, less any sponsored week's fee. */
 export function payout(row) {
   const commission = Math.round(((row.sales + row.dining) * COMMISSION_PERCENT) / 100);
-  return { ...row, commission, payout: row.sales + row.dining + row.packaging - commission };
+  return { ...row, commission, payout: row.sales + row.dining + row.packaging - commission - row.sponsored };
 }
 
 kitchenRoutes.get('/payouts', async (req, res) => {
   const { rows } = await query(
-    `SELECT to_char(w.week, 'YYYY-MM-DD') AS week, count(o.id)::int AS orders, ${SALES} AS sales, ${PACKAGING} AS packaging,
+    `SELECT to_char(w.week, 'YYYY-MM-DD') AS week, count(o.id)::int AS orders, ${SALES} AS sales, ${PACKAGING} AS packaging, ${SPONSOR_FEES('$1', 'w.week::date', 'w.week::date')} AS sponsored,
        (SELECT coalesce(sum(b.amount - b.discount), 0)::int FROM dining_bills b WHERE b.restaurant_id = $1 AND date_trunc('week', b.created_at AT TIME ZONE 'Asia/Kolkata') = w.week) AS dining
      FROM generate_series(date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata') - interval '7 weeks', date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata'), interval '1 week') w(week)
      LEFT JOIN orders o ON o.restaurant_id = $1 AND o.status = 'delivered' AND date_trunc('week', o.delivered_at AT TIME ZONE 'Asia/Kolkata') = w.week
