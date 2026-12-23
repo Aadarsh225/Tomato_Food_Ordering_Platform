@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-All 64 days are complete. See the [README](README.md) to run the app.
+All 65 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -92,6 +92,7 @@ All 64 days are complete. See the [README](README.md) to run the app.
 | 62 | Admin activity log | Every admin change is recorded with who made it, when and what was sent, without passwords; a new Activity page lists and searches it |
 | 63 | Admin two-step login | Admins enter a 6-digit code sent by SMS or email after their password, whenever one of those can reach them; other accounts log in as before |
 | 64 | Download or delete my data | Customers can download everything Tomato keeps about them as a file, and delete their account: personal details are wiped while orders and bills stay without their name |
+| 65 | Holiday closures | Restaurants mark days ahead as closed; on those days they take no orders, customers see "Closed today for a holiday", and the days cannot be chosen for booked deliveries or tables |
 | Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included

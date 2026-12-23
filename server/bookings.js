@@ -5,14 +5,14 @@ import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, readInt, readText } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
-import { readTableSlot, tableSlots } from './schedule.js';
+import { CLOSED_DATES, readTableSlot, tableSlots } from './schedule.js';
 
 export const bookingRoutes = Router();
 const COLUMNS = 'b.id, b.starts_at, b.guests, b.note, b.code, b.status, b.created_at';
 const when = (startsAt) => new Date(startsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 async function findRestaurant(id) {
-  const { rows: [restaurant] } = isId(id) ? await query('SELECT id, name, owner_id, is_open, opens_at, closes_at FROM restaurants WHERE id = $1', [id]) : { rows: [] };
+  const { rows: [restaurant] } = isId(id) ? await query(`SELECT id, name, owner_id, is_open, opens_at, closes_at, ${CLOSED_DATES} FROM restaurants r WHERE id = $1`, [id]) : { rows: [] };
   if (!restaurant) throw new HttpError(404, 'Restaurant not found.');
   return restaurant;
 }

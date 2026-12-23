@@ -24,15 +24,19 @@ export function readHours(body) {
 export const isLateNight = (now = Date.now()) => !isWithinHours(((now + INDIA) % DAY) / MINUTE, '05:00', '23:00');
 
 /** True while a restaurant takes orders: its switch is on, it is within its hours and it has not paused. Needs the restaurant as `r`. */
-export const IN_HOURS = "(r.is_open AND open_at(r.opens_at, r.closes_at, (now() AT TIME ZONE 'Asia/Kolkata')::time))";
+export const IN_HOURS = "(r.is_open AND open_at(r.opens_at, r.closes_at, (now() AT TIME ZONE 'Asia/Kolkata')::time) AND NOT (now() AT TIME ZONE 'Asia/Kolkata')::date = ANY(r.closed_dates))";
+/** The restaurant's coming closed days as YYYY-MM-DD, for a query on `r`. */
+export const CLOSED_DATES = "array(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(r.closed_dates) d WHERE d >= (now() AT TIME ZONE 'Asia/Kolkata')::date ORDER BY d) AS closed_dates"
 export const OPEN_NOW = `(${IN_HOURS} AND NOT coalesce(r.paused_until > now(), false))`;
 /** The delivery time, with the minutes a busy kitchen has added. */
 export const ETA = 'r.eta_minutes + CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END AS eta_minutes';
 /** When a paused restaurant takes orders again, or null. */
 export const PAUSED_UNTIL = 'CASE WHEN r.paused_until > now() THEN r.paused_until END AS paused_until';
 /** Opening hours as `HH:MM`, for a query on `r`. */
-export const HOURS = "to_char(r.opens_at, 'HH24:MI') AS opens_at, to_char(r.closes_at, 'HH24:MI') AS closes_at";
+export const HOURS = `to_char(r.opens_at, 'HH24:MI') AS opens_at, to_char(r.closes_at, 'HH24:MI') AS closes_at, ${CLOSED_DATES}`;
 
+/** The India date of a moment, as YYYY-MM-DD. */
+const indiaDay = (time) => new Date(time + INDIA).toISOString().slice(0, 10);
 const minutesOf = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 /** The same rule as open_at() in schema.sql, for a minute of the day in India. */
 export function isWithinHours(minute, opens = '00:00', closes = '00:00') {
@@ -44,13 +48,13 @@ export function isWithinHours(minute, opens = '00:00', closes = '00:00') {
  * Half-hour delivery times that can be booked, as ISO strings. The kitchen must be able to
  * start within the restaurant's hours.
  */
-export function openSlots({ eta_minutes: etaMinutes, opens_at, closes_at }, now = Date.now(), notice = NOTICE) {
+export function openSlots({ eta_minutes: etaMinutes, opens_at, closes_at, closed_dates = [] }, now = Date.now(), notice = NOTICE) {
   const slots = [];
   const lastDay = Math.floor((now + INDIA) / DAY) + DAYS - 1;
   for (let time = Math.ceil((now + etaMinutes * MINUTE + notice) / STEP) * STEP; Math.floor((time + INDIA) / DAY) <= lastDay; time += STEP) {
     const timeOfDay = (time + INDIA) % DAY;
     const startMinute = ((time - etaMinutes * MINUTE + INDIA) % DAY) / MINUTE;
-    if (timeOfDay >= OPENS && timeOfDay <= CLOSES && isWithinHours(startMinute, opens_at, closes_at)) slots.push(new Date(time).toISOString());
+    if (timeOfDay >= OPENS && timeOfDay <= CLOSES && isWithinHours(startMinute, opens_at, closes_at) && !closed_dates.includes(indiaDay(time))) slots.push(new Date(time).toISOString());
   }
   return slots;
 }
@@ -68,12 +72,12 @@ const TABLE_LAST = 22.5 * 60;
 const TABLE_DAYS = 7;
 const TABLE_NOTICE = 60 * MINUTE;
 /** Half-hour arrival times within the restaurant's hours, as ISO strings. */
-export function tableSlots({ opens_at, closes_at }, now = Date.now(), notice = TABLE_NOTICE) {
+export function tableSlots({ opens_at, closes_at, closed_dates = [] }, now = Date.now(), notice = TABLE_NOTICE) {
   const slots = [];
   const lastDay = Math.floor((now + INDIA) / DAY) + TABLE_DAYS - 1;
   for (let time = Math.ceil((now + notice) / STEP) * STEP; Math.floor((time + INDIA) / DAY) <= lastDay; time += STEP) {
     const minute = ((time + INDIA) % DAY) / MINUTE;
-    if (minute >= TABLE_FIRST && minute <= TABLE_LAST && isWithinHours(minute, opens_at, closes_at)) slots.push(new Date(time).toISOString());
+    if (minute >= TABLE_FIRST && minute <= TABLE_LAST && isWithinHours(minute, opens_at, closes_at) && !closed_dates.includes(indiaDay(time))) slots.push(new Date(time).toISOString());
   }
   return slots;
 }

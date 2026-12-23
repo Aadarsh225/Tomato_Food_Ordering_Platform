@@ -147,6 +147,21 @@ kitchenRoutes.put('/hours', async (req, res) => {
 const BUSY_MINUTES = [0, 10, 20];
 
 /** Adds minutes to the delivery time customers see, for the next hour. 0 goes back to normal. */
+const MAX_CLOSED_DAYS = 30;
+/** Replaces the restaurant's coming closed days, each a YYYY-MM-DD India date from today to a year ahead. */
+kitchenRoutes.put('/closed-dates', async (req, res) => {
+  const dates = req.body?.dates;
+  const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  const yearAhead = new Date(Date.now() + 5.5 * 3_600_000 + 366 * 86_400_000).toISOString().slice(0, 10);
+  const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
+  if (!Array.isArray(dates) || dates.length > MAX_CLOSED_DAYS || !dates.every((d) => isDay(d) && d >= today && d <= yearAhead)) {
+    throw new HttpError(400, `Choose up to ${MAX_CLOSED_DAYS} days, from today to a year ahead.`);
+  }
+  await query('UPDATE restaurants SET closed_dates = $1::date[] WHERE id = $2', [[...new Set(dates)].sort(), req.restaurant.id]);
+  notifyChange();
+  res.status(204).end();
+});
+
 kitchenRoutes.put('/busy', async (req, res) => {
   const minutes = req.body?.minutes;
   if (!BUSY_MINUTES.includes(minutes)) throw new HttpError(400, 'Choose 0, 10 or 20 extra minutes.');

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
-import { CallLink, clock, formatHour, formatSlot, hoursText } from '../Bits.jsx';
+import { CallLink, clock, formatHour, formatSlot, hoursText, todayInIndia } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad, useNow } from '../hooks.js';
 
@@ -154,6 +154,7 @@ export default function KitchenOrders() {
       </div>
       <p className="earnings">
         <span className={r.is_open_now ? 'status active' : 'status blocked'}>{!r.is_open ? 'Closed. Customers cannot order'
+          : r.closed_dates.includes(todayInIndia()) ? 'Closed today, as you set. Customers can book for another day'
           : r.paused_until ? `Paused until ${clock(r.paused_until)}. Customers can book for later`
             : r.is_open_now ? 'Open for orders' : `Closed until ${formatHour(r.opens_at)}. Customers can book for later`}</span>
         <span>Hours <strong>{hoursText(r)}</strong></span>

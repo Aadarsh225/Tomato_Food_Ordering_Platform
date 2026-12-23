@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Field } from '../AuthForm.jsx';
-import { formatTime, statusLabels } from '../Bits.jsx';
+import { formatTime, statusLabels, todayInIndia } from '../Bits.jsx';
 import ChangePassword from '../ChangePassword.jsx';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
@@ -149,8 +149,35 @@ export function KitchenAccount() {
         <dt>Mobile</dt><dd>{user.phone}</dd>
       </dl>
       <OpeningHours />
+      <ClosedDays />
       <ChangePassword />
     </>
+  );
+}
+
+const longDay = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+/** Days the restaurant will be closed, such as festivals. Customers cannot order or book on them. */
+function ClosedDays() {
+  const { data, reload } = useLoad('/kitchen');
+  const { busy, error, run } = useAction();
+  const [day, setDay] = useState('');
+  if (!data) return null;
+  const days = data.restaurant.closed_dates;
+  const save = (next) => run(async () => { await api('/kitchen/closed-dates', { method: 'PUT', body: { dates: next } }); await reload(); });
+  return (
+    <section className="edit-form">
+      <h2>Closed days</h2>
+      <p>For holidays and festivals. On these days customers see that you are closed, and cannot order or book a table.</p>
+      {days.length > 0
+        ? <ul className="lines">{days.map((d) => <li key={d}><span className="grow">{longDay(d)}</span><button className="link danger" disabled={busy} onClick={() => save(days.filter((x) => x !== d))}>Remove</button></li>)}</ul>
+        : <p>No closed days coming up.</p>}
+      <form className="row closed-day" onSubmit={(e) => { e.preventDefault(); if (day) save([...days, day]).then((ok) => ok && setDay('')); }}>
+        <Field label="Add a closed day" name="day" type="date" min={todayInIndia()} value={day} onChange={(e) => setDay(e.target.value)} />
+        <button className="button secondary" disabled={busy || !day}>Add</button>
+      </form>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
   );
 }
 

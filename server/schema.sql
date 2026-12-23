@@ -566,3 +566,6 @@ CREATE TABLE IF NOT EXISTS admin_login_codes (
 
 -- Day 64: when a customer deleted their account. Their personal details are wiped, and orders stay without them.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+-- Day 65: days a restaurant is closed, such as a festival, in India dates.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS closed_dates DATE[] NOT NULL DEFAULT '{}';

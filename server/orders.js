@@ -12,7 +12,7 @@ import { COD_REFUSAL_LIMIT, ITEMS, LATE_CREDIT, addEvent, cancelOrder, lockOrder
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
 import { MAX_TIP, availableDishes, priceCart, priceItem, readItems } from './pricing.js';
 import { requireRateable, saveReview } from './reviews.js';
-import { ETA, OPEN_NOW, openSlots, readSlot } from './schedule.js';
+import { CLOSED_DATES, ETA, OPEN_NOW, openSlots, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
 import { addEntry, lockCustomer, walletBalance } from './wallet.js';
 
@@ -48,7 +48,7 @@ orderRoutes.get('/coupons', async (req, res) => {
 /** Delivery times that can be booked at a restaurant. */
 orderRoutes.get('/slots', async (req, res) => {
   const { restaurantId } = req.query;
-  const { rows } = isId(restaurantId) ? await query(`SELECT ${ETA}, opens_at, closes_at FROM restaurants r WHERE r.id = $1`, [restaurantId]) : { rows: [] };
+  const { rows } = isId(restaurantId) ? await query(`SELECT ${ETA}, opens_at, closes_at, ${CLOSED_DATES} FROM restaurants r WHERE r.id = $1`, [restaurantId]) : { rows: [] };
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
   res.json(openSlots(rows[0]));
 });

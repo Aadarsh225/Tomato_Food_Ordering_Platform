@@ -61,7 +61,10 @@ export const formatHour = (time) => {
 export const servedText = (d) => t('Served {from} to {until}', { from: formatHour(d.served_from), until: formatHour(d.served_until) });
 export const hoursText = (r) => (r.opens_at === r.closes_at ? 'Open 24 hours' : `${formatHour(r.opens_at)} to ${formatHour(r.closes_at)}`);
 /** For a restaurant that is not taking orders now. */
-export const closedText = (r) => (r.paused_until ? `Busy right now, taking orders again at ${clock(r.paused_until)}`
+/** Today's date in India, as YYYY-MM-DD. */
+export const todayInIndia = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+export const closedText = (r) => (r.closed_dates?.includes(todayInIndia()) ? t('Closed today for a holiday')
+  : r.paused_until ? `Busy right now, taking orders again at ${clock(r.paused_until)}`
   : r.taking_orders ? `Opens at ${formatHour(r.opens_at)}` : 'Closed now');
 
 /** Opens the phone's dialler. The number is shown too, because most computers cannot call. */
