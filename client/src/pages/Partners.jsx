@@ -127,6 +127,10 @@ export function KitchenPayouts() {
 }
 
 const SPONSOR_STATUS = { pending: 'Waiting for Tomato', approved: 'Approved', declined: 'Not approved' };
+const count = (n, one, many) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
+/** What a sponsored week brought: people who saw the card, who tapped it, and their orders. */
+export const sponsorResults = ({ views, taps, orders, sales }) =>
+  `${count(views, 'person saw it', 'people saw it')} · ${count(taps, 'tapped', 'tapped')} · ${count(orders, 'order', 'orders')} worth ₹${sales.toLocaleString('en-IN')}`;
 
 /** Asking to be featured at the top of the home page in the restaurant's city for a week. */
 function Sponsor() {
@@ -138,9 +142,9 @@ function Sponsor() {
   return (
     <section className="edit-form">
       <h2>Get featured</h2>
-      <p>Appear at the top of the home page in your city for a week, marked as Sponsored. It costs ₹{data.fee} a week, taken off that week's payout once Tomato approves. Nothing is charged if it is not approved.</p>
+      <p>Appear at the top of the home page in your city for a week, marked as Sponsored. It costs ₹{data.fee} a week, taken off that week's payout once Tomato approves. Nothing is charged if it is not approved. Each week shows how many people saw your card, how many tapped it, and the orders they then placed.</p>
       {data.requests.length > 0 && (
-        <ul className="lines">{data.requests.map((r) => <li key={r.id}><span className="grow">{weekText(r.week)}</span><span className={`status ${r.status === 'approved' ? 'active' : r.status}`}>{SPONSOR_STATUS[r.status]}</span></li>)}</ul>
+        <ul className="lines">{data.requests.map((r) => <li key={r.id}><span className="grow">{weekText(r.week)}{r.results && <><br /><small>{sponsorResults(r.results)}</small></>}</span><span className={`status ${r.status === 'approved' ? 'active' : r.status}`}>{SPONSOR_STATUS[r.status]}</span></li>)}</ul>
       )}
       {free.length > 0 && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); run(async () => { await api('/kitchen/sponsored', { method: 'POST', body: { week } }); setWeek(''); await reload(); }); }}>

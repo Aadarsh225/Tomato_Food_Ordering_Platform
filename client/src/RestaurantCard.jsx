@@ -6,11 +6,11 @@ import { formatKm } from './geo.js';
 import { Rating } from './Ratings.jsx';
 import { translate as t } from './lang.jsx';
 
-export default function RestaurantCard({ r, favourites, as: Tag = 'li' }) {
+export default function RestaurantCard({ r, favourites, as: Tag = 'li', onOpen }) {
   const tooFar = r.km > r.delivery_km;
   return (
     <Tag className={r.is_open && !tooFar ? 'card' : 'card closed'}>
-      <Link to={`/restaurants/${r.id}`}>
+      <Link to={`/restaurants/${r.id}`} onClick={onOpen}>
         <img src={r.image} alt="" width="640" height="480" />
         {r.deal ? <p className="offer-tag">{r.deal.text}</p> : r.offer && <p className="offer-tag">{r.offer.percent_off}% off up to ₹{r.offer.max_discount}</p>}
         {r.sponsored && <p className="sponsored">{t('Sponsored')}</p>}

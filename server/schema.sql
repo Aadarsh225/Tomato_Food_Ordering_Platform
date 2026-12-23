@@ -626,3 +626,12 @@ CREATE TABLE IF NOT EXISTS agent_documents (
 -- Day 71: kitchen staff. A restaurant login with restaurant_id set is staff of that restaurant; the owner is restaurants.owner_id.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS restaurant_id INTEGER REFERENCES restaurants ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS users_restaurant_idx ON users (restaurant_id) WHERE restaurant_id IS NOT NULL;
+
+-- Day 72: who saw and who tapped a sponsored card, once each per person and week. viewer is 'u:<user id>', or 'v:<random id>' kept by a logged-out browser.
+CREATE TABLE IF NOT EXISTS sponsor_events (
+  sponsorship_id INTEGER NOT NULL REFERENCES sponsorships ON DELETE CASCADE,
+  kind           TEXT NOT NULL CHECK (kind IN ('view', 'tap')),
+  viewer         TEXT NOT NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (sponsorship_id, kind, viewer)
+);

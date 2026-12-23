@@ -218,6 +218,25 @@ function PickShelves({ restaurants, favourites, near }) {
   );
 }
 
+/** A random ID kept by this browser, so a logged-out visitor is counted once. */
+function visitorId() {
+  let id = localStorage.getItem('tomato.visitor');
+  if (!id) localStorage.setItem('tomato.visitor', (id = crypto.randomUUID()));
+  return id;
+}
+const reportSponsored = (kind, restaurantIds) => api('/sponsored', { method: 'POST', body: { kind, restaurantIds, visitor: visitorId() } }).catch(() => {});
+
+/** Paid placements, labelled on each card. Tells Tomato who saw them and who tapped, for the restaurant's results. */
+function SponsoredShelf({ restaurants, favourites }) {
+  const ids = restaurants.map((r) => r.id).join(',');
+  useEffect(() => { if (ids) reportSponsored('view', ids.split(',').map(Number)); }, [ids]);
+  return (
+    <Shelf title="Sponsored" className="picks">
+      {restaurants.map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} onOpen={() => reportSponsored('tap', [r.id])} />)}
+    </Shelf>
+  );
+}
+
 export default function Home() {
   const [params, setFilter, clearFilters] = useFilters();
   const [restaurants, setRestaurants] = useState(null);
@@ -285,7 +304,7 @@ export default function Home() {
       {!filtered && !showMap && (
         <>
           <QuickRate />
-          <Shelf title="Sponsored" className="picks">{sponsored.map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} />)}</Shelf>
+          <SponsoredShelf restaurants={sponsored} favourites={favourites} />
           <HomeShelves />
           {restaurants && <PickShelves restaurants={shown} favourites={favourites} near={Boolean(places.place)} />}
           {restaurants && <CollectionsShelf restaurants={here} />}

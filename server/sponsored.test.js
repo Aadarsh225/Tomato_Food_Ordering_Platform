@@ -71,3 +71,37 @@ test(`a city has at most ${SPONSOR_SLOTS} sponsored restaurants a week`, async (
   assert.ok(answers.every((a) => [204, 409].includes(a.status)));
   assert.ok(perCity.includes(SPONSOR_SLOTS) && perCity.every((n) => n <= SPONSOR_SLOTS), JSON.stringify(perCity));
 });
+
+test('the restaurant sees who saw its card, who tapped, and the orders that followed', async () => {
+  const { randomBytes } = await import('node:crypto');
+  const guest = browser(), other = browser();
+  await other('POST', '/auth/signup', { name: 'Ravi', email: 'ravi@example.com', phone: '9876543212', password: 'password1', role: 'customer' });
+  const report = (who, kind, ids = [restaurantId], visitor) => who('POST', '/sponsored', { kind, restaurantIds: ids, visitor });
+  for (const body of [['look', [restaurantId]], ['view', ['x']], ['view', Array(21).fill(restaurantId)]]) assert.equal((await report(customer, ...body)).status, 400);
+  assert.equal((await report(guest, 'view', [restaurantId], 'short')).status, 400, 'a logged-out visitor needs an ID');
+
+  assert.equal((await report(customer, 'view')).status, 204);
+  await report(customer, 'view');
+  await report(guest, 'view', [restaurantId, 1], 'visitor-1234567890abcdef');
+  await report(other, 'view');
+  await report(customer, 'tap');
+
+  const order = async (who) => {
+    const address = (await who('POST', '/addresses', { label: 'Home', line: '12 Temple Road', area: 'Patia', lat: 20.3, lng: 85.84 })).data;
+    const dish = (await who('GET', `/restaurants/${restaurantId}`)).data.menu.find((d) => d.name === 'Penne Arrabbiata');
+    const cart = { restaurantId, items: [{ id: dish.id, quantity: 2 }], addressId: address.id };
+    const { total } = (await who('POST', '/orders/quote', cart)).data;
+    return (await who('POST', '/orders', { ...cart, total, paymentMethod: 'cod', requestId: randomBytes(16).toString('hex') })).data.id;
+  };
+  const tapped = await order(customer);
+  const cancelled = await order(customer);
+  await pool.query("UPDATE orders SET status = 'cancelled' WHERE id = $1", [cancelled]);
+  await order(other); // saw it but never tapped
+
+  const { rows: [{ subtotal }] } = await pool.query('SELECT subtotal FROM orders WHERE id = $1', [tapped]);
+  const mine = (await kitchen('GET', '/kitchen/sponsored')).data.requests.find((r) => r.status === 'approved' && r.results);
+  assert.deepEqual(mine.results, { views: 3, taps: 1, orders: 1, sales: subtotal });
+  const seen = (await admin('GET', '/admin/sponsored')).data.requests.find((r) => r.id === mine.id);
+  assert.deepEqual(seen.results, mine.results, 'the admin sees the same');
+  assert.equal((await kitchen('GET', '/kitchen/sponsored')).data.requests.find((r) => r.status === 'declined').results, null);
+});
