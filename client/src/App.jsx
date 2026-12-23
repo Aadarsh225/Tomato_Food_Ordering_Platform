@@ -17,6 +17,7 @@ import AdminActivity from './pages/AdminActivity.jsx';
 import AdminTeam, { StaffAccount } from './pages/AdminTeam.jsx';
 import AdminPayouts from './pages/AdminPayouts.jsx';
 import AdminSponsored from './pages/AdminSponsored.jsx';
+import HelpAlerts from './HelpAlerts.jsx';
 import AdminCustomers from './pages/AdminCustomers.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
 import AdminRestaurant from './pages/AdminRestaurant.jsx';
@@ -119,6 +120,7 @@ function AdminLayout() {
         </>}
         <NavLink to="/admin/me">Your account</NavLink>
       </nav>
+      <HelpAlerts />
       <Outlet />
     </>
   );

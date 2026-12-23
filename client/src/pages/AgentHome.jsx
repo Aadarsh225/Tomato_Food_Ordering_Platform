@@ -142,6 +142,7 @@ function Dashboard() {
         <span>All time <strong>₹{earnings.total}</strong> from {earnings.deliveries}</span>
         {rating !== null && <span>Your rating <Rating value={rating} /></span>}
       </p>
+      <HelpButton help={data.help} busy={busy} act={act} />
       <Incentives incentives={incentives} />
       <p className="shift-note">{shift ? <>You are on the <strong>{shift.label.toLowerCase()} shift</strong> until {hourText(shift.to)}, so you are offered orders first. <Link to="/agent/shifts">Your shifts</Link></> : <><Link to="/agent/shifts">Book a shift</Link> to be offered orders first.</>}</p>
       <CashInHand cash={cash} onDeposit={load} />
@@ -209,6 +210,33 @@ function Incentives({ incentives: { done, goals, peak } }) {
       </div>
     </section>
   );
+}
+
+/** Where the phone is, quickly, or nothing: asking for help must not wait on a slow or refused location. */
+const placeNow = () => new Promise((resolve) => {
+  if (!navigator.geolocation) return resolve({});
+  navigator.geolocation.getCurrentPosition(({ coords }) => resolve({ lat: coords.latitude, lng: coords.longitude }), () => resolve({}), { enableHighAccuracy: true, timeout: 5000, maximumAge: 30_000 });
+});
+
+/** The emergency button. Tomato's admin and support staff are alerted at once and see where the agent is. */
+function HelpButton({ help, busy, act }) {
+  const [sending, setSending] = useState(false);
+  if (help) {
+    return (
+      <section className="help-sent" role="alert">
+        <h2>Help is on the way</h2>
+        <p>Tomato's team has been alerted with your location and will call you. If you are in danger, call the police on <a href="tel:112">112</a>.</p>
+        <button className="button secondary" disabled={busy} onClick={() => act('/agent/help/safe')}>I'm safe now</button>
+      </section>
+    );
+  }
+  const ask = async () => {
+    if (!confirm('Alert Tomato\'s team that you need help? They will call you right away.')) return;
+    setSending(true);
+    await act('/agent/help', await placeNow());
+    setSending(false);
+  };
+  return <p className="help-row"><button className="button" disabled={busy || sending} onClick={ask}>{sending ? 'Alerting…' : 'I need help'}</button></p>;
 }
 
 export default function AgentHome() {

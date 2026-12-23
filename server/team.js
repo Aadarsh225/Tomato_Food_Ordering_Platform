@@ -5,8 +5,8 @@ import { HttpError } from './errors.js';
 import { isId } from './input.js';
 import { notifyAccount } from './live.js';
 
-/** The admin pages support staff may use: orders, help requests and customers, and the agent list the orders page needs. */
-export const supportMayUse = (req) => /^\/(orders|support|customers)(\/|$)/.test(req.path) || (req.method === 'GET' && req.path === '/agents');
+/** The admin pages support staff may use: orders, help requests, customers and agents' emergency alerts, and the agent list the orders page needs. */
+export const supportMayUse = (req) => /^\/(orders|support|customers|alerts)(\/|$)/.test(req.path) || (req.method === 'GET' && req.path === '/agents');
 
 // Mounted inside the admin routes, so only admins reach it.
 export const teamRoutes = Router();

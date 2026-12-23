@@ -13,6 +13,7 @@ import { bookShift, cancelShift, onShift, shiftNow, shiftsFor } from './shifts.j
 import { notifyChange, notifyUser } from './live.js';
 import { ACTIVE, COD_REFUSAL_LIMIT, ITEMS, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { agentEarning } from './pricing.js';
+import { askForHelp, cancelHelp, openAlert } from './alerts.js';
 import { agentRating } from './reviews.js';
 import { directionsFor, planRoute, saveLocation, trackingFor } from './tracking.js';
 
@@ -79,7 +80,7 @@ agentRoutes.get('/', async (req, res) => {
   }));
   const [current] = delivery.rows;
   if (current) current.tracking = await trackingFor(current.id);
-  res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives, cash: { in_hand: cash, limit: CASH_LIMIT }, shift: on_shift ? shift : null });
+  res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives, cash: { in_hand: cash, limit: CASH_LIMIT }, shift: on_shift ? shift : null, help: await openAlert(me) });
 });
 
 /** A demo deposit of all the cash the agent holds. */
@@ -105,6 +106,10 @@ agentRoutes.put('/online', async (req, res) => {
   notifyChange();
   res.status(204).end();
 });
+
+/** The emergency button. Works online or offline, with or without a delivery. */
+agentRoutes.post('/help', async (req, res) => res.status(201).json(await askForHelp(req.user, req.body)));
+agentRoutes.post('/help/safe', async (req, res) => { await cancelHelp(req.user.id); res.status(204).end(); });
 
 /** Where an agent is while waiting for work. Used to offer them nearby orders first. */
 agentRoutes.put('/position', async (req, res) => {

@@ -591,3 +591,17 @@ CREATE INDEX IF NOT EXISTS sponsorships_week_idx ON sponsorships (week) WHERE st
 
 -- Day 68: when the customer was reminded to rate a delivered order, so it happens once.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS rating_reminded_at TIMESTAMPTZ;
+
+-- Day 69: an agent asking for help in an emergency. One open alert per agent, until staff mark it handled or the agent says they are safe.
+CREATE TABLE IF NOT EXISTS help_alerts (
+  id          SERIAL PRIMARY KEY,
+  agent_id    INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  order_id    INTEGER REFERENCES orders ON DELETE SET NULL,
+  lat         DOUBLE PRECISION,
+  lng         DOUBLE PRECISION,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  closed_at   TIMESTAMPTZ,
+  closed_by   INTEGER REFERENCES users ON DELETE SET NULL,
+  note        TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS help_alerts_open_key ON help_alerts (agent_id) WHERE closed_at IS NULL;

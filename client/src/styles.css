@@ -820,6 +820,12 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 
 /* Agent waiting at the door */
 .waiting { margin-block: 1rem; }
+.help-row { margin-block: .5rem 1rem; }
+.help-sent, .help-alerts { margin-block: 1rem; padding: 1rem 1.2rem; border: 2px solid var(--danger); border-radius: 14px; background: var(--soft); }
+.help-sent h2, .help-alerts h2 { margin-top: 0; color: var(--danger); }
+.help-alerts ul { margin: 0; padding: 0; list-style: none; }
+.help-alerts li + li { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.help-alerts input { flex: 1; min-width: 12rem; }
 .waiting p { margin-block: 0 .5rem; }
 .activity .details-text { overflow-wrap: anywhere; }
 .activity-search { align-items: flex-end; }
