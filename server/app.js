@@ -14,6 +14,7 @@ import { HttpError } from './errors.js';
 import { favouriteRoutes } from './favourites.js';
 import { foodieRoutes } from './foodies.js';
 import { inboxRoutes } from './inbox.js';
+import { myDataRoutes } from './my-data.js';
 import { kitchenRoutes } from './kitchen.js';
 import { uploadDir } from './menu.js';
 import { orderRoutes } from './orders.js';
@@ -93,6 +94,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/rescue', rescueRoutes);
   app.use('/api/partners', partnerRoutes);
   app.use('/api/notifications', inboxRoutes);
+  app.use('/api/account', myDataRoutes);
   app.use('/api/banners', bannerRoutes);
   app.use('/api/track', sharedTrackingRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

@@ -207,6 +207,47 @@ authRoutes.post('/logout', async (req, res) => {
   res.status(204).end();
 });
 
+/**
+ * A customer deletes their account. Orders, bills and reviews stay for the restaurants' records, without anything that says who they were.
+ * Their wallet balance is given up, as the page warns.
+ */
+authRoutes.post('/delete-account', async (req, res) => {
+  if (req.user?.role !== 'customer') throw new HttpError(403, 'Only customer accounts can be deleted here. Contact Tomato support to close other accounts.');
+  const key = `password ${req.user.id}`;
+  if (accountFailures.isReached(key)) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes.');
+  accountFailures.add(key);
+  const password = typeof req.body?.password === 'string' ? req.body.password.slice(0, 129) : '';
+  await transaction(async (db) => {
+    const { rows: [user] } = await db.query('SELECT password_hash FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
+    if (!await passwordMatches(password, user.password_hash)) throw new HttpError(400, 'Your password is incorrect.');
+    const { rows: [busy] } = await db.query(
+      "SELECT 1 FROM orders WHERE customer_id = $1 AND status IN ('awaiting_payment', 'placed', 'confirmed', 'preparing', 'ready', 'picked_up') LIMIT 1", [req.user.id],
+    );
+    if (busy) throw new HttpError(409, 'You have an order on the way. You can delete your account once it is delivered or cancelled.');
+    const mine = 'SELECT id FROM orders WHERE customer_id = $1';
+    await db.query(
+      `UPDATE orders SET address = 'Removed', directions = '', note = '', instructions = '{}', recipient_name = NULL, recipient_phone = NULL,
+         lat = NULL, lng = NULL, route = NULL, share_token = NULL WHERE customer_id = $1`,
+      [req.user.id],
+    );
+    await db.query(`DELETE FROM messages WHERE order_id IN (${mine})`, [req.user.id]);
+    await db.query(`DELETE FROM support_messages WHERE NOT from_admin AND request_id IN (SELECT id FROM support_requests WHERE order_id IN (${mine}))`, [req.user.id]);
+    await db.query("UPDATE table_bookings SET note = '' WHERE customer_id = $1", [req.user.id]);
+    for (const table of ['addresses', 'favourites', 'notifications', 'login_codes', 'password_resets', 'sessions']) {
+      await db.query(`DELETE FROM ${table} WHERE user_id = $1`, [req.user.id]);
+    }
+    await db.query(
+      `UPDATE users SET name = 'Deleted user', email = 'deleted-' || id || '@deleted.invalid', phone = '', password_hash = $2, status = 'blocked',
+         lat = NULL, lng = NULL, city = NULL, gold_until = NULL, invite_code = NULL, profile_public = false, deleted_at = now() WHERE id = $1`,
+      [req.user.id, await hashPassword(randomBytes(32).toString('hex'))],
+    );
+  });
+  accountFailures.clear(key);
+  notifyAccount(req.user.id);
+  res.clearCookie(COOKIE, cookieOptions(req));
+  res.status(204).end();
+});
+
 /** Changes the password and logs out every other device. */
 authRoutes.post('/password', async (req, res) => {
   if (!req.user) throw new HttpError(401, 'Please log in to continue.');

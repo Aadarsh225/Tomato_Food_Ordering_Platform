@@ -1,0 +1,35 @@
+import { Router } from 'express';
+import { query } from './db.js';
+import { HttpError } from './errors.js';
+import { ITEMS } from './order-actions.js';
+
+export const myDataRoutes = Router();
+
+// Everything Tomato keeps about a customer, as one file they can download.
+const PARTS = {
+  profile: 'SELECT id, name, email, phone, city, created_at, gold_until, invite_code, profile_public FROM users WHERE id = $1',
+  addresses: 'SELECT label, line, area, directions, lat, lng FROM addresses WHERE user_id = $1 ORDER BY id',
+  favourites: 'SELECT r.name AS restaurant FROM favourites f JOIN restaurants r ON r.id = f.restaurant_id WHERE f.user_id = $1 ORDER BY r.name',
+  orders: `SELECT o.id, o.created_at, r.name AS restaurant, o.status, o.pickup, o.address, o.area, o.directions, o.instructions, o.note, o.recipient_name, o.recipient_phone,
+             o.payment_method, o.payment_status, o.subtotal, o.discount, o.delivery_fee, o.tax, o.tip, o.total, o.wallet_used, o.delivered_at, ${ITEMS}
+           FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.customer_id = $1 ORDER BY o.id`,
+  reviews: `SELECT v.order_id, r.name AS restaurant, v.rating, v.agent_rating, v.comment, v.photos, v.created_at
+            FROM reviews v JOIN orders o ON o.id = v.order_id JOIN restaurants r ON r.id = v.restaurant_id WHERE o.customer_id = $1 ORDER BY v.created_at`,
+  wallet: 'SELECT amount, kind, order_id, created_at FROM wallet_entries WHERE user_id = $1 ORDER BY id',
+  table_bookings: `SELECT r.name AS restaurant, b.starts_at, b.guests, b.note, b.status FROM table_bookings b JOIN restaurants r ON r.id = b.restaurant_id
+                   WHERE b.customer_id = $1 ORDER BY b.id`,
+  dining_bills: 'SELECT r.name AS restaurant, d.amount, d.discount, d.paid, d.created_at FROM dining_bills d JOIN restaurants r ON r.id = d.restaurant_id WHERE d.customer_id = $1 ORDER BY d.id',
+  gift_cards_sent: 'SELECT amount, recipient_name, recipient_email, message, created_at, redeemed_at FROM gift_cards WHERE sender_id = $1 ORDER BY id',
+  help_requests: `SELECT s.order_id, s.problem, s.created_at, (SELECT json_agg(json_build_object('from_tomato', m.from_admin, 'text', m.text, 'at', m.created_at) ORDER BY m.id)
+                    FROM support_messages m WHERE m.request_id = s.id) AS messages
+                  FROM support_requests s JOIN orders o ON o.id = s.order_id WHERE o.customer_id = $1 ORDER BY s.id`,
+};
+
+myDataRoutes.get('/data', async (req, res) => {
+  if (req.user?.role !== 'customer') throw new HttpError(403, 'Only customers can download their data here.');
+  const data = { downloaded_at: new Date().toISOString() };
+  for (const [part, sql] of Object.entries(PARTS)) data[part] = (await query(sql, [req.user.id])).rows;
+  data.profile = data.profile[0];
+  res.set('Content-Disposition', 'attachment; filename="my-tomato-data.json"');
+  res.json(data);
+});

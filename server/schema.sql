@@ -563,3 +563,6 @@ CREATE TABLE IF NOT EXISTS admin_login_codes (
   attempts   INTEGER NOT NULL DEFAULT 0,
   expires_at TIMESTAMPTZ NOT NULL
 );
+
+-- Day 64: when a customer deleted their account. Their personal details are wiped, and orders stay without them.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;

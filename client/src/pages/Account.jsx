@@ -3,6 +3,7 @@ import Addresses from '../Addresses.jsx';
 import { useAuth } from '../auth.jsx';
 import ChangePassword from '../ChangePassword.jsx';
 import Heading from '../Heading.jsx';
+import YourData from '../YourData.jsx';
 
 export default function Account() {
   const { user } = useAuth();
@@ -20,6 +21,7 @@ export default function Account() {
         <Addresses />
       </section>
       <ChangePassword />
+      {user.role === 'customer' && <YourData />}
     </>
   );
 }
