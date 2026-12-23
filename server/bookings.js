@@ -4,6 +4,7 @@ import { requireRole } from './auth.js';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, readInt, readText } from './input.js';
+import { kitchenPeople } from './notify.js';
 import { notifyChange, notifyUser } from './live.js';
 import { CLOSED_DATES, readTableSlot, tableSlots } from './schedule.js';
 
@@ -47,7 +48,7 @@ bookingRoutes.post('/', async (req, res) => {
   );
   if (!booking) throw new HttpError(409, 'You already have a booking here at this time.');
   notifyChange(req.user.id);
-  if (restaurant.owner_id) notifyUser(restaurant.owner_id, { title: 'New table booking', body: `${guests} ${guests === 1 ? 'guest' : 'guests'}, ${when(startsAt)}`, url: '/kitchen/bookings' });
+  for (const id of await kitchenPeople(restaurant.id)) notifyUser(id, { title: 'New table booking', body: `${guests} ${guests === 1 ? 'guest' : 'guests'}, ${when(startsAt)}`, url: '/kitchen/bookings' });
   res.status(201).json(booking);
 });
 
@@ -55,12 +56,12 @@ bookingRoutes.post('/:id/cancel', async (req, res) => {
   const { rows: [booking] } = isId(req.params.id) ? await query(
     `UPDATE table_bookings b SET status = 'cancelled' FROM restaurants r
      WHERE b.id = $1 AND b.customer_id = $2 AND b.status IN ('requested', 'confirmed') AND b.starts_at > now() AND r.id = b.restaurant_id
-     RETURNING b.starts_at, b.guests, r.owner_id`,
+     RETURNING b.starts_at, b.guests, b.restaurant_id`,
     [req.params.id, req.user.id],
   ) : { rows: [] };
   if (!booking) throw new HttpError(409, 'This booking can no longer be cancelled.');
   notifyChange(req.user.id);
-  if (booking.owner_id) notifyUser(booking.owner_id, { title: 'A table booking was cancelled', body: `${booking.guests} ${booking.guests === 1 ? 'guest' : 'guests'}, ${when(booking.starts_at)}`, url: '/kitchen/bookings' });
+  for (const id of await kitchenPeople(booking.restaurant_id)) notifyUser(id, { title: 'A table booking was cancelled', body: `${booking.guests} ${booking.guests === 1 ? 'guest' : 'guests'}, ${when(booking.starts_at)}`, url: '/kitchen/bookings' });
   res.status(204).end();
 });
 

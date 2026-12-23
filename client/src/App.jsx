@@ -77,7 +77,7 @@ function Layout() {
           {user?.role === 'agent' && (user.status === 'active'
             ? <><NavLink to="/agent" end>Orders</NavLink><NavLink className="wide-only" to="/agent/shifts">Shifts</NavLink><NavLink to="/agent/earnings">Earnings</NavLink><NavLink className="wide-only" to="/agent/documents">Documents</NavLink></>
             : <span className="role">Delivery agent</span>)}
-          {user?.role === 'restaurant' && <span className="role">Restaurant</span>}
+          {user?.role === 'restaurant' && <span className="role">{user.restaurant_id ? 'Kitchen staff' : 'Restaurant'}</span>}
           {user?.role === 'admin' && <span className="role">Admin</span>}
           {user?.role === 'support' && <span className="role">Support</span>}
           {user && <Inbox key={user.id} />}
@@ -128,17 +128,21 @@ function AdminLayout() {
 }
 
 function KitchenLayout() {
+  // Staff logins have restaurant_id; the owner's does not.
+  const isOwner = !useAuth().user.restaurant_id;
   return (
     <>
       <nav className="admin-nav" aria-label="Restaurant">
         <NavLink to="/kitchen" end>Orders</NavLink>
         <NavLink to="/kitchen/bookings">Table bookings</NavLink>
-        <NavLink to="/kitchen/bills">Dining bills</NavLink>
+        {isOwner && <NavLink to="/kitchen/bills">Dining bills</NavLink>}
         <NavLink to="/kitchen/menu">Menu</NavLink>
         <NavLink to="/kitchen/history">Past orders</NavLink>
-        <NavLink to="/kitchen/insights">Insights</NavLink>
-        <NavLink to="/kitchen/payouts">Payouts</NavLink>
-        <NavLink to="/kitchen/reviews">Reviews</NavLink>
+        {isOwner && <>
+          <NavLink to="/kitchen/insights">Insights</NavLink>
+          <NavLink to="/kitchen/payouts">Payouts</NavLink>
+          <NavLink to="/kitchen/reviews">Reviews</NavLink>
+        </>}
         <NavLink to="/kitchen/account">Account</NavLink>
       </nav>
       <Outlet />

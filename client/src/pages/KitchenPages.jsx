@@ -8,16 +8,18 @@ import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
 import MenuEditor from '../MenuEditor.jsx';
 import { Review } from '../Ratings.jsx';
+import { TeamEditor } from './AdminTeam.jsx';
 
 export function KitchenMenu() {
   const { data: r, error, reload } = useLoad('/kitchen/menu');
+  const isOwner = !useAuth().user.restaurant_id;
   return (
     <>
       <Heading>Menu</Heading>
       {error && <p className="error" role="alert">{error}</p>}
       {!r && !error && <p role="status">Loading menu…</p>}
-      {r && <DealForm restaurant={r} reload={reload} />}
-      {r && <MenuEditor restaurant={r} base="/kitchen" addTo="/kitchen/items" reload={reload} />}
+      {r && isOwner && <DealForm restaurant={r} reload={reload} />}
+      {r && <MenuEditor restaurant={r} base="/kitchen" addTo="/kitchen/items" reload={reload} canEdit={isOwner} />}
     </>
   );
 }
@@ -140,6 +142,7 @@ export function KitchenHistory() {
 
 export function KitchenAccount() {
   const { user } = useAuth();
+  const isOwner = !user.restaurant_id;
   return (
     <>
       <Heading>Your account</Heading>
@@ -148,9 +151,16 @@ export function KitchenAccount() {
         <dt>Email</dt><dd>{user.email}</dd>
         <dt>Mobile</dt><dd>{user.phone}</dd>
       </dl>
-      <OpeningHours />
-      <ClosedDays />
+      {isOwner && <OpeningHours />}
+      {isOwner && <ClosedDays />}
       <ChangePassword />
+      {isOwner && (
+        <section>
+          <h2>Kitchen staff</h2>
+          <p>Staff log in at the same page. They see orders, table bookings and past orders, and can mark dishes sold out or available. They cannot see money, change the menu, deals or hours, or add other staff.</p>
+          <TeamEditor path="/kitchen/staff" empty="No staff logins yet." addTitle="Add a staff login" addLabel="Add staff" />
+        </section>
+      )}
     </>
   );
 }

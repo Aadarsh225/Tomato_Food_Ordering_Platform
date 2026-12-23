@@ -84,7 +84,8 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
 }
 
 /** A restaurant's menu with its editing tools. `base` is the API the user may use: '/admin' or '/kitchen'. */
-export default function MenuEditor({ restaurant: r, base, addTo, reload }) {
+/** canEdit false leaves only the sold-out switches, for kitchen staff. */
+export default function MenuEditor({ restaurant: r, base, addTo, reload, canEdit = true }) {
   // What is being edited: 'new' for a new dish, or a dish ID.
   const [editing, setEditing] = useState(null);
   const action = useAction();
@@ -101,9 +102,9 @@ export default function MenuEditor({ restaurant: r, base, addTo, reload }) {
     <>
       {editing === 'new'
         ? <DishForm {...form} onSave={save(addTo, 'POST')} />
-        : <button className="button" onClick={() => setEditing('new')}>Add dish</button>}
+        : canEdit && <button className="button" onClick={() => setEditing('new')}>Add dish</button>}
       {action.error && <p className="error" role="alert">{action.error}</p>}
-      {r.menu.length === 0 && editing !== 'new' && <p>No dishes yet. Customers see an empty menu until you add one.</p>}
+      {r.menu.length === 0 && editing !== 'new' && <p>{canEdit ? 'No dishes yet. Customers see an empty menu until you add one.' : 'No dishes yet.'}</p>}
       {categories.map((category) => (
         <section className="menu-category" key={category}>
           <h3>{category}</h3>
@@ -115,9 +116,9 @@ export default function MenuEditor({ restaurant: r, base, addTo, reload }) {
                   {item.image ? <img src={item.image} alt="" width="640" height="480" loading="lazy" /> : <span className="no-photo">No photo</span>}
                   <span className="grow"><VegMark isVeg={item.is_veg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
                   <span className="item-actions">
-                    <button className="link" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item.id)}>Edit</button>
+                    {canEdit && <button className="link" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item.id)}>Edit</button>}
                     <button className="link" disabled={action.busy} onClick={() => setAvailable(item)}>{item.is_available ? 'Mark sold out' : 'Mark available'}</button>
-                    <button className="link danger" disabled={action.busy} aria-label={`Delete ${item.name}`} onClick={() => remove(item)}>Delete</button>
+                    {canEdit && <button className="link danger" disabled={action.busy} aria-label={`Delete ${item.name}`} onClick={() => remove(item)}>Delete</button>}
                   </span>
                 </li>
               )))}

@@ -622,3 +622,7 @@ CREATE TABLE IF NOT EXISTS agent_documents (
   reminded_for DATE,
   PRIMARY KEY (agent_id, kind)
 );
+
+-- Day 71: kitchen staff. A restaurant login with restaurant_id set is staff of that restaurant; the owner is restaurants.owner_id.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS restaurant_id INTEGER REFERENCES restaurants ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS users_restaurant_idx ON users (restaurant_id) WHERE restaurant_id IS NOT NULL;

@@ -8,7 +8,18 @@ import { useAction, useLoad } from '../hooks.js';
 
 /** Support staff: who they are, a way to add one, and blocking. */
 export default function AdminTeam() {
-  const { data: team, error, reload } = useLoad('/admin/team');
+  return (
+    <>
+      <Heading>Team</Heading>
+      <p>Support staff can handle orders, help requests and customers. They cannot see payouts, reports, restaurants, coupons or settings, and their changes appear under Activity.</p>
+      <TeamEditor path="/admin/team" empty="No support staff yet." addTitle="Add a support person" addLabel="Add to the team" />
+    </>
+  );
+}
+
+/** People with a login someone else made: the list with blocking, and a form to add one. Used for support staff and kitchen staff. */
+export function TeamEditor({ path, empty, addTitle, addLabel }) {
+  const { data: team, error, reload } = useLoad(path);
   const add = useAction();
   const block = useAction();
   const [added, setAdded] = useState('');
@@ -18,7 +29,7 @@ export default function AdminTeam() {
     const body = Object.fromEntries(new FormData(form));
     setAdded('');
     add.run(async () => {
-      await api('/admin/team', { method: 'POST', body });
+      await api(path, { method: 'POST', body });
       form.reset();
       setAdded(`${body.name} can now log in with ${body.email} and the password you chose. Ask them to change it.`);
       await reload();
@@ -26,14 +37,12 @@ export default function AdminTeam() {
   };
   const setStatus = (person, status) => {
     if (status === 'blocked' && !confirm(`Block ${person.name}? They are logged out at once.`)) return;
-    block.run(async () => { await api(`/admin/team/${person.id}`, { method: 'PATCH', body: { status } }); await reload(); });
+    block.run(async () => { await api(`${path}/${person.id}`, { method: 'PATCH', body: { status } }); await reload(); });
   };
   return (
     <>
-      <Heading>Team</Heading>
-      <p>Support staff can handle orders, help requests and customers. They cannot see payouts, reports, restaurants, coupons or settings, and their changes appear under Activity.</p>
       {(error || block.error) && <p className="error" role="alert">{error || block.error}</p>}
-      {team?.length === 0 && <p>No support staff yet.</p>}
+      {team?.length === 0 && <p>{empty}</p>}
       {team?.length > 0 && (
         <ul className="lines">
           {team.map((p) => (
@@ -48,7 +57,7 @@ export default function AdminTeam() {
         </ul>
       )}
       <form className="edit-form" onSubmit={submit}>
-        <h2>Add a support person</h2>
+        <h2>{addTitle}</h2>
         <Field label="Full name" name="name" minLength={2} maxLength={80} autoComplete="off" />
         <div className="pair">
           <Field label="Email" name="email" type="email" autoComplete="off" />
@@ -57,7 +66,7 @@ export default function AdminTeam() {
         <Field label="First password" name="password" type="password" minLength={8} maxLength={128} autoComplete="new-password" hint="Tell them in person, and ask them to change it" />
         {add.error && <p className="error" role="alert">{add.error}</p>}
         {added && <p role="status">{added}</p>}
-        <div className="row"><button className="button" disabled={add.busy}>Add to the team</button></div>
+        <div className="row"><button className="button" disabled={add.busy}>{addLabel}</button></div>
       </form>
     </>
   );

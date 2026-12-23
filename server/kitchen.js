@@ -15,6 +15,7 @@ import { reviewsOf } from './reviews.js';
 import { HOURS, OPEN_NOW, PAUSED_UNTIL, readHours } from './schedule.js';
 import { paidWeeks } from './paid-weeks.js';
 import { SPONSOR_FEES, kitchenSponsorRoutes } from './sponsored.js';
+import { kitchenStaffRoutes, staffMayUse } from './kitchen-staff.js';
 
 export const kitchenRoutes = Router();
 const KITCHEN = ['placed', 'confirmed', 'preparing', 'ready'];
@@ -24,12 +25,15 @@ kitchenRoutes.use(requireRole('restaurant'));
 kitchenRoutes.use(async (req, res, next) => {
   const { rows: [restaurant] } = await query(`SELECT r.id, r.name, r.area, r.image, r.pure_veg, r.is_open, ${OPEN_NOW} AS is_open_now, ${HOURS}, ${PAUSED_UNTIL},
     CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END AS busy_minutes, CASE WHEN r.busy_until > now() THEN r.busy_until END AS busy_until
-    FROM restaurants r WHERE r.owner_id = $1`, [req.user.id]);
+    FROM restaurants r WHERE r.owner_id = $1 OR r.id = $2`, [req.user.id, req.user.restaurant_id]);
   if (!restaurant) throw new HttpError(403, 'Your account is not linked to a restaurant.');
   req.restaurant = restaurant;
+  req.isOwner = !req.user.restaurant_id;
+  if (!req.isOwner && !staffMayUse(req)) throw new HttpError(403, 'Only the restaurant owner can do this.');
   next();
 });
 kitchenRoutes.use('/sponsored', kitchenSponsorRoutes);
+kitchenRoutes.use('/staff', kitchenStaffRoutes);
 
 // The kitchen sees the customer's first name, never their phone number or address.
 kitchenRoutes.get('/', async (req, res) => {
@@ -48,7 +52,9 @@ kitchenRoutes.get('/', async (req, res) => {
       [req.restaurant.id],
     ),
   ]);
-  res.json({ restaurant: req.restaurant, orders: orders.rows, today: today.rows[0], rejectReasons: REJECT_REASONS });
+  // Staff see how many orders went out today, not the money.
+  const { sales, ...count } = today.rows[0];
+  res.json({ restaurant: req.restaurant, orders: orders.rows, today: req.isOwner ? { ...count, sales } : count, rejectReasons: REJECT_REASONS, isOwner: req.isOwner });
 });
 
 kitchenRoutes.get('/history', async (req, res) => {

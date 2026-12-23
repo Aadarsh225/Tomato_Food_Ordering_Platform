@@ -141,7 +141,7 @@ export default function KitchenOrders() {
   const opening = useAction();
   if (!data) return <><Heading>Orders</Heading>{error ? <p className="error" role="alert">{error}</p> : <p role="status">Loading orders…</p>}</>;
 
-  const { restaurant: r, orders, today, rejectReasons } = data;
+  const { restaurant: r, orders, today, rejectReasons, isOwner } = data;
   const toggle = () => opening.run(async () => {
     await api('/kitchen/open', { method: 'PUT', body: { is_open: !r.is_open } });
     await reload();
@@ -150,7 +150,7 @@ export default function KitchenOrders() {
     <>
       <div className="title-row">
         <Heading>{r.name}</Heading>
-        <button className={r.is_open ? 'button secondary' : 'button'} disabled={opening.busy} onClick={toggle}>{r.is_open ? 'Stop taking orders' : 'Start taking orders'}</button>
+        {isOwner && <button className={r.is_open ? 'button secondary' : 'button'} disabled={opening.busy} onClick={toggle}>{r.is_open ? 'Stop taking orders' : 'Start taking orders'}</button>}
       </div>
       <p className="earnings">
         <span className={r.is_open_now ? 'status active' : 'status blocked'}>{!r.is_open ? 'Closed. Customers cannot order'
@@ -159,7 +159,7 @@ export default function KitchenOrders() {
             : r.is_open_now ? 'Open for orders' : `Closed until ${formatHour(r.opens_at)}. Customers can book for later`}</span>
         <span>Hours <strong>{hoursText(r)}</strong></span>
         <span>Delivered today <strong>{today.orders}</strong></span>
-        <span>Food sales today <strong>₹{today.sales}</strong></span>
+        {today.sales !== undefined && <span>Food sales today <strong>₹{today.sales}</strong></span>}
       </p>
       {r.is_open && <BusyControls restaurant={r} reload={reload} />}
       {(opening.error || error) && <p className="error" role="alert">{opening.error || error}</p>}

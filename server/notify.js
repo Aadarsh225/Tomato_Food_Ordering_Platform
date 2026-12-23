@@ -13,15 +13,25 @@ export async function tellAdmins(note) {
   for (const admin of rows) notifyUser(admin.id, note);
 }
 
-/** The restaurant's login, or every admin when it has none. */
+/** The owner and active staff of a restaurant, to tell about orders and bookings. */
+export async function kitchenPeople(restaurantId) {
+  const { rows } = await query(
+    `SELECT owner_id AS id FROM restaurants WHERE id = $1 AND owner_id IS NOT NULL
+     UNION SELECT id FROM users WHERE restaurant_id = $1 AND status = 'active'`,
+    [restaurantId],
+  );
+  return rows.map((r) => r.id);
+}
+
+/** The restaurant's owner and staff, or every admin when it has no login. */
 async function tellKitchen(order, title, body) {
-  if (order.owner_id) return notifyUser(order.owner_id, { title, body, url: '/kitchen' });
-  return tellAdmins({ title, body, url: '/admin' });
+  if (!order.owner_id) return tellAdmins({ title, body, url: '/admin' });
+  for (const id of await kitchenPeople(order.restaurant_id)) notifyUser(id, { title, body, url: '/kitchen' });
 }
 
 const findOrders = async (ids) => {
   const { rows } = await query(
-    `SELECT o.id, o.customer_id, o.agent_id, o.offered_to, o.scheduled_for, o.subtotal, o.cancel_reason, r.name AS restaurant_name, r.owner_id,
+    `SELECT o.id, o.restaurant_id, o.customer_id, o.agent_id, o.offered_to, o.scheduled_for, o.subtotal, o.cancel_reason, r.name AS restaurant_name, r.owner_id,
        EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.status = 'placed') AS was_placed
      FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = ANY($1)`,
     [ids],

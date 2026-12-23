@@ -46,7 +46,7 @@ export async function startSession(req, res, userId) {
   res.cookie(COOKIE, token, { ...cookieOptions(req), expires });
 }
 
-export const publicUser = ({ id, name, email, phone, role, status, vehicle, city }) => ({ id, name, email, phone, role, status, vehicle, city });
+export const publicUser = ({ id, name, email, phone, role, status, vehicle, city, restaurant_id: restaurantId }) => ({ id, name, email, phone, role, status, vehicle, city, ...(restaurantId && { restaurant_id: restaurantId }) });
 
 /** The user for a request's session, or null. Only the token's hash is stored. */
 export async function findUser(req) {
