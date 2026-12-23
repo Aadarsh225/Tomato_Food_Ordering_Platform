@@ -569,3 +569,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 
 -- Day 65: days a restaurant is closed, such as a festival, in India dates.
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS closed_dates DATE[] NOT NULL DEFAULT '{}';
+
+-- Day 66: support staff, who help with orders, help requests and customers but cannot see money or settings.
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('customer', 'agent', 'admin', 'restaurant', 'support'));

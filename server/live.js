@@ -18,7 +18,7 @@ export function startLive(httpServer) {
       if (!user) return next(new Error('Not logged in'));
       socket.join(userRoom(user.id));
       if (user.role !== 'customer') socket.join('staff');
-      if (user.role === 'admin') socket.join('admins');
+      if (['admin', 'support'].includes(user.role)) socket.join('admins');
       next();
     } catch (err) {
       next(err);

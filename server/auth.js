@@ -138,7 +138,7 @@ authRoutes.post('/login', async (req, res) => {
   accountFailures.clear(key);
   addressFailures.undo(req.ip);
   if (rows[0].status === 'blocked') throw new HttpError(403, 'This account is blocked. Contact support.');
-  if (rows[0].role === 'admin' && (canText(rows[0]) || mailIsSetUp())) return res.json(await startSecondStep(rows[0]));
+  if (['admin', 'support'].includes(rows[0].role) && (canText(rows[0]) || mailIsSetUp())) return res.json(await startSecondStep(rows[0]));
 
   await startSession(req, res, rows[0].id);
   res.json(publicUser(rows[0]));
@@ -245,6 +245,16 @@ authRoutes.post('/delete-account', async (req, res) => {
   accountFailures.clear(key);
   notifyAccount(req.user.id);
   res.clearCookie(COOKIE, cookieOptions(req));
+  res.status(204).end();
+});
+
+/** Staff set their own mobile number, which login codes can be texted to. Other people give theirs when signing up. */
+authRoutes.put('/phone', async (req, res) => {
+  if (!['admin', 'support'].includes(req.user?.role)) throw new HttpError(403, 'Your account does not have access to this.');
+  const phone = text(req.body?.phone);
+  if (!/^[6-9]\d{9}$/.test(phone)) throw new HttpError(400, 'Enter a 10-digit Indian mobile number.');
+  await query('UPDATE users SET phone = $1 WHERE id = $2', [phone, req.user.id]);
+  notifyAccount(req.user.id);
   res.status(204).end();
 });
 

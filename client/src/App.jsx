@@ -14,6 +14,7 @@ import AdminOrders from './pages/AdminOrders.jsx';
 import AdminCoupons from './pages/AdminCoupons.jsx';
 import { AdminBanners, AdminReports } from './pages/AdminReports.jsx';
 import AdminActivity from './pages/AdminActivity.jsx';
+import AdminTeam, { StaffAccount } from './pages/AdminTeam.jsx';
 import AdminPayouts from './pages/AdminPayouts.jsx';
 import AdminCustomers from './pages/AdminCustomers.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
@@ -75,6 +76,7 @@ function Layout() {
             : <span className="role">Delivery agent</span>)}
           {user?.role === 'restaurant' && <span className="role">Restaurant</span>}
           {user?.role === 'admin' && <span className="role">Admin</span>}
+          {user?.role === 'support' && <span className="role">Support</span>}
           {user && <Inbox key={user.id} />}
           {user
             ? <button className="link" onClick={onLogout}>{t('Log out')}</button>
@@ -91,21 +93,29 @@ function Layout() {
 }
 
 function AdminLayout() {
+  const { user } = useAuth();
+  const isAdmin = user.role === 'admin';
   return (
     <>
       <nav className="admin-nav" aria-label="Admin">
         <NavLink to="/admin" end>Orders</NavLink>
-        <NavLink to="/admin/dashboard">Dashboard</NavLink>
+        {isAdmin && <NavLink to="/admin/dashboard">Dashboard</NavLink>}
         <NavLink to="/admin/support">Help requests</NavLink>
-        <NavLink to="/admin/applications">Applications</NavLink>
-        <NavLink to="/admin/restaurants">Restaurants</NavLink>
-        <NavLink to="/admin/agents">Agents</NavLink>
+        {isAdmin && <>
+          <NavLink to="/admin/applications">Applications</NavLink>
+          <NavLink to="/admin/restaurants">Restaurants</NavLink>
+          <NavLink to="/admin/agents">Agents</NavLink>
+        </>}
         <NavLink to="/admin/customers">Customers</NavLink>
-        <NavLink to="/admin/coupons">Coupons</NavLink>
-        <NavLink to="/admin/banners">Banners</NavLink>
-        <NavLink to="/admin/payouts">Payouts</NavLink>
-        <NavLink to="/admin/reports">Reports</NavLink>
-        <NavLink to="/admin/activity">Activity</NavLink>
+        {isAdmin && <>
+          <NavLink to="/admin/coupons">Coupons</NavLink>
+          <NavLink to="/admin/banners">Banners</NavLink>
+          <NavLink to="/admin/payouts">Payouts</NavLink>
+          <NavLink to="/admin/reports">Reports</NavLink>
+          <NavLink to="/admin/activity">Activity</NavLink>
+          <NavLink to="/admin/team">Team</NavLink>
+        </>}
+        <NavLink to="/admin/me">Your account</NavLink>
       </nav>
       <Outlet />
     </>
@@ -188,22 +198,26 @@ export default function App() {
                 <Route path="account" element={<KitchenAccount />} />
               </Route>
             </Route>
-            <Route path="admin" element={<RequireRole role="admin" />}>
+            <Route path="admin" element={<RequireRole role={['admin', 'support']} />}>
               <Route element={<AdminLayout />}>
                 <Route index element={<AdminOrders />} />
-                <Route path="dashboard" element={<AdminDashboard />} />
                 <Route path="support" element={<AdminSupport />} />
+                <Route path="customers" element={<AdminCustomers />} />
+                <Route path="me" element={<StaffAccount />} />
+              </Route>
+              <Route element={<RequireRole role="admin" />}><Route element={<AdminLayout />}>
+                <Route path="dashboard" element={<AdminDashboard />} />
                 <Route path="applications" element={<AdminApplications />} />
                 <Route path="restaurants" element={<AdminRestaurants />} />
                 <Route path="restaurants/:id" element={<AdminRestaurant />} />
                 <Route path="agents" element={<AdminAgents />} />
-                <Route path="customers" element={<AdminCustomers />} />
                 <Route path="coupons" element={<AdminCoupons />} />
                 <Route path="banners" element={<AdminBanners />} />
                 <Route path="reports" element={<AdminReports />} />
                 <Route path="payouts" element={<AdminPayouts />} />
                 <Route path="activity" element={<AdminActivity />} />
-              </Route>
+                <Route path="team" element={<AdminTeam />} />
+              </Route></Route>
             </Route>
             <Route path="*" element={<NotFound />} />
           </Route>

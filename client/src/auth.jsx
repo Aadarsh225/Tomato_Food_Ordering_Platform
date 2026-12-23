@@ -5,7 +5,7 @@ import { SESSION_ENDED, api } from './api.js';
 const AuthContext = createContext(null);
 export const useAuth = () => use(AuthContext);
 
-export const homeFor = (user) => ({ admin: '/admin', agent: '/agent', restaurant: '/kitchen' })[user?.role] ?? '/';
+export const homeFor = (user) => ({ admin: '/admin', support: '/admin', agent: '/agent', restaurant: '/kitchen' })[user?.role] ?? '/';
 
 export function AuthProvider({ children }) {
   // undefined while the session is being checked, null when logged out
@@ -31,12 +31,12 @@ export function AuthProvider({ children }) {
   return <AuthContext value={{ user, setUser, refresh, logout }}>{children}</AuthContext>;
 }
 
-/** Shows child pages only to one role. The server enforces the same rule on its data. */
+/** Shows child pages only to one role, or to any of a list. The server enforces the same rule on its data. */
 export function RequireRole({ role }) {
   const { user } = useAuth();
   const location = useLocation();
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (user.role !== role) return <Navigate to={homeFor(user)} replace />;
+  if (![role].flat().includes(user.role)) return <Navigate to={homeFor(user)} replace />;
   return <Outlet />;
 }
 

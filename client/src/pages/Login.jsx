@@ -16,7 +16,7 @@ export default function Login() {
     return (
       <AuthForm
         key="admin-code" title="Enter your login code" image="/images/pizza.jpg" endpoint="/auth/login/code" extra={{ token: secondStep.token }} submit="Log in"
-        intro={`For your safety, admins need a second step. We sent a 6-digit code to ${secondStep.sentTo}. It works for ${secondStep.minutes} minutes.`}
+        intro={`For your safety, staff accounts need a second step. We sent a 6-digit code to ${secondStep.sentTo}. It works for ${secondStep.minutes} minutes.`}
         footer={<p><button type="button" className="link" onClick={() => setSecondStep(null)}>Start again</button></p>}
       >
         <Field label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} autoFocus />

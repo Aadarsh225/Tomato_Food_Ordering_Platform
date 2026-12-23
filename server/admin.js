@@ -8,6 +8,7 @@ import { adminBannerRoutes, adminReportRoutes } from './admin-reports.js';
 import { adminPayoutRoutes } from './payouts.js';
 import { adminLogRoutes, logAdminChanges } from './admin-log.js';
 import { requireRole } from './auth.js';
+import { supportMayUse, teamRoutes } from './team.js';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { adminApplicationRoutes } from './partners.js';
@@ -18,9 +19,11 @@ import { agentRating } from './reviews.js';
 import { adminSupportRoutes } from './support.js';
 
 export const adminRoutes = Router();
-adminRoutes.use(requireRole('admin'));
+// Support staff get only their pages; everything else is for admins.
+adminRoutes.use((req, res, next) => (req.user?.role === 'support' && supportMayUse(req) ? next() : requireRole('admin')(req, res, next)));
 adminRoutes.use(logAdminChanges);
 adminRoutes.use('/activity', adminLogRoutes);
+adminRoutes.use('/team', teamRoutes);
 adminRoutes.use('/orders', adminOrderRoutes);
 adminRoutes.use('/dashboard', adminDashboardRoutes);
 adminRoutes.use('/reports', adminReportRoutes);
