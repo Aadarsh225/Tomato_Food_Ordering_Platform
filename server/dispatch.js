@@ -4,6 +4,7 @@ import { citySql, distanceKm } from './geo.js';
 import { notifyChange } from './live.js';
 import { sendNotifications, tellOrdersDue } from './notify.js';
 import { OFFERABLE } from './order-actions.js';
+import { remindToRate } from './reviews.js';
 import { onShift, shiftNow } from './shifts.js';
 
 export const OFFER_SECONDS = 45;
@@ -84,6 +85,7 @@ export function startDispatch() {
   const check = async () => {
     try { await passOnExpiredOffers(); } catch (err) { console.error('Could not pass on expired offers:', err.message); }
     try { await announceDueOrders(); } catch (err) { console.error('Could not check booked orders:', err.message); }
+    try { await remindToRate(); } catch (err) { console.error('Could not send rating reminders:', err.message); }
     try { await sendNotifications(); } catch (err) { console.error('Could not send notifications:', err.message); }
     setTimeout(check, CHECK_EVERY_MS).unref();
   };

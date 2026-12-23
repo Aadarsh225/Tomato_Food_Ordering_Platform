@@ -1,6 +1,7 @@
 import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { text } from './input.js';
+import { notifyUser } from './live.js';
 import { readPhotos } from './menu.js';
 
 /** Rating columns for a query whose restaurant table is aliased r. */
@@ -63,4 +64,39 @@ export async function saveReview(db, order, body) {
       [id, order.id, dishStars],
     );
   }
+}
+
+export const REMIND_AFTER_MINUTES = 30;
+/** Orders delivered within this many days and not rated are offered on the home page. */
+const ASK_WITHIN_DAYS = 3;
+
+/**
+ * Reminds each customer once, half an hour after delivery, to rate an order they have not rated.
+ * Only orders delivered in the last day, so the first run does not remind about old orders.
+ */
+export async function remindToRate() {
+  const { rows } = await query(
+    `UPDATE orders o SET rating_reminded_at = now() FROM restaurants r
+     WHERE r.id = o.restaurant_id AND o.status = 'delivered' AND o.rating_reminded_at IS NULL
+       AND o.delivered_at <= now() - make_interval(mins => $1) AND o.delivered_at > now() - interval '1 day'
+       AND NOT EXISTS (SELECT 1 FROM reviews v WHERE v.order_id = o.id)
+       AND EXISTS (SELECT 1 FROM users u WHERE u.id = o.customer_id AND u.deleted_at IS NULL)
+     RETURNING o.id, o.customer_id, r.name`,
+    [REMIND_AFTER_MINUTES],
+  );
+  for (const o of rows) {
+    notifyUser(o.customer_id, { title: `How was your order from ${o.name}?`, body: 'Rate it in a tap. It helps other people choose, and the restaurant improve.', url: `/orders/${o.id}` });
+  }
+}
+
+/** The customer's latest delivered order still waiting for a rating, or null. */
+export async function orderToRate(customerId) {
+  const { rows: [order] } = await query(
+    `SELECT o.id, r.name AS restaurant_name FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+     WHERE o.customer_id = $1 AND o.status = 'delivered' AND o.delivered_at > now() - make_interval(days => $2)
+       AND NOT EXISTS (SELECT 1 FROM reviews v WHERE v.order_id = o.id)
+     ORDER BY o.delivered_at DESC LIMIT 1`,
+    [customerId, ASK_WITHIN_DAYS],
+  );
+  return order ?? null;
 }

@@ -11,7 +11,7 @@ import { receiveCustomerPhoto } from './menu.js';
 import { COD_REFUSAL_LIMIT, ITEMS, LATE_CREDIT, addEvent, cancelOrder, lockOrder, removeRanOut } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
 import { MAX_TIP, availableDishes, priceCart, priceItem, readItems } from './pricing.js';
-import { requireRateable, saveReview } from './reviews.js';
+import { orderToRate, requireRateable, saveReview } from './reviews.js';
 import { CLOSED_DATES, ETA, OPEN_NOW, openSlots, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
 import { addEntry, lockCustomer, walletBalance } from './wallet.js';
@@ -176,6 +176,8 @@ orderRoutes.get('/', async (req, res) => {
   const { rows } = await query(`${orderSelect} ORDER BY o.id DESC LIMIT 100`, [req.user.id]);
   res.json(rows);
 });
+
+orderRoutes.get('/to-rate', async (req, res) => res.json(await orderToRate(req.user.id)));
 
 orderRoutes.get('/:id', async (req, res) => {
   const { rows } = isId(req.params.id) ? await query(`${orderSelect} AND o.id = $2`, [req.user.id, req.params.id]) : { rows: [] };

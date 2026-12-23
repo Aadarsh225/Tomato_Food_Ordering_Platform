@@ -249,6 +249,13 @@ button.wide:disabled { cursor: not-allowed; }
 .rating { color: var(--leaf); font-weight: 600; }
 .rating svg { flex: none; vertical-align: -2px; }
 .stars { display: inline-flex; color: var(--star); vertical-align: -3px; }
+.quick-rate { margin: 1.2rem 0; padding: 1rem 1.2rem; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.quick-rate h2 { margin: 0 0 .3rem; font-size: 1.15rem; }
+.quick-rate p { margin: .3rem 0 0; }
+.star-button { min-width: 44px; min-height: 44px; padding: .3rem; border: 0; background: none; color: var(--star); cursor: pointer; border-radius: 8px; }
+.star-button:hover svg, .star-button:focus-visible svg { fill: currentColor; }
+.star-button:has(~ .star-button:hover) svg { fill: currentColor; }
+.star-button:focus-visible { outline: 3px solid var(--ink); }
 .star-input { padding: 0; border: 0; color: var(--star); }
 .star-input legend { padding: 0; color: var(--ink); font-weight: 600; }
 .star-input label { display: inline-block; padding: .3rem .3rem .3rem 0; cursor: pointer; }

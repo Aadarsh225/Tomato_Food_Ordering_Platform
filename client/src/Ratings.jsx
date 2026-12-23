@@ -2,7 +2,8 @@ import { Star } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from './api.js';
-import { useAction } from './hooks.js';
+import { useAuth } from './auth.jsx';
+import { useAction, useLoad } from './hooks.js';
 import { uploadPhoto } from './PhotoInput.jsx';
 import { translate as t } from './lang.jsx';
 
@@ -163,5 +164,41 @@ export function ReviewForm({ order, onSaved }) {
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button" disabled={busy || uploading || !rating}>Send rating</button>
     </form>
+  );
+}
+
+const SKIPPED = 'tomato.rate-skipped';
+
+/** On the home page: the customer's latest unrated order, rated with one tap. "Not now" hides it until the next order. */
+export function QuickRate() {
+  const { user } = useAuth();
+  return user?.role === 'customer' ? <QuickRateCard /> : null;
+}
+
+function QuickRateCard() {
+  const { data: order } = useLoad('/orders/to-rate');
+  const { busy, error, run } = useAction();
+  const [rated, setRated] = useState(null);
+  const [skipped, setSkipped] = useState(() => Number(localStorage.getItem(SKIPPED)) || 0);
+  if (rated) return <p className="quick-rate" role="status">{t('Thanks! You gave {name} {n} stars.', { name: rated.restaurant_name, n: rated.stars })}</p>;
+  if (!order || order.id <= skipped) return null;
+  const rate = (stars) => run(async () => {
+    await api(`/orders/${order.id}/review`, { method: 'POST', body: { rating: stars } });
+    setRated({ ...order, stars });
+  });
+  const skip = () => { localStorage.setItem(SKIPPED, String(order.id)); setSkipped(order.id); };
+  return (
+    <section className="quick-rate" aria-labelledby="quick-rate-title">
+      <h2 id="quick-rate-title">{t('How was your order from {name}?', { name: order.restaurant_name })}</h2>
+      <div className="row">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} className="star-button" disabled={busy} onClick={() => rate(n)} aria-label={t(n === 1 ? '{n} star' : '{n} stars', { n })}>
+            <Star size={30} aria-hidden />
+          </button>
+        ))}
+      </div>
+      <p><Link to={`/orders/${order.id}`}>{t('Write a review')}</Link> · <button className="link" onClick={skip}>{t('Not now')}</button></p>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
   );
 }

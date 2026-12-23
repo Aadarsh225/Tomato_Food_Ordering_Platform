@@ -588,3 +588,6 @@ CREATE TABLE IF NOT EXISTS sponsorships (
   UNIQUE (restaurant_id, week)
 );
 CREATE INDEX IF NOT EXISTS sponsorships_week_idx ON sponsorships (week) WHERE status = 'approved';
+
+-- Day 68: when the customer was reminded to rate a delivered order, so it happens once.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS rating_reminded_at TIMESTAMPTZ;

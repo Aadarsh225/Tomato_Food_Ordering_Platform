@@ -11,6 +11,7 @@ import RestaurantCard from '../RestaurantCard.jsx';
 import { CollectionsShelf } from './Collections.jsx';
 import { MenuItem } from './Restaurant.jsx';
 import { useLoad } from '../hooks.js';
+import { QuickRate } from '../Ratings.jsx';
 import { VegModeSwitch, useVegMode } from '../VegMode.jsx';
 import { translate as t } from '../lang.jsx';
 
@@ -283,6 +284,7 @@ export default function Home() {
 
       {!filtered && !showMap && (
         <>
+          <QuickRate />
           <Shelf title="Sponsored" className="picks">{sponsored.map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} />)}</Shelf>
           <HomeShelves />
           {restaurants && <PickShelves restaurants={shown} favourites={favourites} near={Boolean(places.place)} />}
