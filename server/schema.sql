@@ -554,3 +554,12 @@ CREATE TABLE IF NOT EXISTS admin_log (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS admin_log_created_idx ON admin_log (created_at DESC);
+
+-- Day 63: an admin's second login step. Only hashes are kept: of the token the browser holds, and of the code sent.
+CREATE TABLE IF NOT EXISTS admin_login_codes (
+  token_hash TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  code_hash  TEXT NOT NULL,
+  attempts   INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL
+);

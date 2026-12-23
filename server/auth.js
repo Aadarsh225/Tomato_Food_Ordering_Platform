@@ -1,13 +1,15 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { Router } from 'express';
-import { query } from './db.js';
+import { query, transaction } from './db.js';
 import { goOffline } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isCity } from './geo.js';
 import { text } from './input.js';
 import { createLimiter } from './limiter.js';
 import { notifyAccount, notifyChange } from './live.js';
+import { mailIsSetUp, sendMail } from './mail.js';
+import { sendLoginCode, smsIsOn } from './sms.js';
 
 const scryptAsync = promisify(scrypt);
 const COOKIE = 'tomato_session';
@@ -136,9 +138,62 @@ authRoutes.post('/login', async (req, res) => {
   accountFailures.clear(key);
   addressFailures.undo(req.ip);
   if (rows[0].status === 'blocked') throw new HttpError(403, 'This account is blocked. Contact support.');
+  if (rows[0].role === 'admin' && (canText(rows[0]) || mailIsSetUp())) return res.json(await startSecondStep(rows[0]));
 
   await startSession(req, res, rows[0].id);
   res.json(publicUser(rows[0]));
+});
+
+const ADMIN_CODE_MINUTES = 10;
+const ADMIN_CODE_TRIES = 5;
+const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+const canText = (user) => smsIsOn() && /^[6-9]\d{9}$/.test(user.phone);
+
+/**
+ * Admins prove it is them a second way: a code by text message, or by email when SMS is not set up.
+ * shortcut: with neither able to reach the admin, they log in with the password alone, so a site without them is not locked out. Set up email, or SMS and the admin's phone, before going live.
+ */
+async function startSecondStep(user) {
+  const token = randomBytes(24).toString('base64url');
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  await query('DELETE FROM admin_login_codes WHERE user_id = $1 OR expires_at < now()', [user.id]);
+  await query(
+    'INSERT INTO admin_login_codes (token_hash, user_id, code_hash, expires_at) VALUES ($1, $2, $3, now() + make_interval(mins => $4))',
+    [sha256(token), user.id, sha256(code), ADMIN_CODE_MINUTES],
+  );
+  if (canText(user)) {
+    await sendLoginCode(user.phone, code);
+    return { twoStep: true, token, sentTo: `your phone ending ${user.phone.slice(-4)}`, minutes: ADMIN_CODE_MINUTES };
+  }
+  try {
+    await sendMail({ to: user.email, subject: 'Your Tomato admin login code', text: `Your code is ${code}. It works for ${ADMIN_CODE_MINUTES} minutes. If you did not just log in, change your password now.` });
+  } catch (error) {
+    console.error('Admin code email failed:', error.message);
+    throw new HttpError(502, 'We could not send your login code. Try again in a minute.');
+  }
+  return { twoStep: true, token, sentTo: user.email, minutes: ADMIN_CODE_MINUTES };
+}
+
+authRoutes.post('/login/code', async (req, res) => {
+  const token = text(req.body?.token);
+  const code = text(req.body?.code);
+  // Wrong tries are saved even though the request then fails, so they are returned rather than thrown.
+  const result = await transaction(async (db) => {
+    const { rows: [saved] } = await db.query('SELECT * FROM admin_login_codes WHERE token_hash = $1 AND expires_at > now() FOR UPDATE', [sha256(token)]);
+    if (!saved || saved.attempts >= ADMIN_CODE_TRIES) return { error: 'This code has expired. Log in again to get a new one.' };
+    if (!/^\d{6}$/.test(code) || !timingSafeEqual(Buffer.from(sha256(code)), Buffer.from(saved.code_hash))) {
+      await db.query('UPDATE admin_login_codes SET attempts = attempts + 1 WHERE token_hash = $1', [saved.token_hash]);
+      const left = ADMIN_CODE_TRIES - saved.attempts - 1;
+      return { error: left ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'That code is not right. Log in again to get a new one.' };
+    }
+    await db.query('DELETE FROM admin_login_codes WHERE token_hash = $1', [saved.token_hash]);
+    const { rows: [user] } = await db.query("SELECT * FROM users WHERE id = $1 AND status <> 'blocked'", [saved.user_id]);
+    return { user };
+  });
+  if (result.error) throw new HttpError(401, result.error);
+  if (!result.user) throw new HttpError(403, 'This account is blocked. Contact support.');
+  await startSession(req, res, result.user.id);
+  res.json(publicUser(result.user));
 });
 
 authRoutes.post('/logout', async (req, res) => {
