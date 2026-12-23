@@ -14,6 +14,7 @@ import { notifyChange, notifyUser } from './live.js';
 import { ACTIVE, COD_REFUSAL_LIMIT, ITEMS, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { agentEarning } from './pricing.js';
 import { askForHelp, cancelHelp, openAlert } from './alerts.js';
+import { requirePapers } from './documents.js';
 import { agentRating } from './reviews.js';
 import { directionsFor, planRoute, saveLocation, trackingFor } from './tracking.js';
 
@@ -101,6 +102,7 @@ agentRoutes.get('/orders/:id/directions', async (req, res) => res.json(await dir
 agentRoutes.put('/online', async (req, res) => {
   const { online } = req.body ?? {};
   if (typeof online !== 'boolean') throw new HttpError(400, 'Choose online or offline.');
+  if (online) await requirePapers({ query }, req.user.id, 'Your driving licence or vehicle registration has expired or is waiting to be checked. See Documents.');
   if (online) await query("UPDATE users SET is_online = TRUE WHERE id = $1 AND status = 'active'", [req.user.id]);
   else await goOffline(req.user.id);
   notifyChange();

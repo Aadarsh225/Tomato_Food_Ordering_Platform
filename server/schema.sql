@@ -605,3 +605,20 @@ CREATE TABLE IF NOT EXISTS help_alerts (
   note        TEXT NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX IF NOT EXISTS help_alerts_open_key ON help_alerts (agent_id) WHERE closed_at IS NULL;
+
+-- Day 70: an agent's driving licence and vehicle registration. The photo is kept apart from public uploads.
+-- reminded_for is the expiry date the agent was last reminded about, so each expiry is reminded once.
+CREATE TABLE IF NOT EXISTS agent_documents (
+  agent_id     INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  kind         TEXT NOT NULL CHECK (kind IN ('licence', 'vehicle')),
+  number       TEXT NOT NULL,
+  expires_on   DATE NOT NULL,
+  file         TEXT NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'declined')),
+  note         TEXT NOT NULL DEFAULT '',
+  uploaded_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reviewed_at  TIMESTAMPTZ,
+  reviewed_by  INTEGER REFERENCES users ON DELETE SET NULL,
+  reminded_for DATE,
+  PRIMARY KEY (agent_id, kind)
+);

@@ -7,6 +7,7 @@ import { formatKm } from '../geo.js';
 import Delivery from '../Delivery.jsx';
 import DemoPay from '../DemoPay.jsx';
 import Heading from '../Heading.jsx';
+import { DocumentList } from './AgentDocuments.jsx';
 import PinPicker from '../PinPicker.jsx';
 import { useLiveReload } from '../live.jsx';
 import { Rating } from '../Ratings.jsx';
@@ -20,9 +21,10 @@ function Pending() {
   return (
     <>
       <Heading>Thanks, {user.name.split(' ')[0]}. Your application is in review.</Heading>
-      <p>You can take orders once an admin approves your account.</p>
+      <p>You can take orders once an admin approves your account. Upload your driving licence and vehicle registration (RC) below, so we can check them.</p>
       <button className="button" onClick={check}>Check status</button>
       <p role="status">{message}</p>
+      <DocumentList />
     </>
   );
 }
@@ -144,7 +146,7 @@ function Dashboard() {
       </p>
       <HelpButton help={data.help} busy={busy} act={act} />
       <Incentives incentives={incentives} />
-      <p className="shift-note">{shift ? <>You are on the <strong>{shift.label.toLowerCase()} shift</strong> until {hourText(shift.to)}, so you are offered orders first. <Link to="/agent/shifts">Your shifts</Link></> : <><Link to="/agent/shifts">Book a shift</Link> to be offered orders first.</>}</p>
+      <p className="shift-note">{shift ? <>You are on the <strong>{shift.label.toLowerCase()} shift</strong> until {hourText(shift.to)}, so you are offered orders first. <Link to="/agent/shifts">Your shifts</Link></> : <><Link to="/agent/shifts">Book a shift</Link> to be offered orders first.</>} <Link to="/agent/documents">Your documents</Link></p>
       <CashInHand cash={cash} onDeposit={load} />
       {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
 

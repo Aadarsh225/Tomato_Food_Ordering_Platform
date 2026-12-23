@@ -8,6 +8,7 @@ import { adminBannerRoutes, adminReportRoutes } from './admin-reports.js';
 import { adminPayoutRoutes } from './payouts.js';
 import { adminSponsorRoutes } from './sponsored.js';
 import { adminAlertRoutes } from './alerts.js';
+import { DOCUMENT_SUMMARY, adminDocumentRoutes, requirePapers } from './documents.js';
 import { adminLogRoutes, logAdminChanges } from './admin-log.js';
 import { requireRole } from './auth.js';
 import { supportMayUse, teamRoutes } from './team.js';
@@ -28,6 +29,7 @@ adminRoutes.use('/activity', adminLogRoutes);
 adminRoutes.use('/team', teamRoutes);
 adminRoutes.use('/orders', adminOrderRoutes);
 adminRoutes.use('/alerts', adminAlertRoutes);
+adminRoutes.use('/agents/:id/documents', (req, res, next) => next(isId(req.params.id) ? undefined : new HttpError(404, 'Delivery agent not found.')), adminDocumentRoutes);
 adminRoutes.use('/dashboard', adminDashboardRoutes);
 adminRoutes.use('/reports', adminReportRoutes);
 adminRoutes.use('/payouts', adminPayoutRoutes);
@@ -40,7 +42,7 @@ adminRoutes.use(adminCatalogRoutes);
 
 const agentColumns = `id, name, email, phone, vehicle, city, status, is_online, lat, lng, created_at,
   EXISTS (SELECT 1 FROM orders o WHERE o.agent_id = users.id AND o.status NOT IN ('delivered', 'cancelled')) AS is_busy,
-  ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash_in_hand`;
+  ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash_in_hand, ${DOCUMENT_SUMMARY}`;
 
 adminRoutes.get('/agents', async (req, res) => {
   const { rows } = await query(
@@ -59,6 +61,7 @@ adminRoutes.patch('/agents/:id', async (req, res) => {
     await db.query('SELECT 1 FROM orders WHERE offered_to = $1 ORDER BY id FOR UPDATE', [req.params.id]);
     // Locked so an order cannot be offered to this agent while they are being blocked.
     await db.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [req.params.id]);
+    if (status === 'active') await requirePapers(db, req.params.id, 'Approve their driving licence and vehicle registration first, and check they are in date.');
     const { rows } = await db.query(
       `UPDATE users SET status = $1, is_online = is_online AND $2,
          lat = CASE WHEN $2 THEN lat END, lng = CASE WHEN $2 THEN lng END

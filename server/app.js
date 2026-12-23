@@ -5,7 +5,8 @@ import { adminRoutes } from './admin.js';
 import { bannerRoutes } from './admin-reports.js';
 import { sharedTrackingRoutes } from './tracking.js';
 import { agentRoutes } from './agent.js';
-import { authRoutes, ensureAdmin, loadUser } from './auth.js';
+import { agentDocumentRoutes } from './documents.js';
+import { authRoutes, ensureAdmin, loadUser, requireRole } from './auth.js';
 import { bookingRoutes } from './bookings.js';
 import { diningBillRoutes } from './dining-bills.js';
 import { chatRoutes } from './chat.js';
@@ -78,6 +79,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/auth', passwordResetRoutes);
   app.use('/api/auth', loginCodeRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/agent/documents', requireRole('agent'), agentDocumentRoutes);
   app.use('/api/agent', agentRoutes);
   app.use('/api/kitchen', kitchenRoutes);
   app.use('/api/restaurants', restaurantRoutes);

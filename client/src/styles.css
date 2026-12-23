@@ -821,6 +821,9 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 /* Agent waiting at the door */
 .waiting { margin-block: 1rem; }
 .help-row { margin-block: .5rem 1rem; }
+.document-photo { display: block; max-width: 100%; max-height: 220px; margin-block: .5rem 1rem; border-radius: 10px; border: 1px solid var(--line); }
+.papers { margin: 0; padding: 0; list-style: none; }
+.papers li + li { margin-top: .6rem; }
 .help-sent, .help-alerts { margin-block: 1rem; padding: 1rem 1.2rem; border: 2px solid var(--danger); border-radius: 14px; background: var(--soft); }
 .help-sent h2, .help-alerts h2 { margin-top: 0; color: var(--danger); }
 .help-alerts ul { margin: 0; padding: 0; list-style: none; }

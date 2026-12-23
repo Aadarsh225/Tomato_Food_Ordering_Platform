@@ -17,6 +17,7 @@ import AdminActivity from './pages/AdminActivity.jsx';
 import AdminTeam, { StaffAccount } from './pages/AdminTeam.jsx';
 import AdminPayouts from './pages/AdminPayouts.jsx';
 import AdminSponsored from './pages/AdminSponsored.jsx';
+import AgentDocuments from './pages/AgentDocuments.jsx';
 import HelpAlerts from './HelpAlerts.jsx';
 import AdminCustomers from './pages/AdminCustomers.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
@@ -74,7 +75,7 @@ function Layout() {
           {homeFor(user) === '/' && <Link to="/cart">{t('Cart')}{count > 0 && ` (${count})`}</Link>}
           {user?.role === 'customer' && <><Link className="wide-only" to="/dining">{t('Dining')}</Link><Link className="wide-only" to="/gold">{t('Gold')}</Link><Link className="wide-only" to="/wallet">{t('Wallet')}</Link><Link to="/orders">{t('Orders')}</Link><Link className="account" to="/account">{user.name.split(' ')[0]}</Link></>}
           {user?.role === 'agent' && (user.status === 'active'
-            ? <><NavLink to="/agent" end>Orders</NavLink><NavLink className="wide-only" to="/agent/shifts">Shifts</NavLink><NavLink to="/agent/earnings">Earnings</NavLink></>
+            ? <><NavLink to="/agent" end>Orders</NavLink><NavLink className="wide-only" to="/agent/shifts">Shifts</NavLink><NavLink to="/agent/earnings">Earnings</NavLink><NavLink className="wide-only" to="/agent/documents">Documents</NavLink></>
             : <span className="role">Delivery agent</span>)}
           {user?.role === 'restaurant' && <span className="role">Restaurant</span>}
           {user?.role === 'admin' && <span className="role">Admin</span>}
@@ -188,7 +189,7 @@ export default function App() {
               <Route path="orders/:id/invoice" element={<Invoice />} />
               <Route path="orders/:id/help" element={<OrderHelp />} />
             </Route>
-            <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /><Route path="agent/shifts" element={<AgentShifts />} /><Route path="agent/earnings" element={<AgentEarnings />} /></Route>
+            <Route element={<RequireRole role="agent" />}><Route path="agent" element={<AgentHome />} /><Route path="agent/shifts" element={<AgentShifts />} /><Route path="agent/earnings" element={<AgentEarnings />} /><Route path="agent/documents" element={<AgentDocuments />} /></Route>
             <Route path="kitchen" element={<RequireRole role="restaurant" />}>
               <Route element={<KitchenLayout />}>
                 <Route index element={<KitchenOrders />} />

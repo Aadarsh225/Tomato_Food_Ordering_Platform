@@ -15,6 +15,8 @@ process.env.ROUTING_URL = '';
 // Nor a late night fee, so bills are the same at any hour.
 process.env.LATE_NIGHT_FEE = '0';
 process.env.PEAK_PAY = '0';
+// Agents can work without uploading papers, except in the tests about papers.
+process.env.AGENT_DOCUMENTS_OPTIONAL = '1';
 // Nor the payment, email and SMS services, even when .env has real keys for them.
 process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_SECRET = process.env.EMAIL_USER = process.env.EMAIL_PASSWORD = process.env.MSG91_AUTH_KEY = '';
 process.env.ADMIN_EMAIL = 'admin@example.com';
@@ -43,6 +45,7 @@ after(async () => {
   await client.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
   await client.end();
   rmSync(uploads, { recursive: true, force: true });
+  rmSync(`${uploads}-documents`, { recursive: true, force: true });
 });
 
 /** A browser-like client that remembers its session cookie. */
