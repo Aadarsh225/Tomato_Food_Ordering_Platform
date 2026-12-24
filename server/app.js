@@ -20,6 +20,7 @@ import { myDataRoutes } from './my-data.js';
 import { kitchenRoutes } from './kitchen.js';
 import { uploadDir } from './menu.js';
 import { orderRoutes } from './orders.js';
+import { lunchPlanRoutes } from './lunch-plans.js';
 import { partnerRoutes } from './partners.js';
 import { passwordResetRoutes } from './password-reset.js';
 import { loginCodeRoutes } from './login-codes.js';
@@ -89,6 +90,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/chat', chatRoutes);
   app.use('/api/favourites', favouriteRoutes);
   app.use('/api/orders', orderRoutes);
+  app.use('/api/lunch-plans', requireRole('customer'), lunchPlanRoutes);
   app.use('/api/groups', groupRoutes);
   app.use('/api/wallet', walletRoutes);
   app.use('/api/support', supportRoutes);

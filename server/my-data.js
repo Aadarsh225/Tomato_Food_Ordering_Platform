@@ -15,6 +15,8 @@ const PARTS = {
            FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.customer_id = $1 ORDER BY o.id`,
   reviews: `SELECT v.order_id, r.name AS restaurant, v.rating, v.agent_rating, v.comment, v.photos, v.created_at
             FROM reviews v JOIN orders o ON o.id = v.order_id JOIN restaurants r ON r.id = v.restaurant_id WHERE o.customer_id = $1 ORDER BY v.created_at`,
+  lunch_plans: `SELECT r.name AS restaurant, m.name AS dish, p.quantity, p.weekdays, p.deliver_at, p.paused, p.created_at
+                FROM lunch_plans p JOIN restaurants r ON r.id = p.restaurant_id JOIN menu_items m ON m.id = p.menu_item_id WHERE p.customer_id = $1 ORDER BY p.id`,
   wallet: 'SELECT amount, kind, order_id, created_at FROM wallet_entries WHERE user_id = $1 ORDER BY id',
   table_bookings: `SELECT r.name AS restaurant, b.starts_at, b.guests, b.note, b.status FROM table_bookings b JOIN restaurants r ON r.id = b.restaurant_id
                    WHERE b.customer_id = $1 ORDER BY b.id`,

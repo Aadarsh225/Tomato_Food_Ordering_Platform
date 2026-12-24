@@ -87,6 +87,8 @@ export function startDispatch() {
   const check = async () => {
     try { await passOnExpiredOffers(); } catch (err) { console.error('Could not pass on expired offers:', err.message); }
     try { await announceDueOrders(); } catch (err) { console.error('Could not check booked orders:', err.message); }
+    // Loaded here, not imported at the top: lunch plans need orders.js, which needs auth.js, which needs this file.
+    try { await (await import('./lunch-plans.js')).placeLunches(); } catch (err) { console.error('Could not place lunch orders:', err.message); }
     try { await learnNow(); } catch (err) { console.error('Could not work out delivery times:', err.message); }
     try { await checkPapers(goOffline); } catch (err) { console.error('Could not check agents\' documents:', err.message); }
     try { await remindToRate(); } catch (err) { console.error('Could not send rating reminders:', err.message); }

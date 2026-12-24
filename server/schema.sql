@@ -646,3 +646,22 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS allergies TEXT[] NOT NULL DEFAULT '{}
 -- It replaces Day 73's order-to-door time, which mixed in how far away customers lived; that is worked out again within 10 minutes.
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS learned_kitchen INTEGER;
 ALTER TABLE restaurants DROP COLUMN IF EXISTS learned_eta;
+
+-- Day 76: a daily lunch plan. On its weekdays, two hours before lunch, Tomato books the dish for that time and pays from the wallet.
+CREATE TABLE IF NOT EXISTS lunch_plans (
+  id            SERIAL PRIMARY KEY,
+  customer_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  menu_item_id  INTEGER NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+  quantity      SMALLINT NOT NULL DEFAULT 1 CHECK (quantity BETWEEN 1 AND 5),
+  address_id    INTEGER NOT NULL REFERENCES addresses(id) ON DELETE CASCADE,
+  weekdays      SMALLINT[] NOT NULL CHECK (cardinality(weekdays) BETWEEN 1 AND 7 AND weekdays <@ ARRAY[1,2,3,4,5,6,7]::SMALLINT[]),
+  deliver_at    TIME NOT NULL,
+  paused        BOOLEAN NOT NULL DEFAULT FALSE,
+  skip_on       DATE,
+  last_run_on   DATE,
+  last_order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+  last_error    TEXT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS lunch_plans_customer ON lunch_plans (customer_id);

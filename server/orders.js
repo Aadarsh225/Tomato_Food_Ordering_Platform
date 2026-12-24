@@ -81,6 +81,19 @@ function readRecipient(value) {
 }
 
 orderRoutes.post('/', async (req, res) => {
+  const { id, group } = await placeOrder(req.user.id, req.body);
+  notifyChange(req.user.id);
+  if (group) await tellGroupItWasOrdered(group, req.user);
+  planRoute(id);
+  res.status(201).json({ id });
+});
+
+/**
+ * Places a customer's order after checking everything at checkout again. Also used for daily lunch plans.
+ * The same requestId gives back the same order. Returns the order ID, and the group order it completed, if any.
+ */
+export async function placeOrder(customerId, body = {}, now = Date.now()) {
+  const req = { user: { id: customerId }, body };
   const { addressId, paymentMethod, requestId, total } = req.body ?? {};
   const note = text(req.body?.note);
   if (typeof requestId !== 'string' || !/^[a-f0-9]{32}$/.test(requestId)) throw new HttpError(400, 'Refresh the page and try again.');
@@ -115,7 +128,7 @@ orderRoutes.post('/', async (req, res) => {
     if (bill.coupon_error) throw new HttpError(409, bill.coupon_error);
     if (bill.total !== total) throw new HttpError(409, `The total has changed to ₹${bill.total}. Check the bill and order again.`);
 
-    const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant);
+    const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant, now);
 
     // Paid online, the order waits for the payment before the restaurant sees it.
     const isCovered = bill.total === 0;
@@ -148,11 +161,8 @@ orderRoutes.post('/', async (req, res) => {
     group = await linkGroupOrder(db, req.body.groupToken, req.user.id, order.id);
     return order.id;
   });
-  notifyChange(req.user.id);
-  if (group) await tellGroupItWasOrdered(group, req.user);
-  planRoute(id);
-  res.status(201).json({ id });
-});
+  return { id, group };
+}
 
 const orderSelect = `
   SELECT o.id, o.status, o.pickup, o.no_cutlery, o.waiting_since, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.deal_discount, o.deal_text, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,

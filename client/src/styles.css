@@ -840,3 +840,12 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .activity .details-text { overflow-wrap: anywhere; }
 .activity-search { align-items: flex-end; }
 .closed-day { align-items: flex-end; }
+
+/* Daily lunch plans on the account page */
+.lunch-plans ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+.lunch-plan { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.lunch-plan p { margin: .2rem 0; }
+.lunch-plan .row { flex-wrap: wrap; gap: .5rem 1rem; margin-top: .5rem; }
+.lunch-form { display: grid; gap: 1rem; min-width: 0; }
+.lunch-form select { max-width: 100%; }
+.lunch-form .checkbox { width: auto; }
