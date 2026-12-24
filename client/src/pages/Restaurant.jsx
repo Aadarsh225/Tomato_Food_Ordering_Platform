@@ -1,8 +1,8 @@
-import { ArrowLeft, BadgePercent, Clock, Leaf, MapPin, Search, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, BadgePercent, Clock, Leaf, MapPin, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { DishBadges, DishNote, HYGIENE_LABELS, QuantityControl, VegMark, closedText, hoursText, servedText } from '../Bits.jsx';
+import { DishBadges, DishNote, HYGIENE_LABELS, allergensIn, QuantityControl, VegMark, closedText, hoursText, servedText } from '../Bits.jsx';
 import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
 import { GroupNote, StartGroup } from './Group.jsx';
@@ -70,6 +70,7 @@ export function MenuItem({ item, restaurant, from }) {
   // stock_left is null when the dish has no daily limit.
   const gone = item.stock_left !== null && item.stock_left <= 0;
   const canOrder = restaurant.taking_orders && item.is_available && item.served_now && !gone;
+  const avoid = allergensIn(item.tags, useAuth().user?.allergies);
   return (
     <li className={item.is_available && !gone ? 'dish' : 'dish soldout'}>
       <div>
@@ -86,6 +87,7 @@ export function MenuItem({ item, restaurant, from }) {
         {orderedText(item.ordered_recently) && <p className="ordered">{orderedText(item.ordered_recently)}</p>}
         <p>{item.description}</p>
         <DishNote tags={item.tags} calories={item.calories} />
+        {avoid.length > 0 && <p className="allergy-warning"><TriangleAlert size={16} aria-hidden /> {t('Contains {list}, which you are allergic to', { list: avoid.map((a) => t(a)).join(', ') })}</p>}
         {!item.is_available && <strong>Sold out</strong>}
         {item.is_available && gone && <strong>{t('Sold out for today')}</strong>}
         {canOrder && item.stock_left <= 5 && item.stock_left !== null && <p className="ordered">{t('Only {n} left today', { n: item.stock_left })}</p>}

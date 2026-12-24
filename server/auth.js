@@ -46,7 +46,9 @@ export async function startSession(req, res, userId) {
   res.cookie(COOKIE, token, { ...cookieOptions(req), expires });
 }
 
-export const publicUser = ({ id, name, email, phone, role, status, vehicle, city, restaurant_id: restaurantId }) => ({ id, name, email, phone, role, status, vehicle, city, ...(restaurantId && { restaurant_id: restaurantId }) });
+export const publicUser = ({ id, name, email, phone, role, status, vehicle, city, restaurant_id: restaurantId, allergies }) => ({
+  id, name, email, phone, role, status, vehicle, city, ...(restaurantId && { restaurant_id: restaurantId }), ...(allergies?.length && { allergies }),
+});
 
 /** The user for a request's session, or null. Only the token's hash is stored. */
 export async function findUser(req) {
@@ -238,13 +240,24 @@ authRoutes.post('/delete-account', async (req, res) => {
     }
     await db.query(
       `UPDATE users SET name = 'Deleted user', email = 'deleted-' || id || '@deleted.invalid', phone = '', password_hash = $2, status = 'blocked',
-         lat = NULL, lng = NULL, city = NULL, gold_until = NULL, invite_code = NULL, profile_public = false, deleted_at = now() WHERE id = $1`,
+         lat = NULL, lng = NULL, city = NULL, gold_until = NULL, invite_code = NULL, profile_public = false, allergies = '{}', deleted_at = now() WHERE id = $1`,
       [req.user.id, await hashPassword(randomBytes(32).toString('hex'))],
     );
   });
   accountFailures.clear(key);
   notifyAccount(req.user.id);
   res.clearCookie(COOKIE, cookieOptions(req));
+  res.status(204).end();
+});
+
+const ALLERGENS = ['nuts', 'dairy', 'gluten'];
+/** A customer's allergies, from the allergen tags restaurants put on dishes. */
+authRoutes.put('/allergies', async (req, res) => {
+  if (req.user?.role !== 'customer') throw new HttpError(403, 'Your account does not have access to this.');
+  const { allergies } = req.body ?? {};
+  if (!Array.isArray(allergies) || !allergies.every((a) => ALLERGENS.includes(a))) throw new HttpError(400, 'Choose from nuts, dairy and gluten.');
+  await query('UPDATE users SET allergies = $1 WHERE id = $2', [ALLERGENS.filter((a) => allergies.includes(a)), req.user.id]);
+  notifyAccount(req.user.id);
   res.status(204).end();
 });
 

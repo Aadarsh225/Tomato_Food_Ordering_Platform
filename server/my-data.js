@@ -7,7 +7,7 @@ export const myDataRoutes = Router();
 
 // Everything Tomato keeps about a customer, as one file they can download.
 const PARTS = {
-  profile: 'SELECT id, name, email, phone, city, created_at, gold_until, invite_code, profile_public FROM users WHERE id = $1',
+  profile: 'SELECT id, name, email, phone, city, created_at, gold_until, invite_code, profile_public, allergies FROM users WHERE id = $1',
   addresses: 'SELECT label, line, area, directions, lat, lng FROM addresses WHERE user_id = $1 ORDER BY id',
   favourites: 'SELECT r.name AS restaurant FROM favourites f JOIN restaurants r ON r.id = f.restaurant_id WHERE f.user_id = $1 ORDER BY r.name',
   orders: `SELECT o.id, o.created_at, r.name AS restaurant, o.status, o.pickup, o.address, o.area, o.directions, o.instructions, o.note, o.recipient_name, o.recipient_phone,

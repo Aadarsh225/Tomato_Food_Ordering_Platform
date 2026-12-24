@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import Addresses from '../Addresses.jsx';
 import { api } from '../api.js';
 import { Field } from '../AuthForm.jsx';
-import { Bill, Checkbox, INSTRUCTIONS, clock, dayOf } from '../Bits.jsx';
+import { Bill, Checkbox, INSTRUCTIONS, allergensIn, clock, dayOf } from '../Bits.jsx';
+import { useAuth } from '../auth.jsx';
 import { choicesText, lineKey, toOrder, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
@@ -78,10 +79,15 @@ export default function Checkout() {
   }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const { user } = useAuth();
+  const [allergyOk, setAllergyOk] = useState(false);
 
   if (!cart.items.length) {
     return <div className="notice"><Heading>{t('Your cart is empty')}</Heading><Link className="button" to="/">{t('Browse restaurants')}</Link></div>;
   }
+
+  // Dishes in the bill with an allergen this customer avoids. The bill's tags come from the menu now, not from when the cart was filled.
+  const risky = (lastBill?.lines ?? []).filter((l) => allergensIn(l.tags, user?.allergies).length > 0);
 
   async function placeOrder() {
     setBusy(true);
@@ -175,8 +181,15 @@ export default function Checkout() {
           {lastBill ? <Bill bill={lastBill} /> : !billError && <p role="status">Working out your bill…</p>}
           {(error || billError) && <p className="error" role="alert">{error || billError}</p>}
           {needsCart && <p>Something in your cart needs attention. <Link to="/cart">Review cart</Link></p>}
+          {risky.length > 0 && (
+            <div className="allergy-warning box" role="alert">
+              <p><strong>{t('Check before ordering')}</strong></p>
+              <ul>{risky.map((l) => <li key={l.index}>{t('{name} contains {list}', { name: l.name, list: allergensIn(l.tags, user?.allergies).map((a) => t(a)).join(', ') })}</li>)}</ul>
+              <Checkbox label={t('I know, and want to order it anyway')} checked={allergyOk} onChange={(e) => setAllergyOk(e.target.checked)} />
+            </div>
+          )}
           {!addressId && !pickup && <p>Save a delivery address to continue.</p>}
-          <button className="button wide" disabled={busy || !bill || (!addressId && !pickup) || Boolean(needsCart)} onClick={placeOrder}>
+          <button className="button wide" disabled={busy || !bill || (!addressId && !pickup) || Boolean(needsCart) || (risky.length > 0 && !allergyOk)} onClick={placeOrder}>
             {busy ? 'Placing order…' : `${t('Place order')}${bill ? ` · ₹${bill.total}` : ''}`}
           </button>
         </aside>

@@ -129,7 +129,7 @@ export async function priceCart(db, body, address, customerId = null) {
   items.forEach((item, index) => {
     const dish = dishes.get(item.id);
     const line = priceItem(dish, item);
-    if (line && (dish.stock_left === null || wanted.get(item.id) <= dish.stock_left)) lines.push({ ...line, index, quantity: item.quantity });
+    if (line && (dish.stock_left === null || wanted.get(item.id) <= dish.stock_left)) lines.push({ ...line, tags: dish.tags, index, quantity: item.quantity });
     else {
       unavailable.push(index);
       if (line) only_left[index] = Math.max(dish.stock_left, 0);

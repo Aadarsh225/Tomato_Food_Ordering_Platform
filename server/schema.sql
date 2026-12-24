@@ -638,3 +638,6 @@ CREATE TABLE IF NOT EXISTS sponsor_events (
 
 -- Day 73: the delivery time worked out from the restaurant's recent orders, from order to door. NULL until there are enough; then it replaces eta_minutes.
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS learned_eta INTEGER, ADD COLUMN IF NOT EXISTS learned_from INTEGER;
+
+-- Day 74: what a customer is allergic to, from the dish tags. Dishes with these are flagged for them.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS allergies TEXT[] NOT NULL DEFAULT '{}';
