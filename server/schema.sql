@@ -665,3 +665,13 @@ CREATE TABLE IF NOT EXISTS lunch_plans (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS lunch_plans_customer ON lunch_plans (customer_id);
+
+-- Day 77: who in the kitchen did what: accepting, rejecting and readying orders, sold-out switches, busy and pause. The owner reads it.
+CREATE TABLE IF NOT EXISTS kitchen_activity (
+  id            SERIAL PRIMARY KEY,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  action        TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS kitchen_activity_restaurant ON kitchen_activity (restaurant_id, id);

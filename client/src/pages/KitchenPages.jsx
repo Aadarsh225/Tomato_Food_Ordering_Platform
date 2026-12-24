@@ -161,7 +161,23 @@ export function KitchenAccount() {
           <TeamEditor path="/kitchen/staff" empty="No staff logins yet." addTitle="Add a staff login" addLabel="Add staff" />
         </section>
       )}
+      {isOwner && <StaffActivity />}
     </>
+  );
+}
+
+/** Who in the kitchen did what in the last 30 days: orders, sold-out switches, busy and pause. */
+function StaffActivity() {
+  const { data, error } = useLoad('/kitchen/activity');
+  return (
+    <section className="staff-activity">
+      <h2>Kitchen activity</h2>
+      <p>Who accepted, rejected and readied orders, marked dishes sold out, or set the kitchen busy or paused, in the last 30 days.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      {data && (data.length
+        ? <ul className="lines">{data.map((a) => <li key={a.id}><span className="grow">{a.action}<br /><small>{a.by_name}{a.by_owner && ' (owner)'}</small></span><small>{formatTime(a.created_at)}</small></li>)}</ul>
+        : <p>Nothing yet.</p>)}
+    </section>
   );
 }
 
