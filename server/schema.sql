@@ -675,3 +675,6 @@ CREATE TABLE IF NOT EXISTS kitchen_activity (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS kitchen_activity_restaurant ON kitchen_activity (restaurant_id, id);
+
+-- Day 78: how the emergency alert reached staff away from Tomato: text message, email, or neither.
+ALTER TABLE help_alerts ADD COLUMN IF NOT EXISTS sent_outside TEXT;

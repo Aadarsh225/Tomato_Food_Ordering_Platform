@@ -16,6 +16,7 @@ function Alert({ alert: a, reload }) {
         {a.agent_phone && <a className="button" href={`tel:${a.agent_phone}`}>Call {a.agent_phone}</a>}
         {a.lat !== null ? <a className="button secondary" href={mapLink(a)} target="_blank" rel="noreferrer">See where they are</a> : <span>Their location is not known.</span>}
       </p>
+      {a.sent_outside && <p><small>{a.sent_outside}</small></p>}
       <form className="row" onSubmit={(e) => { e.preventDefault(); run(async () => { await api(`/admin/alerts/${a.id}/close`, { method: 'POST', body: { note } }); await reload(); }); }}>
         <input aria-label={`What was done for ${a.agent_name}`} placeholder="What was done" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} required />
         <button className="button secondary" disabled={busy || !note.trim()}>Mark handled</button>

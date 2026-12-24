@@ -18,7 +18,7 @@ process.env.PEAK_PAY = '0';
 // Agents can work without uploading papers, except in the tests about papers.
 process.env.AGENT_DOCUMENTS_OPTIONAL = '1';
 // Nor the payment, email and SMS services, even when .env has real keys for them.
-process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_SECRET = process.env.EMAIL_USER = process.env.EMAIL_PASSWORD = process.env.MSG91_AUTH_KEY = '';
+process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_SECRET = process.env.EMAIL_USER = process.env.EMAIL_PASSWORD = process.env.MSG91_AUTH_KEY = process.env.MSG91_ALERT_TEMPLATE_ID = '';
 process.env.ADMIN_EMAIL = 'admin@example.com';
 process.env.ADMIN_PASSWORD = 'admin-test-password';
 const { createApp, prepareDatabase } = await import('./app.js');

@@ -79,7 +79,7 @@ export async function startFakeSms() {
     return reply(200, { type: 'success', message: 'sent' });
   });
   const port = await listen(server);
-  Object.assign(process.env, { MSG91_AUTH_KEY: 'test-sms-key', MSG91_TEMPLATE_ID: 'test-template', MSG91_API: `http://127.0.0.1:${port}` });
+  Object.assign(process.env, { MSG91_AUTH_KEY: 'test-sms-key', MSG91_TEMPLATE_ID: 'test-template', MSG91_ALERT_TEMPLATE_ID: 'test-alert-template', MSG91_API: `http://127.0.0.1:${port}` });
   fake.close = () => { server.close(); server.closeAllConnections(); };
   return fake;
 }

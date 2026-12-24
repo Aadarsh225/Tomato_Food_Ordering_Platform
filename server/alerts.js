@@ -3,7 +3,9 @@ import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
+import { mailIsSetUp, sendMail } from './mail.js';
 import { ACTIVE } from './order-actions.js';
+import { alertTextsOn, sendAlertTexts } from './sms.js';
 
 // Anywhere on Earth: in an emergency the place matters more than whether it is inside a city Tomato serves.
 const isPlace = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
@@ -34,13 +36,42 @@ export async function askForHelp(agent, body) {
     [agent.id, orderId, ...place],
   );
   if (made.is_new) {
-    const { rows: staff } = await query("SELECT id FROM users WHERE role IN ('admin', 'support') AND status = 'active'");
+    const { rows: staff } = await query("SELECT id, email, phone FROM users WHERE role IN ('admin', 'support') AND status = 'active'");
     for (const { id } of staff) {
       notifyUser(id, { title: `${agent.name} needs help`, body: `A delivery agent pressed the emergency button${orderId ? ` during order #${orderId}` : ''}. Call them now.`, url: '/admin' });
     }
+    // Not awaited: the agent's phone gets its answer at once, whatever the text and email services do.
+    tellStaffOutside(made.id, agent, orderId, place, staff).catch((err) => console.error('Could not send the emergency alert:', err.message));
   }
   notifyChange();
   return made;
+}
+
+/**
+ * Reaches staff who are not looking at Tomato: a text message to every admin and support phone, or, when texts are
+ * not set up or fail, an email to each of them. What was sent is saved on the alert, for the admin page.
+ */
+export async function tellStaffOutside(alertId, agent, orderId, [lat, lng], staff) {
+  const phones = [...new Set(staff.map((s) => s.phone).filter((p) => /^[6-9]\d{9}$/.test(p)))];
+  const place = lat == null ? 'not known' : `${Number(lat).toFixed(5)},${Number(lng).toFixed(5)}`;
+  let sent;
+  if (alertTextsOn() && phones.length && await sendAlertTexts(phones, { name: agent.name, phone: agent.phone || 'none', place })) {
+    sent = `Texted to ${phones.length} staff ${phones.length === 1 ? 'phone' : 'phones'}.`;
+  }
+  const emails = [...new Set(staff.map((s) => s.email))];
+  if (!sent && mailIsSetUp() && emails.length) {
+    const map = lat == null ? 'Their location is not known.' : `Where they are: https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
+    const results = await Promise.allSettled(emails.map((to) => sendMail({
+      to,
+      subject: `Emergency: ${agent.name} needs help`,
+      text: `${agent.name}, a Tomato delivery agent, pressed the emergency button${orderId ? ` during order #${orderId}` : ''}.\n\nCall them now: ${agent.phone || 'no number saved'}\n${map}\n\nMark it handled on the admin page once they are safe.`,
+    })));
+    const ok = results.filter((r) => r.status === 'fulfilled').length;
+    if (ok) sent = `${alertTextsOn() ? 'The text message failed, so it was emailed' : 'Emailed'} to ${ok} staff.`;
+  }
+  sent ??= alertTextsOn() || mailIsSetUp() ? 'The text message and email both failed. Only staff with Tomato open were told.' : 'No text messages or email are set up. Only staff with Tomato open were told.';
+  await query('UPDATE help_alerts SET sent_outside = $2 WHERE id = $1', [alertId, sent]);
+  notifyChange();
 }
 
 /** The agent says they are safe. */
@@ -55,7 +86,7 @@ export const adminAlertRoutes = Router();
 
 adminAlertRoutes.get('/', async (req, res) => {
   const { rows } = await query(
-    `SELECT h.id, h.order_id, h.lat, h.lng, h.created_at, u.id AS agent_id, u.name AS agent_name, u.phone AS agent_phone
+    `SELECT h.id, h.order_id, h.lat, h.lng, h.created_at, h.sent_outside, u.id AS agent_id, u.name AS agent_name, u.phone AS agent_phone
      FROM help_alerts h JOIN users u ON u.id = h.agent_id WHERE h.closed_at IS NULL ORDER BY h.created_at`,
   );
   res.json(rows);
