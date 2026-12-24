@@ -12,7 +12,7 @@ import { COD_REFUSAL_LIMIT, ITEMS, LATE_CREDIT, addEvent, cancelOrder, lockOrder
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
 import { MAX_TIP, availableDishes, priceCart, priceItem, readItems } from './pricing.js';
 import { orderToRate, requireRateable, saveReview } from './reviews.js';
-import { BASE_ETA, CLOSED_DATES, ETA, OPEN_NOW, openSlots, readSlot } from './schedule.js';
+import { CLOSED_DATES, ETA, OPEN_NOW, openSlots, orderEta, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
 import { addEntry, lockCustomer, walletBalance } from './wallet.js';
 
@@ -157,7 +157,7 @@ orderRoutes.post('/', async (req, res) => {
 const orderSelect = `
   SELECT o.id, o.status, o.pickup, o.no_cutlery, o.waiting_since, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.note, o.payment_method, o.payment_status, o.gateway, o.subtotal, o.deal_discount, o.deal_text, o.discount, o.gold_discount, o.gold_saved, o.wallet_used,
     o.distance_km, o.delivery_fee, o.fees, o.tax, o.tip, o.tip_after, o.total, o.items_refund, o.coupon_code, o.rescued_from, o.delivery_code, o.cancel_reason, o.created_at, o.restaurant_id,
-    r.name AS restaurant_name, r.image AS restaurant_image, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng, ${BASE_ETA} AS eta_minutes, o.ready_by, o.scheduled_for, o.promised_by, ${LATE_CREDIT} AS late_credit,
+    r.name AS restaurant_name, r.image AS restaurant_image, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng, ${orderEta('o')} AS eta_minutes, o.ready_by, o.scheduled_for, o.promised_by, ${LATE_CREDIT} AS late_credit,
     (SELECT w.amount FROM wallet_entries w WHERE w.order_id = o.id AND w.kind = 'late') AS late_refund,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,
     ${ITEMS}, ${unreadBy('customer')},

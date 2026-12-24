@@ -636,8 +636,13 @@ CREATE TABLE IF NOT EXISTS sponsor_events (
   PRIMARY KEY (sponsorship_id, kind, viewer)
 );
 
--- Day 73: the delivery time worked out from the restaurant's recent orders, from order to door. NULL until there are enough; then it replaces eta_minutes.
-ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS learned_eta INTEGER, ADD COLUMN IF NOT EXISTS learned_from INTEGER;
+-- Day 73: how many recent orders the learned time below came from.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS learned_from INTEGER;
 
 -- Day 74: what a customer is allergic to, from the dish tags. Dishes with these are flagged for them.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS allergies TEXT[] NOT NULL DEFAULT '{}';
+
+-- Day 75: the kitchen's own time, from order placed to picked up, learned from recent orders. Riding time is added per customer's distance.
+-- It replaces Day 73's order-to-door time, which mixed in how far away customers lived; that is worked out again within 10 minutes.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS learned_kitchen INTEGER;
+ALTER TABLE restaurants DROP COLUMN IF EXISTS learned_eta;

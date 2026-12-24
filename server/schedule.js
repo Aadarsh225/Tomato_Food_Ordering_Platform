@@ -28,10 +28,18 @@ export const IN_HOURS = "(r.is_open AND open_at(r.opens_at, r.closes_at, (now() 
 /** The restaurant's coming closed days as YYYY-MM-DD, for a query on `r`. */
 export const CLOSED_DATES = "array(SELECT to_char(d, 'YYYY-MM-DD') FROM unnest(r.closed_dates) d WHERE d >= (now() AT TIME ZONE 'Asia/Kolkata')::date ORDER BY d) AS closed_dates"
 export const OPEN_NOW = `(${IN_HOURS} AND NOT coalesce(r.paused_until > now(), false))`;
-/** The delivery time, with the minutes a busy kitchen has added. */
-/** The usual delivery time: learned from recent orders when there are enough, else the one the restaurant set. Needs the restaurant as `r`. */
-export const BASE_ETA = 'coalesce(r.learned_eta, r.eta_minutes)';
-export const ETA = `${BASE_ETA} + CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END AS eta_minutes`;
+/** Riding minutes for one straight-line km: roads are about 1.3 times longer, at about 20 km/h. The order page uses the same. */
+export const RIDE_MINUTES_PER_KM = 3.9;
+/** The ride assumed when the customer's place is not known, and inside the time a restaurant sets for itself. */
+export const TYPICAL_RIDE = Math.round(3 * RIDE_MINUTES_PER_KM);
+export const rideMinutes = (km) => (km === null || km === undefined ? TYPICAL_RIDE : Math.round(km * RIDE_MINUTES_PER_KM));
+/** Kitchen time, from order placed to picked up: learned from recent orders, else the restaurant's set delivery time less a typical ride. Needs `r`. */
+export const KITCHEN = `greatest(5, coalesce(r.learned_kitchen, r.eta_minutes - ${TYPICAL_RIDE}))`;
+const BUSY = 'CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END';
+/** The delivery time for a typical distance, and the kitchen part alone, both with a busy kitchen's extra minutes. */
+export const ETA = `${KITCHEN} + ${BUSY} + ${TYPICAL_RIDE} AS eta_minutes, ${KITCHEN} + ${BUSY} AS kitchen_minutes`;
+/** The usual time for the order `o`: the kitchen's, plus the ride for its distance unless it is takeaway. Needs `r`. */
+export const orderEta = (o) => `${KITCHEN} + CASE WHEN ${o}.pickup THEN 0 ELSE round(coalesce(${o}.distance_km, 3) * ${RIDE_MINUTES_PER_KM})::int END`;
 /** When a paused restaurant takes orders again, or null. */
 export const PAUSED_UNTIL = 'CASE WHEN r.paused_until > now() THEN r.paused_until END AS paused_until';
 /** Opening hours as `HH:MM`, for a query on `r`. */

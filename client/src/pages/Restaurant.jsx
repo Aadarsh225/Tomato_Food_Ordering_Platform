@@ -8,7 +8,7 @@ import { BookTable } from './Dining.jsx';
 import { GroupNote, StartGroup } from './Group.jsx';
 import { useAuth } from '../auth.jsx';
 import { FavouriteButton, useFavourites } from '../Favourites.jsx';
-import { cityName, distanceKm, formatKm, hasPin } from '../geo.js';
+import { cityName, distanceKm, etaAt, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
 import { Rating, Review } from '../Ratings.jsx';
@@ -204,7 +204,7 @@ export default function Restaurant() {
           <p>{r.cuisines}</p>
           <p className="meta">
             <Rating value={r.rating} count={r.rating_count} />
-            <span><Clock size={15} aria-hidden /> {t('{n} min', { n: r.eta_minutes })}</span>
+            <span><Clock size={15} aria-hidden /> {t('{n} min', { n: etaAt(r, km) })}</span>
             <span><MapPin size={15} aria-hidden /> {r.area}{km !== null && `, ${formatKm(km)} away`}</span>
             <span>{t('₹{n} for two', { n: r.cost_for_two })}</span>
             {r.opens_at !== r.closes_at && <span>{hoursText(r)}</span>}

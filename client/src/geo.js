@@ -21,6 +21,9 @@ export function distanceKm(a, b) {
 
 export const MINUTES_PER_KM = 3; // About 20 km/h, allowing for traffic and signals
 
+/** A restaurant's delivery time to a place `km` away in a straight line (roads are about 1.3 times longer); the server's typical one without it. */
+export const etaAt = (r, km) => (km == null || r.kitchen_minutes == null ? r.eta_minutes : r.kitchen_minutes + Math.round(km * 1.3 * MINUTES_PER_KM));
+
 export const formatKm = (km) => (km < 0.95 ? `${Math.max(1, Math.round(km * 10)) * 100} m` : `${km.toFixed(1)} km`);
 
 /** Asks the browser where this device is. Rejects with a message that can be shown as it is. */

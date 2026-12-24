@@ -28,9 +28,11 @@ test('a busy kitchen adds minutes to its delivery time for an hour', async () =>
   for (const minutes of [5, -10, '10', 30]) assert.equal((await kitchen('PUT', '/kitchen/busy', { minutes })).status, 400, String(minutes));
   assert.equal((await customer('PUT', '/kitchen/busy', { minutes: 10 })).status, 403);
 
+  const quoted = async () => (await customer('POST', '/orders/quote', { restaurantId, items, addressId })).data.restaurant.eta_minutes;
+  const usual = await quoted();
   assert.equal((await kitchen('PUT', '/kitchen/busy', { minutes: 20 })).status, 204);
   assert.equal((await forno()).eta_minutes, eta + 20);
-  assert.equal((await customer('POST', '/orders/quote', { restaurantId, items, addressId })).data.restaurant.eta_minutes, eta + 20);
+  assert.equal(await quoted(), usual + 20);
   const { restaurant } = (await kitchen('GET', '/kitchen')).data;
   assert.equal(restaurant.busy_minutes, 20);
   assert.ok(new Date(restaurant.busy_until) - Date.now() > 55 * 60_000);

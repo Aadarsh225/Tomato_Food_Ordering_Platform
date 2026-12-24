@@ -4,7 +4,7 @@ import { HttpError } from './errors.js';
 import { distanceKm, readPin } from './geo.js';
 import { notifyChange, sendLocation } from './live.js';
 import { ACTIVE } from './order-actions.js';
-import { BASE_ETA } from './schedule.js';
+import { orderEta } from './schedule.js';
 import { describeStep, findRoute } from './routing.js';
 
 /**
@@ -89,7 +89,7 @@ const round = (n) => Math.round(n * 1000) / 1000;
 export const sharedTrackingRoutes = Router();
 sharedTrackingRoutes.get('/:token', async (req, res) => {
   const { rows: [o] } = await query(
-    `SELECT o.id, o.status, o.created_at, o.ready_by, o.scheduled_for, o.distance_km, r.name AS restaurant_name, ${BASE_ETA} AS eta_minutes
+    `SELECT o.id, o.status, o.created_at, o.ready_by, o.scheduled_for, o.distance_km, r.name AS restaurant_name, ${orderEta('o')} AS eta_minutes
      FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.share_token = $1`,
     [String(req.params.token)],
   );

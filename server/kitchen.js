@@ -23,7 +23,7 @@ const TODAY = "(o.delivered_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TI
 
 kitchenRoutes.use(requireRole('restaurant'));
 kitchenRoutes.use(async (req, res, next) => {
-  const { rows: [restaurant] } = await query(`SELECT r.id, r.name, r.area, r.image, r.pure_veg, r.is_open, r.eta_minutes AS set_eta, r.learned_eta, r.learned_from, ${OPEN_NOW} AS is_open_now, ${HOURS}, ${PAUSED_UNTIL},
+  const { rows: [restaurant] } = await query(`SELECT r.id, r.name, r.area, r.image, r.pure_veg, r.is_open, r.eta_minutes AS set_eta, r.learned_kitchen, r.learned_from, ${OPEN_NOW} AS is_open_now, ${HOURS}, ${PAUSED_UNTIL},
     CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END AS busy_minutes, CASE WHEN r.busy_until > now() THEN r.busy_until END AS busy_until
     FROM restaurants r WHERE r.owner_id = $1 OR r.id = $2`, [req.user.id, req.user.restaurant_id]);
   if (!restaurant) throw new HttpError(403, 'Your account is not linked to a restaurant.');

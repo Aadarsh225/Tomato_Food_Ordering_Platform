@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useFavourites } from '../Favourites.jsx';
-import { cityName, distanceKm, hasPin } from '../geo.js';
+import { cityName, distanceKm, etaAt, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import HomeShelves, { Shelf } from '../HomeShelves.jsx';
 import { PlaceSelect, usePlace } from '../place.jsx';
@@ -269,7 +269,7 @@ export default function Home() {
   const cuisines = [...new Set([...here.flatMap(cuisinesOf), cuisine])].filter(Boolean).sort();
   const shown = (restaurants ?? [])
     .filter((r) => r.city === places.city && (!cuisine || cuisinesOf(r).includes(cuisine)) && (!veg || r.pure_veg) && (!open || r.is_open) && (!onlyFavourites || favourites.ids.has(r.id)))
-    .map((r) => ({ ...r, km: distanceKm(places.place, r) }))
+    .map((r) => { const km = distanceKm(places.place, r); return { ...r, km, eta_minutes: etaAt(r, km) }; })
     .sort(Object.hasOwn(sorts, sort) ? sorts[sort] : () => 0);
   const topRated = shown.filter((r) => r.is_open && r.rating >= 4).sort(sorts.rating).slice(0, 8);
   // Paid placement: always labelled on the card, and open ones only, so the top of the page is somewhere you can order.

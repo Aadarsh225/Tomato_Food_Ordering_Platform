@@ -158,7 +158,9 @@ export default function KitchenOrders() {
           : r.paused_until ? `Paused until ${clock(r.paused_until)}. Customers can book for later`
             : r.is_open_now ? 'Open for orders' : `Closed until ${formatHour(r.opens_at)}. Customers can book for later`}</span>
         <span>Hours <strong>{hoursText(r)}</strong></span>
-        <span title={r.learned_eta ? `From your last ${r.learned_from} delivered orders. You set ${r.set_eta} min.` : 'As set. Once 5 orders are delivered, it is worked out from how long they really took.'}>Delivery time <strong>{r.learned_eta ?? r.set_eta} min</strong>{r.learned_eta && <small> from your last {r.learned_from} orders</small>}</span>
+        {r.learned_kitchen
+          ? <span title={`From order to pickup, over your last ${r.learned_from} delivered orders. Customers also see the riding time to their address. You set ${r.set_eta} min in all.`}>Kitchen time <strong>{r.learned_kitchen} min</strong><small> from your last {r.learned_from} orders, plus riding time</small></span>
+          : <span title="As set, for a typical 3 km. Once 5 orders are delivered, your kitchen time is worked out from how long they really took, and the ride is added by each customer's distance.">Delivery time <strong>{r.set_eta} min</strong></span>}
         <span>Delivered today <strong>{today.orders}</strong></span>
         {today.sales !== undefined && <span>Food sales today <strong>₹{today.sales}</strong></span>}
       </p>

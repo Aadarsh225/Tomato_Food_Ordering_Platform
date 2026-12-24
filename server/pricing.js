@@ -3,7 +3,7 @@ import { DEAL, dealDiscount } from './deals.js';
 import { cityName, cityOf, distanceKm } from './geo.js';
 import { isId, readInt, text } from './input.js';
 import { MENU_COLUMNS, SERVED_NOW } from './menu.js';
-import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL, isLateNight } from './schedule.js';
+import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL, isLateNight, rideMinutes } from './schedule.js';
 import { walletBalance } from './wallet.js';
 
 // For trips up to NEARBY_KM. Each further kilometre, or part of one, adds PER_KM to both.
@@ -111,6 +111,8 @@ export async function priceCart(db, body, address, customerId = null) {
   const km = distanceKm(address, { lat, lng });
   // Rounded first, so the fee always agrees with the distance shown.
   const distance_km = km === null ? null : Math.round(km * 10) / 10;
+  // This customer's own time: the kitchen's, plus the ride to their door. It is what the on-time promise holds to.
+  restaurant.eta_minutes = restaurant.kitchen_minutes + (pickup ? 0 : rideMinutes(distance_km));
   const [from, to] = [cityOf({ lat, lng }), cityOf(address)];
   if (from && to && from !== to) {
     throw new HttpError(409, `${restaurant.name} is in ${cityName(from)}, and this address is in ${cityName(to)}. Choose a restaurant in ${cityName(to)}.`);
