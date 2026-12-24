@@ -85,7 +85,7 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
 
 /** A restaurant's menu with its editing tools. `base` is the API the user may use: '/admin' or '/kitchen'. */
 /** canEdit false leaves only the sold-out switches, for kitchen staff. */
-export default function MenuEditor({ restaurant: r, base, addTo, reload, canEdit = true }) {
+export default function MenuEditor({ restaurant: r, base, addTo, comboTo, reload, canEdit = true }) {
   // What is being edited: 'new' for a new dish, or a dish ID.
   const [editing, setEditing] = useState(null);
   const action = useAction();
@@ -100,9 +100,14 @@ export default function MenuEditor({ restaurant: r, base, addTo, reload, canEdit
 
   return (
     <>
-      {editing === 'new'
-        ? <DishForm {...form} onSave={save(addTo, 'POST')} />
-        : canEdit && <button className="button" onClick={() => setEditing('new')}>Add dish</button>}
+      {editing === 'new' && <DishForm {...form} onSave={save(addTo, 'POST')} />}
+      {editing === 'combo' && <ComboForm menu={r.menu} onSave={save(comboTo, 'POST')} onClose={close} />}
+      {canEdit && editing !== 'new' && editing !== 'combo' && (
+        <div className="row">
+          <button className="button" onClick={() => setEditing('new')}>Add dish</button>
+          {comboTo && <button className="button secondary" onClick={() => setEditing('combo')}>Make a combo</button>}
+        </div>
+      )}
       {action.error && <p className="error" role="alert">{action.error}</p>}
       {r.menu.length === 0 && editing !== 'new' && <p>{canEdit ? 'No dishes yet. Customers see an empty menu until you add one.' : 'No dishes yet.'}</p>}
       {categories.map((category) => (
@@ -114,9 +119,9 @@ export default function MenuEditor({ restaurant: r, base, addTo, reload, canEdit
               : (
                 <li key={item.id}>
                   {item.image ? <img src={item.image} alt="" width="640" height="480" loading="lazy" /> : <span className="no-photo">No photo</span>}
-                  <span className="grow"><VegMark isVeg={item.is_veg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
+                  <span className="grow"><VegMark isVeg={item.is_veg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.combo_parts, item.combo_of && `worth ₹${item.combo_worth}`, item.combo_of && !item.parts_ready && 'hidden from customers while a dish in it is sold out, not served now, or has a daily stock', item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
                   <span className="item-actions">
-                    {canEdit && <button className="link" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item.id)}>Edit</button>}
+                    {canEdit && !item.combo_of && <button className="link" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item.id)}>Edit</button>}
                     <button className="link" disabled={action.busy} onClick={() => setAvailable(item)}>{item.is_available ? 'Mark sold out' : 'Mark available'}</button>
                     {canEdit && <button className="link danger" disabled={action.busy} aria-label={`Delete ${item.name}`} onClick={() => remove(item)}>Delete</button>}
                   </span>
@@ -126,5 +131,42 @@ export default function MenuEditor({ restaurant: r, base, addTo, reload, canEdit
         </section>
       ))}
     </>
+  );
+}
+
+/** Makes a combo from 2 to 4 dishes of the menu. Each dish counts at its lowest price; the combo must cost less. */
+function ComboForm({ menu, onSave, onClose }) {
+  const dishes = menu.filter((d) => !d.combo_of && d.daily_stock === null);
+  const [chosen, setChosen] = useState(['', '', '', '']);
+  const { busy, error, run } = useAction();
+  const ids = chosen.filter(Boolean).map(Number);
+  const worth = ids.reduce((sum, id) => sum + dishes.find((d) => d.id === id).price, 0);
+  const pick = (i, value) => setChosen((list) => list.map((v, j) => (j === i ? value : v)));
+  const submit = (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    run(() => onSave({ name: form.get('name'), dishIds: ids, price: Number(form.get('price')) }));
+  };
+  return (
+    <form className="edit-form" onSubmit={submit}>
+      <h3>Make a combo</h3>
+      <Field label="Combo name" name="name" minLength={2} maxLength={80} placeholder="For example, Pizza meal for one" />
+      {chosen.map((value, i) => (
+        <label className="field" key={i}>
+          <span>{`Dish ${i + 1}${i > 1 ? ' (optional)' : ''}`}</span>
+          <select value={value} required={i < 2} onChange={(e) => pick(i, e.target.value)}>
+            <option value="">{i < 2 ? 'Choose a dish' : 'None'}</option>
+            {dishes.filter((d) => d.id === Number(value) || !ids.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{d.name}, ₹{d.price}</option>)}
+          </select>
+        </label>
+      ))}
+      <Field label="Combo price (₹)" name="price" type="number" min={1} max={Math.max(worth - 1, 1)} hint={ids.length >= 2 ? `The dishes cost ₹${worth} on their own; the combo must cost less` : 'Choose at least two dishes'} />
+      <p><small>Dishes with a daily stock cannot be in a combo. The combo is hidden from customers while any of its dishes is sold out.</small></p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="row">
+        <button className="button" disabled={busy || ids.length < 2}>Save combo</button>
+        <button type="button" className="link" onClick={onClose}>Cancel</button>
+      </div>
+    </form>
   );
 }

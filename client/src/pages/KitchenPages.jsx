@@ -19,7 +19,7 @@ export function KitchenMenu() {
       {error && <p className="error" role="alert">{error}</p>}
       {!r && !error && <p role="status">Loading menu…</p>}
       {r && isOwner && <DealForm restaurant={r} reload={reload} />}
-      {r && <MenuEditor restaurant={r} base="/kitchen" addTo="/kitchen/items" reload={reload} canEdit={isOwner} />}
+      {r && <MenuEditor restaurant={r} base="/kitchen" addTo="/kitchen/items" comboTo="/kitchen/combos" reload={reload} canEdit={isOwner} />}
     </>
   );
 }

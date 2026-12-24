@@ -678,3 +678,6 @@ CREATE INDEX IF NOT EXISTS kitchen_activity_restaurant ON kitchen_activity (rest
 
 -- Day 78: how the emergency alert reached staff away from Tomato: text message, email, or neither.
 ALTER TABLE help_alerts ADD COLUMN IF NOT EXISTS sent_outside TEXT;
+
+-- Day 79: a combo is a dish made of 2 to 4 of the restaurant's other dishes, in this order, at one lower price.
+ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS combo_of INTEGER[] CHECK (cardinality(combo_of) BETWEEN 2 AND 4);

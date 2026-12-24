@@ -2,7 +2,7 @@ import { HttpError } from './errors.js';
 import { DEAL, dealDiscount } from './deals.js';
 import { cityName, cityOf, distanceKm } from './geo.js';
 import { isId, readInt, text } from './input.js';
-import { MENU_COLUMNS, SERVED_NOW } from './menu.js';
+import { MENU_COLUMNS, PARTS_READY, SERVED_NOW } from './menu.js';
 import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL, isLateNight, rideMinutes } from './schedule.js';
 import { walletBalance } from './wallet.js';
 
@@ -60,7 +60,8 @@ export function priceItem(dish, { size, addons }) {
   const extras = addons.map((name) => dish.addons.find((a) => a.name === name));
   if (extras.includes(undefined)) return null;
   return {
-    id: dish.id, name: dish.name, is_veg: dish.is_veg, size: chosen?.name ?? null, addons,
+    // A combo names its dishes, so the bill, the kitchen and the invoice all show what is in it.
+    id: dish.id, name: dish.combo_of ? `${dish.name} (${dish.combo_parts})` : dish.name, is_veg: dish.is_veg, size: chosen?.name ?? null, addons,
     price: (chosen?.price ?? dish.price) + extras.reduce((sum, a) => sum + a.price, 0),
   };
 }
@@ -68,7 +69,7 @@ export function priceItem(dish, { size, addons }) {
 /** A restaurant's available dishes by ID. */
 export async function availableDishes(db, restaurantId, ids) {
   const { rows } = await db.query(
-    `SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 AND is_available AND ${SERVED_NOW} AND id = ANY($2::int[])`,
+    `SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 AND is_available AND ${SERVED_NOW} AND ${PARTS_READY} AND id = ANY($2::int[])`,
     [restaurantId, ids],
   );
   return new Map(rows.map((dish) => [dish.id, dish]));

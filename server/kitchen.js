@@ -8,7 +8,7 @@ import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, readInt, readText, text } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
-import { MENU_COLUMNS, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
+import { MENU_COLUMNS, addCombo, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { ITEMS, KITCHEN_MESSAGES, MAX_CODE_ATTEMPTS, REJECT_REASONS, addEvent, cancelOrder, completeDelivery, lockOrder, requireDue } from './order-actions.js';
 import { COMMISSION_PERCENT } from './pricing.js';
 import { reviewsOf } from './reviews.js';
@@ -324,6 +324,7 @@ kitchenRoutes.put('/deal', async (req, res) => {
 kitchenRoutes.post('/photos', receivePhoto);
 
 kitchenRoutes.post('/items', async (req, res) => res.status(201).json(await addDish(req.restaurant.id, req.body)));
+kitchenRoutes.post('/combos', async (req, res) => res.status(201).json(await addCombo(req.restaurant.id, req.body)));
 
 kitchenRoutes.put('/items/:id', async (req, res) => {
   await saveDish(req.params.id, req.body, req.restaurant.id);

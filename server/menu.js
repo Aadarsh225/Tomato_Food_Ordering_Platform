@@ -67,9 +67,21 @@ export const STOCK_LEFT = `CASE WHEN daily_stock IS NOT NULL THEN daily_stock - 
     AND (o.created_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date)::int END`;
 const isTime = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
+// A combo is a dish made of 2 to 4 others (combo_of). These work out, for a query on `menu_items`, what follows from its dishes.
+const PARTS = 'FROM menu_items p WHERE p.id = ANY(menu_items.combo_of)';
+/** True unless it is a combo with a dish that is missing, switched off, not served now, or has a daily stock (combos leave stock alone). */
+export const PARTS_READY = `(menu_items.combo_of IS NULL OR (SELECT count(*) ${PARTS} AND p.is_available AND p.daily_stock IS NULL
+  AND open_at(p.served_from, p.served_until, (now() AT TIME ZONE 'Asia/Kolkata')::time)) = cardinality(menu_items.combo_of))`;
+const COMBO_IS_VEG = `CASE WHEN combo_of IS NULL THEN is_veg ELSE NOT EXISTS (SELECT 1 ${PARTS} AND NOT p.is_veg) END`;
+// A combo carries what any of its dishes contains, and spicy, so allergy warnings still work; it is healthy only if all of them are.
+const COMBO_TAGS = `CASE WHEN combo_of IS NULL THEN tags ELSE array(SELECT DISTINCT t FROM menu_items p, unnest(p.tags) t WHERE p.id = ANY(menu_items.combo_of)
+  AND (t <> 'healthy' OR NOT EXISTS (SELECT 1 ${PARTS} AND NOT 'healthy' = ANY(p.tags))) ORDER BY t) END`;
+
 /** The columns of a dish that its restaurant's menu shows. */
-export const MENU_COLUMNS = `id, category, name, description, price, image, is_veg, is_bestseller, is_available,
-  coalesce(sizes, '[]') AS sizes, coalesce(addons, '[]') AS addons, tags, calories,
+export const MENU_COLUMNS = `id, category, name, description, price, image, ${COMBO_IS_VEG} AS is_veg, is_bestseller, is_available,
+  coalesce(sizes, '[]') AS sizes, coalesce(addons, '[]') AS addons, ${COMBO_TAGS} AS tags, calories, combo_of,
+  (SELECT string_agg(p.name, ' + ' ORDER BY array_position(menu_items.combo_of, p.id)) ${PARTS}) AS combo_parts,
+  (SELECT sum(p.price)::int ${PARTS}) AS combo_worth, ${PARTS_READY} AS parts_ready,
   to_char(served_from, 'HH24:MI') AS served_from, to_char(served_until, 'HH24:MI') AS served_until, ${SERVED_NOW} AS served_now,
   daily_stock, ${STOCK_LEFT} AS stock_left`;
 
@@ -124,6 +136,27 @@ function readItem(body, restaurant) {
 
 const dishNotFound = () => new HttpError(404, 'Dish not found.');
 
+/** A combo: 2 to 4 different dishes of the restaurant, at one price below what they cost on their own. */
+export const addCombo = (restaurantId, body) => transaction(async (db) => {
+  const restaurant = await lockRestaurant(db, restaurantId);
+  const name = readText(body?.name, 'a name for the combo', 2, 80);
+  const ids = body?.dishIds;
+  if (!Array.isArray(ids) || ids.length < 2 || ids.length > 4 || !ids.every(isId) || new Set(ids).size !== ids.length) throw new HttpError(400, 'Choose 2 to 4 different dishes.');
+  const price = readInt(body?.price, 'The combo price', 1, 100_000);
+  const { rows: parts } = await db.query('SELECT id, name, price, image, is_veg, daily_stock, combo_of FROM menu_items WHERE restaurant_id = $1 AND id = ANY($2::int[])', [restaurant.id, ids]);
+  if (parts.length !== ids.length || parts.some((p) => p.combo_of)) throw new HttpError(400, 'Choose dishes from your menu, not other combos.');
+  const stocked = parts.find((p) => p.daily_stock !== null);
+  if (stocked) throw new HttpError(400, `${stocked.name} has a daily stock, so it cannot be in a combo.`);
+  const worth = parts.reduce((sum, p) => sum + p.price, 0);
+  if (price >= worth) throw new HttpError(400, `The dishes cost ₹${worth} on their own, so the combo must cost less.`);
+  const ordered = ids.map((id) => parts.find((p) => p.id === Number(id)));
+  const { rows: [made] } = await db.query(
+    `INSERT INTO menu_items (restaurant_id, category, name, price, image, is_veg, combo_of) VALUES ($1, 'Combos', $2, $3, $4, $5, $6) RETURNING id`,
+    [restaurant.id, name, price, ordered.find((p) => p.image)?.image ?? null, parts.every((p) => p.is_veg), ordered.map((p) => p.id)],
+  );
+  return made;
+});
+
 export const addDish = (restaurantId, body) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, restaurantId);
   const { rows } = await db.query(
@@ -136,8 +169,9 @@ export const addDish = (restaurantId, body) => transaction(async (db) => {
 
 export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
   if (!isId(id)) throw dishNotFound();
-  const { rows: [item] } = await db.query('SELECT restaurant_id FROM menu_items WHERE id = $1', [id]);
+  const { rows: [item] } = await db.query('SELECT restaurant_id, combo_of FROM menu_items WHERE id = $1', [id]);
   if (!item || (onlyIn && item.restaurant_id !== onlyIn)) throw dishNotFound();
+  if (item.combo_of) throw new HttpError(400, 'A combo cannot be edited. Delete it and make a new one.');
   const restaurant = await lockRestaurant(db, item.restaurant_id);
   await db.query(
     `UPDATE menu_items SET category = $1, name = $2, description = $3, price = $4, image = $5,

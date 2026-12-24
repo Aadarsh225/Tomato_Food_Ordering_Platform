@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId } from './input.js';
-import { DISH_TAGS, MENU_COLUMNS, STOCK_LEFT } from './menu.js';
+import { DISH_TAGS, MENU_COLUMNS, PARTS_READY, STOCK_LEFT } from './menu.js';
 import { DEAL } from './deals.js';
 import { citySql } from './geo.js';
 import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
@@ -111,7 +111,7 @@ restaurantRoutes.get('/dishes', async (req, res) => {
   const { rows } = await query(
     `SELECT menu_items.*, ${dishRating}, r.name AS restaurant_name, r.area AS restaurant_area, ${citySql('r.lat', 'r.lng')} AS city, ${ETA}, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders
      FROM (SELECT ${MENU_COLUMNS}, restaurant_id FROM menu_items) menu_items JOIN restaurants r ON r.id = menu_items.restaurant_id
-     WHERE menu_items.is_available AND ${hasAllWords("concat_ws(' ', menu_items.name, menu_items.category)")}
+     WHERE menu_items.is_available AND menu_items.parts_ready AND ${hasAllWords("concat_ws(' ', menu_items.name, menu_items.category)")}
        AND (NOT $2 OR menu_items.is_veg) AND menu_items.tags @> $3::text[] AND NOT menu_items.tags && $4::text[]
      ORDER BY ${OPEN_NOW} DESC,
        (SELECT coalesce(sum(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
@@ -166,7 +166,7 @@ restaurantRoutes.get('/:id/suggestions', async (req, res) => {
   const inCart = String(req.query.items ?? '').split(',').filter(isId).slice(0, 30).map(Number);
   const { rows } = await query(
     `SELECT ${MENU_COLUMNS} FROM menu_items
-     WHERE restaurant_id = $1 AND is_available AND coalesce(${STOCK_LEFT} > 0, true) AND (sizes IS NULL OR jsonb_array_length(sizes) = 0) AND id <> ALL($2::int[])
+     WHERE restaurant_id = $1 AND is_available AND ${PARTS_READY} AND coalesce(${STOCK_LEFT} > 0, true) AND (sizes IS NULL OR jsonb_array_length(sizes) = 0) AND id <> ALL($2::int[])
        AND lower(category) NOT IN (SELECT lower(c.category) FROM menu_items c WHERE c.id = ANY($2::int[]))
      ORDER BY (SELECT coalesce(sum(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
                WHERE oi.menu_item_id = menu_items.id AND o.status NOT IN ('cancelled', 'awaiting_payment') AND o.created_at > now() - interval '30 days') DESC,
@@ -186,7 +186,8 @@ restaurantRoutes.get('/:id', async (req, res) => {
       `SELECT ${MENU_COLUMNS}, ${dishRating},
          (SELECT coalesce(sum(oi.quantity), 0)::int FROM order_items oi JOIN orders o ON o.id = oi.order_id
           WHERE oi.menu_item_id = menu_items.id AND o.status NOT IN ('cancelled', 'awaiting_payment') AND o.created_at > now() - interval '30 days') AS ordered_recently
-       FROM menu_items WHERE restaurant_id = $1 ORDER BY id`,
+       -- Combos come first, and only while every dish in them can be ordered.
+       FROM menu_items WHERE restaurant_id = $1 AND ${PARTS_READY} ORDER BY combo_of IS NULL, id`,
       [req.params.id],
     ),
     query(

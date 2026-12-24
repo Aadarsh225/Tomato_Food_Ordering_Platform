@@ -849,3 +849,8 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .lunch-form { display: grid; gap: 1rem; min-width: 0; }
 .lunch-form select { max-width: 100%; }
 .lunch-form .checkbox { width: auto; }
+
+/* Combos on the menu */
+.dish .price s { color: var(--muted); font-weight: 400; }
+.dish .saving { color: var(--leaf); font-weight: 600; font-size: .9em; }
+.combo-parts { font-weight: 600; }

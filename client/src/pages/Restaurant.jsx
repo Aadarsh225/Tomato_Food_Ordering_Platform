@@ -82,7 +82,8 @@ export function MenuItem({ item, restaurant, from }) {
         </p>
         <h3>{item.name}</h3>
         {from}
-        <p className="price">{item.sizes.length > 0 && 'From '}₹{item.price}</p>
+        <p className="price">{item.sizes.length > 0 && 'From '}₹{item.price}{item.combo_of && <> <s>₹{item.combo_worth}</s> <span className="saving">{t('Save ₹{n}', { n: item.combo_worth - item.price })}</span></>}</p>
+        {item.combo_of && <p className="combo-parts">{item.combo_parts}</p>}
         {item.rating !== null && <p><Rating value={item.rating} count={item.rating_count} /></p>}
         {orderedText(item.ordered_recently) && <p className="ordered">{orderedText(item.ordered_recently)}</p>}
         <p>{item.description}</p>
@@ -101,7 +102,7 @@ export function MenuItem({ item, restaurant, from }) {
         {choosing && <ChooseDish item={item} onAdd={(choice) => add(restaurant, choice)} onClose={() => setChoosing(false)} />}
         {canOrder && !hasChoices && (quantityOf(key) > 0
           ? <QuantityControl lineKey={key} name={item.name} />
-          : <button className="button secondary" aria-label={t('Add {name}', { name: item.name })} onClick={() => add(restaurant, item)}>{t('Add')}</button>)}
+          : <button className="button secondary" aria-label={t('Add {name}', { name: item.name })} onClick={() => add(restaurant, item.combo_of ? { ...item, name: `${item.name} (${item.combo_parts})` } : item)}>{t('Add')}</button>)}
       </div>
       {item.image && <img src={item.image} alt="" width="640" height="480" loading="lazy" />}
     </li>
