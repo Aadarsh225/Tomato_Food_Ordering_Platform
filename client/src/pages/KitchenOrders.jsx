@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../api.js';
 import { CallLink, clock, formatHour, formatSlot, hoursText, todayInIndia } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
@@ -54,12 +55,36 @@ function NewOrderActions({ order: o, reasons, busy, act }) {
   );
 }
 
-function Order({ order: o, reasons, now, reload }) {
+// Remembered on this device only, as the printer belongs to it.
+const AUTO_PRINT = 'tomato.kitchen-autoprint';
+const autoPrintIsOn = () => { try { return localStorage.getItem(AUTO_PRINT) === '1'; } catch { return false; } };
+
+/** The kitchen order ticket: what to cook, and by when. Never the customer's address or phone. Shown only when printing. */
+function PrintTicket({ order: o, restaurant }) {
+  // Straight inside <body>, so printing can leave out everything else.
+  return createPortal(
+    <div className="print-ticket">
+      <p>{restaurant}</p>
+      <h2>KOT #{o.id}</h2>
+      <p><strong>{o.pickup ? `Takeaway for ${o.customer_name}` : `Delivery for ${o.customer_name}`}</strong></p>
+      {o.scheduled_for && <p>Deliver at {formatSlot(o.scheduled_for)}</p>}
+      {o.ready_by && <p>Ready by <strong>{clock(o.ready_by)}</strong></p>}
+      <ul>{o.items.filter((i) => i.ran_out !== 'removed').map((i) => <li key={i.id}><strong>{i.quantity} ×</strong> {i.name}</li>)}</ul>
+      {o.no_cutlery && <p><strong>No cutlery</strong></p>}
+      {o.note && <p>Note: {o.note}</p>}
+      <p><small>Printed {clock(new Date())}</small></p>
+    </div>,
+    document.body,
+  );
+}
+
+function Order({ order: o, reasons, now, reload, onPrint }) {
   const { busy, error, run } = useAction();
   const act = async (action, body) => {
-    await run(() => api(`/kitchen/orders/${o.id}/${action}`, { method: 'POST', body }));
+    const done = await run(() => api(`/kitchen/orders/${o.id}/${action}`, { method: 'POST', body }));
     // Also after a failure: it usually means the order has changed.
     await reload();
+    if (done && action === 'accept' && autoPrintIsOn()) onPrint(o.id);
   };
   const age = Math.max(0, minutesBetween(o.created_at, now));
   const isNew = ['placed', 'confirmed'].includes(o.status);
@@ -86,6 +111,7 @@ function Order({ order: o, reasons, now, reload }) {
       </ul>
       {o.no_cutlery && <p className="note">No cutlery, please</p>}
       {o.note && <p className="note">Note: {o.note}</p>}
+      {!isNew && <button className="link" aria-label={`Print ticket for order ${o.id}`} onClick={() => onPrint(o.id)}>Print ticket</button>}
       {error && <p className="error" role="alert">{error}</p>}
       {isNew && <NewOrderActions order={o} reasons={reasons} busy={busy} act={act} />}
       {!isNew && !o.pickup && <p>{o.agent_name ? `${o.agent_name} will collect this order.` : 'Finding a delivery agent.'}</p>}
@@ -139,6 +165,19 @@ export default function KitchenOrders() {
   const { data, error, reload } = useLoad('/kitchen');
   const now = useNow();
   const opening = useAction();
+  const [printId, setPrintId] = useState(null);
+  const [autoPrint, setAutoPrint] = useState(autoPrintIsOn);
+  const printing = data?.orders.find((o) => o.id === printId);
+  const canPrint = Boolean(printing);
+  // Once per request: the list reloads on its own, and that must not print again.
+  useEffect(() => {
+    if (!canPrint) return undefined;
+    const done = () => setPrintId(null);
+    window.addEventListener('afterprint', done);
+    window.print();
+    return () => window.removeEventListener('afterprint', done);
+  }, [printId, canPrint]);
+  const switchAutoPrint = (on) => { setAutoPrint(on); try { localStorage.setItem(AUTO_PRINT, on ? '1' : '0'); } catch { /* only for this visit */ } };
   if (!data) return <><Heading>Orders</Heading>{error ? <p className="error" role="alert">{error}</p> : <p role="status">Loading orders…</p>}</>;
 
   const { restaurant: r, orders, today, rejectReasons, isOwner } = data;
@@ -165,6 +204,7 @@ export default function KitchenOrders() {
         {today.sales !== undefined && <span>Food sales today <strong>₹{today.sales}</strong></span>}
       </p>
       {r.is_open && <BusyControls restaurant={r} reload={reload} />}
+      <label className="checkbox auto-print"><input type="checkbox" checked={autoPrint} onChange={(e) => switchAutoPrint(e.target.checked)} /> Print a ticket when I accept an order (on this device)</label>
       {(opening.error || error) && <p className="error" role="alert">{opening.error || error}</p>}
       <div className="board">
         {columns.map(([title, belongs, empty]) => {
@@ -174,11 +214,12 @@ export default function KitchenOrders() {
             <section key={title}>
               <h2>{title}{list.length > 0 && ` (${list.length})`}</h2>
               {list.length === 0 && <p className="empty">{empty}</p>}
-              <ul className="jobs">{list.map((o) => <Order key={o.id} order={o} reasons={rejectReasons} now={now} reload={reload} />)}</ul>
+              <ul className="jobs">{list.map((o) => <Order key={o.id} order={o} reasons={rejectReasons} now={now} reload={reload} onPrint={setPrintId} />)}</ul>
             </section>
           );
         })}
       </div>
+      {printing && <PrintTicket order={printing} restaurant={r.name} />}
     </>
   );
 }

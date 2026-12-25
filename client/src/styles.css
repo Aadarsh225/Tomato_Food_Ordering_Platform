@@ -515,7 +515,15 @@ p.map { display: grid; place-items: center; }
 @media print {
   .topbar, .toasts, .ask, .no-print { display: none; }
   .invoice { max-width: none; }
+  /* A kitchen ticket prints alone, sized for an 80 mm receipt printer. */
+  body:has(> .print-ticket) > :not(.print-ticket) { display: none; }
+  .print-ticket { width: 72mm; color: #000; font: 12pt/1.35 system-ui, sans-serif; }
+  .print-ticket h2 { margin: .2rem 0; font-size: 18pt; }
+  .print-ticket ul { margin: .6rem 0; padding: .5rem 0; list-style: none; border-block: 1px dashed #000; }
+  .print-ticket li { padding-block: .15rem; font-size: 13pt; }
 }
+@media screen { .print-ticket { display: none; } }
+.auto-print { width: auto; margin-block: .5rem 1rem; }
 
 .shelf { margin-bottom: 2rem; }
 .shelf ul { display: flex; gap: 1.1rem; padding: 4px 4px .8rem; margin-inline: -4px; overflow-x: auto; list-style: none; scroll-snap-type: x proximity; scroll-padding-inline: 4px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
