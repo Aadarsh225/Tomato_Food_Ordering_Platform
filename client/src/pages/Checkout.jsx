@@ -177,7 +177,7 @@ export default function Checkout() {
         </div>
         <aside className="panel">
           <h2>{cart.restaurantName}</h2>
-          <ul className="summary">{cart.items.map((item) => <li key={lineKey(item)}>{item.quantity} × {item.name}{choicesText(item) && ` (${choicesText(item)})`}</li>)}</ul>
+          <ul className="summary">{cart.items.map((item) => <li key={lineKey(item)}>{item.quantity} × {item.name}{choicesText(item) && ` (${choicesText(item)})`}{item.note?.trim() && <><br /><small>{t('Note')}: {item.note.trim()}</small></>}</li>)}</ul>
           {lastBill ? <Bill bill={lastBill} /> : !billError && <p role="status">Working out your bill…</p>}
           {(error || billError) && <p className="error" role="alert">{error || billError}</p>}
           {needsCart && <p>Something in your cart needs attention. <Link to="/cart">Review cart</Link></p>}

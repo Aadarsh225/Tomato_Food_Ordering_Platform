@@ -866,3 +866,9 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 /* Refund abuse warnings for support and admins */
 .risk-warning { display: flex; gap: .5rem; align-items: flex-start; padding: .7rem .9rem; border: 1px solid var(--warn); border-radius: 12px; color: var(--ink); background: var(--soft); }
 .risk-warning svg { flex: none; margin-top: .15rem; color: var(--warn); }
+
+/* Day 84: a note for the kitchen on one dish. */
+.lines li:has(> .dish-note) { flex-wrap: wrap; }
+.lines .dish-note { flex-basis: 100%; margin-left: 1.6rem; font-size: .9rem; }
+input.dish-note { width: calc(100% - 1.6rem); padding: .35rem .5rem; }
+.dish-note-text { display: block; font-size: 1rem; }

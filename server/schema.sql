@@ -684,3 +684,6 @@ ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS combo_of INTEGER[] CHECK (cardin
 
 -- Day 83: when an admin last cleared a customer's refund flag. Refunds and complaints are counted from then.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS risk_cleared_at TIMESTAMPTZ;
+
+-- Day 84: a short note for the kitchen on one ordered dish, such as "less spicy".
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS note TEXT;

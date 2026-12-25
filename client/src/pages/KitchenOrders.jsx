@@ -69,7 +69,7 @@ function PrintTicket({ order: o, restaurant }) {
       <p><strong>{o.pickup ? `Takeaway for ${o.customer_name}` : `Delivery for ${o.customer_name}`}</strong></p>
       {o.scheduled_for && <p>Deliver at {formatSlot(o.scheduled_for)}</p>}
       {o.ready_by && <p>Ready by <strong>{clock(o.ready_by)}</strong></p>}
-      <ul>{o.items.filter((i) => i.ran_out !== 'removed').map((i) => <li key={i.id}><strong>{i.quantity} ×</strong> {i.name}</li>)}</ul>
+      <ul>{o.items.filter((i) => i.ran_out !== 'removed').map((i) => <li key={i.id}><strong>{i.quantity} ×</strong> {i.name}{i.note && <><br />** {i.note} **</>}</li>)}</ul>
       {o.no_cutlery && <p><strong>No cutlery</strong></p>}
       {o.note && <p>Note: {o.note}</p>}
       <p><small>Printed {clock(new Date())}</small></p>
@@ -100,6 +100,7 @@ function Order({ order: o, reasons, now, reload, onPrint }) {
         {o.items.map((i) => (
           <li key={i.id}>
             {i.ran_out === 'removed' ? <s><strong>{i.quantity} ×</strong> {i.name}</s> : <><strong>{i.quantity} ×</strong> {i.name}</>}
+            {i.note && <strong className="dish-note-text">Note: {i.note}</strong>}
             {i.ran_out === 'waiting' && <small> Ran out. Waiting for {o.customer_name} to answer.</small>}
             {i.ran_out === 'removed' && <small> Ran out, removed</small>}
             {!i.ran_out && o.status !== 'ready' && (

@@ -20,7 +20,7 @@ export const KITCHEN_MESSAGES = {
 };
 
 /** SQL for an order's dishes. Each name includes its choices, as in "Margherita (Large, Olives)". */
-export const ITEMS = `(SELECT json_agg(json_build_object('id', i.id, 'dish_id', i.menu_item_id, 'dish', i.name, 'price', i.price, 'quantity', i.quantity, 'is_veg', i.is_veg, 'ran_out', i.ran_out,
+export const ITEMS = `(SELECT json_agg(json_build_object('id', i.id, 'dish_id', i.menu_item_id, 'dish', i.name, 'price', i.price, 'quantity', i.quantity, 'is_veg', i.is_veg, 'ran_out', i.ran_out, 'note', i.note,
     'name', i.name || coalesce(' (' || nullif(concat_ws(', ', i.size, nullif(array_to_string(i.addons, ', '), '')), '') || ')', '')) ORDER BY i.id)
   FROM order_items i WHERE i.order_id = o.id) AS items`;
 

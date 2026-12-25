@@ -3,6 +3,7 @@ import { api } from './api.js';
 
 const STORAGE_KEY = 'tomato-cart';
 export const MAX_QUANTITY = 20;
+export const MAX_DISH_NOTE = 80;
 // groupToken is set when the cart holds everyone's dishes from a group order.
 const emptyCart = { restaurantId: null, restaurantName: '', items: [], couponCode: '', groupToken: null };
 
@@ -66,6 +67,7 @@ export function CartProvider({ children }) {
     count: cart.items.reduce((sum, item) => sum + item.quantity, 0),
     quantityOf,
     setQuantity,
+    setNote: (key, note) => setCart((current) => ({ ...current, items: current.items.map((item) => (lineKey(item) === key ? { ...item, note } : item)) })),
     add,
     replace: (restaurant, items, groupToken = null) => setCart({ ...emptyCart, restaurantId: restaurant.id, restaurantName: restaurant.name, items, groupToken }),
     setCoupon: (couponCode) => setCart((current) => ({ ...current, couponCode })),
@@ -76,7 +78,7 @@ export function CartProvider({ children }) {
 
 export const toOrder = (cart) => ({
   restaurantId: cart.restaurantId,
-  items: cart.items.map(({ id, size, addons, quantity }) => ({ id, size, addons, quantity })),
+  items: cart.items.map(({ id, size, addons, quantity, note }) => ({ id, size, addons, quantity, note: note?.trim() || null })),
   couponCode: cart.couponCode,
   groupToken: cart.groupToken ?? undefined,
 });
@@ -85,7 +87,9 @@ export const toOrder = (cart) => ({
 export function useBill(cart, addressId, tip = 0, useWallet = false, scheduledFor = null, pickup = false) {
   const [result, setResult] = useState({});
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify({ ...toOrder(cart), addressId, tip, useWallet, scheduledFor, pickup });
+  const order = toOrder(cart);
+  // Notes do not change the price, so typing one does not fetch the bill again.
+  const key = JSON.stringify({ ...order, items: order.items.map(({ note, ...item }) => item), addressId, tip, useWallet, scheduledFor, pickup });
 
   useEffect(() => {
     if (!cart.items.length) return;

@@ -305,7 +305,7 @@ export function OrderDetails() {
             {o.items.map((i) => (
               <li key={i.id} className={i.ran_out ? 'ran-out' : undefined}>
                 <VegMark isVeg={i.is_veg} />
-                <span className="grow">{i.quantity} × {i.name}{i.ran_out && <><br /><small>{i.ran_out === 'removed' ? 'Ran out, refunded' : 'Ran out'}</small></>}</span>
+                <span className="grow">{i.quantity} × {i.name}{i.note && <><br /><small>{t('Note')}: {i.note}</small></>}{i.ran_out && <><br /><small>{i.ran_out === 'removed' ? 'Ran out, refunded' : 'Ran out'}</small></>}</span>
                 <span className="amount">₹{i.price * i.quantity}</span>
               </li>
             ))}

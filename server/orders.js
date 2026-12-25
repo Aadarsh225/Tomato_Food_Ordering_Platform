@@ -152,8 +152,8 @@ export async function placeOrder(customerId, body = {}, now = Date.now()) {
 
     for (const line of bill.lines) {
       await db.query(
-        'INSERT INTO order_items (order_id, menu_item_id, name, price, quantity, is_veg, size, addons) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-        [order.id, line.id, line.name, line.price, line.quantity, line.is_veg, line.size, line.addons],
+        'INSERT INTO order_items (order_id, menu_item_id, name, price, quantity, is_veg, size, addons, note) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+        [order.id, line.id, line.name, line.price, line.quantity, line.is_veg, line.size, line.addons, line.note],
       );
     }
     if (bill.wallet_used) await addEntry(db, req.user.id, -bill.wallet_used, 'order', order.id);
@@ -215,7 +215,7 @@ orderRoutes.get('/:id/again', async (req, res) => {
     ? await query('SELECT r.id, r.name FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1 AND o.customer_id = $2', [req.params.id, req.user.id])
     : { rows: [] };
   if (!order) throw new HttpError(404, 'Order not found.');
-  const { rows: ordered } = await query('SELECT menu_item_id, name, size, addons, quantity FROM order_items WHERE order_id = $1 ORDER BY id', [req.params.id]);
+  const { rows: ordered } = await query('SELECT menu_item_id, name, size, addons, quantity, note FROM order_items WHERE order_id = $1 ORDER BY id', [req.params.id]);
   const dishes = await availableDishes(pool, order.id, ordered.map((item) => item.menu_item_id).filter(Boolean));
   const items = [];
   const missing = [];

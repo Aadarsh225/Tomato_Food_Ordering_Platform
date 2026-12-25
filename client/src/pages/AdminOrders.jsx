@@ -112,7 +112,7 @@ function OrderCard({ order: o, agents, onAction }) {
         <h2>#{o.id} · {o.restaurant_name}</h2>
         <p>{formatTime(o.created_at)} · ₹{o.total + o.wallet_used} · {paymentMethod(o)}{o.payment_method === 'cod' && o.wallet_used > 0 && ` (₹${o.total} in cash)`}{o.payment_method === 'online' && paymentState[o.payment_status] && `, ${paymentState[o.payment_status]}`}{o.tip > 0 && ` · includes ₹${o.tip} tip`}</p>
         {o.scheduled_for && <p className="booked">Booked for {formatSlot(o.scheduled_for)}</p>}
-        <ul className="summary">{o.items.map((i) => <li key={i.id}>{i.quantity} × {i.name}</li>)}</ul>
+        <ul className="summary">{o.items.map((i) => <li key={i.id}>{i.quantity} × {i.name}{i.note && ` (note: ${i.note})`}</li>)}</ul>
         {o.note && <p>Note: {o.note}</p>}
       </div>
       <div>

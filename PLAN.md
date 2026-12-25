@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-All 83 days are complete. See the [README](README.md) to run the app.
+All 84 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -111,6 +111,7 @@ All 83 days are complete. See the [README](README.md) to run the app.
 | 81 | Kitchen order tickets | Each accepted order can print a receipt-width ticket with its dishes, ready-by time, note and no-cutlery, never the customer's address or phone; it can print on its own when an order is accepted |
 | 82 | Busy areas map for agents | Online agents see a shaded map and list of the areas of their city with the most orders in the last hour, counted by restaurant location in 1 km squares, never by customers' addresses |
 | 83 | Refund abuse checks | Customers with 3 or more refunds, or 3 or more complaints about dishes, in 60 days are flagged; support sees the history before refunding, and admins list flagged customers and clear a flag with a note |
+| 84 | Notes on each dish | Customers add a short note to a dish in the cart, such as "less spicy"; the kitchen sees it on the order and the printed ticket, and reordering keeps it |
 | Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included

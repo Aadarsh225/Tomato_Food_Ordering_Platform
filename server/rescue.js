@@ -78,8 +78,8 @@ rescueRoutes.post('/:id/claim', async (req, res) => {
         old.subtotal, old.subtotal - old.rescue_price, old.rescue_price, String(randomInt(10_000)).padStart(4, '0'), randomBytes(16).toString('hex'), last.status, old.id],
     );
     await db.query(
-      `INSERT INTO order_items (order_id, menu_item_id, name, price, quantity, is_veg, size, addons)
-       SELECT $1, menu_item_id, name, price, quantity, is_veg, size, addons FROM order_items WHERE order_id = $2`,
+      `INSERT INTO order_items (order_id, menu_item_id, name, price, quantity, is_veg, size, addons, note)
+       SELECT $1, menu_item_id, name, price, quantity, is_veg, size, addons, note FROM order_items WHERE order_id = $2`,
       [order.id, old.id],
     );
     await addEvent(db, order.id, last.status, 'Rescued from a cancelled order');

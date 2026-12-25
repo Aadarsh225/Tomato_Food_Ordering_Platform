@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { Bill, QuantityControl, VegMark, closedText } from '../Bits.jsx';
-import { choicesText, lineKey, useBill, useCart } from '../cart.jsx';
+import { MAX_DISH_NOTE, choicesText, lineKey, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { useLoad } from '../hooks.js';
 import { usePlace } from '../place.jsx';
@@ -78,6 +78,18 @@ function CompleteMeal({ cart }) {
   );
 }
 
+/** A short note for the kitchen about one dish, opened only when wanted. */
+function DishNote({ item }) {
+  const { setNote } = useCart();
+  const [open, setOpen] = useState(Boolean(item.note));
+  if (!open) return <button className="link dish-note" onClick={() => setOpen(true)}>{t('Add a note for the kitchen')}</button>;
+  return (
+    <input className="dish-note" autoFocus={!item.note} value={item.note ?? ''} maxLength={MAX_DISH_NOTE} placeholder={t('For example: less spicy, no onion')}
+      aria-label={t('Note for the kitchen about {name}', { name: item.name })}
+      onChange={(e) => setNote(lineKey(item), e.target.value)} onBlur={(e) => !e.target.value.trim() && (setNote(lineKey(item), ''), setOpen(false))} />
+  );
+}
+
 export default function Cart() {
   const { cart, setQuantity } = useCart();
   const { address } = usePlace();
@@ -111,6 +123,7 @@ export default function Cart() {
                 {soldOut.has(index)
                   ? <>{bill.only_left[index] > 0 && <button className="link" onClick={() => setQuantity(lineKey(item), bill.only_left[index])}>{t('Keep {n}', { n: bill.only_left[index] })}</button>}<button className="link danger" onClick={() => setQuantity(lineKey(item), 0)}>{t('Remove')}</button></>
                   : <><QuantityControl lineKey={lineKey(item)} name={item.name} /><span className="amount">₹{(currentPrice.get(index) ?? item.price) * item.quantity}</span></>}
+                {!cart.groupToken && <DishNote item={item} />}
               </li>
             ))}
           </ul>

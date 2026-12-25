@@ -33,6 +33,7 @@ export const deliveryFee = (km) => DELIVERY_FEE + distanceCharge(km);
 export const agentEarning = (km) => AGENT_EARNING + distanceCharge(km);
 
 const isOption = (value) => typeof value === 'string' && value.length > 0 && value.length <= 40;
+export const MAX_DISH_NOTE = 80;
 
 /** The ordered dishes with their choices. The same dish can appear again with other choices. */
 export function readItems(items) {
@@ -40,19 +41,22 @@ export function readItems(items) {
   if (items.length > MAX_LINES) throw new HttpError(400, `An order can have up to ${MAX_LINES} different dishes.`);
   const seen = new Set();
   return items.map((item) => {
-    const { id, size = null, addons = [], quantity } = item ?? {};
+    const { id, size = null, addons = [], quantity, note = null } = item ?? {};
     const valid = isId(id) && (size === null || isOption(size)) && Array.isArray(addons) && addons.length <= 10
       && addons.every(isOption) && new Set(addons).size === addons.length;
     const key = valid && JSON.stringify([Number(id), size, [...addons].sort()]);
     if (!valid || seen.has(key)) throw new HttpError(400, 'Your cart has an invalid dish.');
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) throw new HttpError(400, `Choose a quantity from 1 to ${MAX_QUANTITY}.`);
+    if (note !== null && typeof note !== 'string') throw new HttpError(400, 'Your cart has an invalid dish.');
+    const text = note?.replace(/\s+/g, ' ').trim() || null;
+    if (text?.length > MAX_DISH_NOTE) throw new HttpError(400, `A note for the kitchen can be up to ${MAX_DISH_NOTE} letters.`);
     seen.add(key);
-    return { id: Number(id), size, addons, quantity };
+    return { id: Number(id), size, addons, quantity, note: text };
   });
 }
 
 /** An ordered dish at its current price, or null when the dish or a choice is no longer offered. */
-export function priceItem(dish, { size, addons }) {
+export function priceItem(dish, { size, addons, note = null }) {
   if (!dish) return null;
   // A dish ordered without a size is the smallest one, which is the price the menu shows first.
   const chosen = size === null ? dish.sizes[0] : dish.sizes.find((s) => s.name === size);
@@ -61,7 +65,7 @@ export function priceItem(dish, { size, addons }) {
   if (extras.includes(undefined)) return null;
   return {
     // A combo names its dishes, so the bill, the kitchen and the invoice all show what is in it.
-    id: dish.id, name: dish.combo_of ? `${dish.name} (${dish.combo_parts})` : dish.name, is_veg: dish.is_veg, size: chosen?.name ?? null, addons,
+    id: dish.id, name: dish.combo_of ? `${dish.name} (${dish.combo_parts})` : dish.name, is_veg: dish.is_veg, size: chosen?.name ?? null, addons, note,
     price: (chosen?.price ?? dish.price) + extras.reduce((sum, a) => sum + a.price, 0),
   };
 }
