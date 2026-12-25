@@ -110,6 +110,23 @@ agentRoutes.put('/online', async (req, res) => {
 });
 
 /** The emergency button. Works online or offline, with or without a delivery. */
+/** Cells of 0.01 degrees, about 1.1 km, so a count never points at one place. The query rounds to 2 decimals to match. */
+const CELL = 0.01;
+/**
+ * Where orders came from in the last hour in the agent's city, so they can wait nearer to them: counted by where the
+ * restaurant is, as that is where agents pick up. Only counts per cell, each named after its restaurants' usual area.
+ */
+agentRoutes.get('/busy-areas', async (req, res) => {
+  const { rows } = await query(
+    `SELECT round(r.lat::numeric, 2)::float AS lat, round(r.lng::numeric, 2)::float AS lng, count(*)::int AS orders, mode() WITHIN GROUP (ORDER BY r.area) AS area
+     FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+     WHERE o.created_at > now() - interval '1 hour' AND o.status <> 'awaiting_payment' AND ${citySql('r.lat', 'r.lng')} = $1
+     GROUP BY 1, 2 ORDER BY orders DESC, area LIMIT 20`,
+    [req.user.city],
+  );
+  res.json({ cell: CELL, areas: rows });
+});
+
 agentRoutes.post('/help', async (req, res) => res.status(201).json(await askForHelp(req.user, req.body)));
 agentRoutes.post('/help/safe', async (req, res) => { await cancelHelp(req.user.id); res.status(204).end(); });
 

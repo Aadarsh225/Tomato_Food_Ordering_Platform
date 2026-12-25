@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { clock, formatSlot, formatTime, paymentText, statusLabels } from '../Bits.jsx';
 import { formatKm } from '../geo.js';
+import BusyAreas from '../BusyAreas.jsx';
 import Delivery from '../Delivery.jsx';
 import DemoPay from '../DemoPay.jsx';
 import Heading from '../Heading.jsx';
@@ -157,6 +158,7 @@ function Dashboard() {
           {online && <WaitingPlace position={position} busy={busy} act={act} />}
           {online && offers.length === 0 && <p role="status">No orders right now. New ones appear here on their own.</p>}
           <ul className="jobs">{offers.map((o) => <Offer key={o.id} offer={o} busy={busy} act={act} />)}</ul>
+          {online && <BusyAreas />}
         </section>
       )}
 
