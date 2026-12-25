@@ -862,3 +862,7 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .dish .price s { color: var(--muted); font-weight: 400; }
 .dish .saving { color: var(--leaf); font-weight: 600; font-size: .9em; }
 .combo-parts { font-weight: 600; }
+
+/* Refund abuse warnings for support and admins */
+.risk-warning { display: flex; gap: .5rem; align-items: flex-start; padding: .7rem .9rem; border: 1px solid var(--warn); border-radius: 12px; color: var(--ink); background: var(--soft); }
+.risk-warning svg { flex: none; margin-top: .15rem; color: var(--warn); }

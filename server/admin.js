@@ -19,7 +19,7 @@ import { isId, text } from './input.js';
 import { disconnectUser, notifyAccount, notifyChange } from './live.js';
 import { restaurantLoginRoutes } from './restaurant-logins.js';
 import { agentRating } from './reviews.js';
-import { adminSupportRoutes } from './support.js';
+import { adminSupportRoutes, customerRisk } from './support.js';
 
 export const adminRoutes = Router();
 // Support staff get only their pages; everything else is for admins.
@@ -83,17 +83,30 @@ adminRoutes.patch('/agents/:id', async (req, res) => {
   res.json(agent);
 });
 
+/** Customers, newest first. ?flagged=1 lists only those flagged for refunds. */
 adminRoutes.get('/customers', async (req, res) => {
   const q = text(req.query.q).slice(0, 80).toLowerCase();
   const { rows } = await query(
-    `SELECT u.id, u.name, u.email, u.phone, u.status, u.cod_refusals, u.cod_refusals >= ${COD_REFUSAL_LIMIT} AS cash_off, u.created_at, count(o.id)::int AS orders,
-       coalesce(sum(o.total + o.wallet_used) FILTER (WHERE o.status = 'delivered'), 0)::int AS spent
-     FROM users u LEFT JOIN orders o ON o.customer_id = u.id
-     WHERE u.role = 'customer' AND position($1 IN lower(concat_ws(' ', u.name, u.email, u.phone))) > 0
-     GROUP BY u.id ORDER BY u.id DESC LIMIT 100`,
-    [q],
+    `SELECT * FROM (
+       SELECT u.id, u.name, u.email, u.phone, u.status, u.cod_refusals, u.cod_refusals >= ${COD_REFUSAL_LIMIT} AS cash_off, u.created_at, count(o.id)::int AS orders,
+         coalesce(sum(o.total + o.wallet_used) FILTER (WHERE o.status = 'delivered'), 0)::int AS spent, ${customerRisk('u.id')} AS risk
+       FROM users u LEFT JOIN orders o ON o.customer_id = u.id
+       WHERE u.role = 'customer' AND position($1 IN lower(concat_ws(' ', u.name, u.email, u.phone))) > 0
+       GROUP BY u.id
+     ) c WHERE NOT $2 OR (c.risk->>'flagged')::boolean ORDER BY c.id DESC LIMIT 100`,
+    [q, req.query.flagged === '1'],
   );
   res.json(rows);
+});
+
+/** An admin clears a refund flag after looking into it. The note is kept in the admin log. Support staff cannot. */
+adminRoutes.post('/customers/:id/clear-risk', async (req, res) => {
+  if (req.user.role !== 'admin') throw new HttpError(403, 'Only an admin can clear a flag.');
+  const note = text(req.body?.note);
+  if (note.length < 5 || note.length > 300) throw new HttpError(400, 'Say why the flag can be cleared, in 5 to 300 characters.');
+  const { rowCount } = isId(req.params.id) ? await query("UPDATE users SET risk_cleared_at = now() WHERE id = $1 AND role = 'customer'", [req.params.id]) : { rowCount: 0 };
+  if (!rowCount) throw new HttpError(404, 'Customer not found.');
+  res.status(204).end();
 });
 
 /** Lets a customer pay in cash again, starting their count of refused orders from zero. */

@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -87,6 +87,16 @@ export function OrderHelp() {
   );
 }
 
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** A customer's refund history, from the server's customerRisk. */
+export const riskText = (r) => `${r.cleared_at ? `Since an admin cleared it on ${formatTime(r.cleared_at)}` : 'In the last 60 days'}: ${plural(r.refunds, 'refund')}${r.refunds ? ` (₹${r.refunded})` : ''}, ${plural(r.complaints, 'complaint')} about dishes, ${plural(r.orders, 'delivered order')}${r.cod_refusals ? `. ${plural(r.cod_refusals, 'cash order')} refused at the door` : ''}.`;
+
+/** Shown before a refund. A flagged customer gets a warning, so a refund is a decision, not a habit. */
+export function RiskNote({ risk: r }) {
+  if (!r.flagged) return <p className="risk"><small>{riskText(r)}</small></p>;
+  return <p className="risk-warning" role="note"><TriangleAlert size={18} aria-hidden /> <span><strong>Flagged for refunds.</strong> {riskText(r)} Check the photos and the restaurant before refunding.</span></p>;
+}
+
 function RequestCard({ request: s, reload }) {
   const { busy, error, run } = useAction();
   const dishes = s.items.filter((i) => s.item_ids.includes(i.id));
@@ -95,7 +105,8 @@ function RequestCard({ request: s, reload }) {
   const refund = (event) => {
     event.preventDefault();
     const amount = Number(new FormData(event.currentTarget).get('amount'));
-    if (confirm(`Add ₹${amount} to ${s.customer_name}'s wallet? This can be done once for an order.`)) act('refund', { amount });
+    const flagged = s.customer_risk.flagged ? ` ${s.customer_name} is flagged for refunds.` : '';
+    if (confirm(`Add ₹${amount} to ${s.customer_name}'s wallet? This can be done once for an order.${flagged}`)) act('refund', { amount });
   };
   return (
     <li className="request-card">
@@ -108,6 +119,7 @@ function RequestCard({ request: s, reload }) {
         onSend={async (text) => { await api(`/admin/support/${s.id}/messages`, { method: 'POST', body: { text } }); await reload(); }} />
       {error && <p className="error" role="alert">{error}</p>}
       {s.refunded && <p>Refunded ₹{s.refunded} to the wallet.</p>}
+      {s.is_open && <RiskNote risk={s.customer_risk} />}
       {s.is_open && (
         <div className="support-actions">
           {!s.refunded && s.refundable > 0 && (

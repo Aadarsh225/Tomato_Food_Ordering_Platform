@@ -681,3 +681,6 @@ ALTER TABLE help_alerts ADD COLUMN IF NOT EXISTS sent_outside TEXT;
 
 -- Day 79: a combo is a dish made of 2 to 4 of the restaurant's other dishes, in this order, at one lower price.
 ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS combo_of INTEGER[] CHECK (cardinality(combo_of) BETWEEN 2 AND 4);
+
+-- Day 83: when an admin last cleared a customer's refund flag. Refunds and complaints are counted from then.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS risk_cleared_at TIMESTAMPTZ;

@@ -11,6 +11,23 @@ import { ITEMS } from './order-actions.js';
 import { addEntry } from './wallet.js';
 
 const ASK_WITHIN_DAYS = 7;
+
+// Refund abuse: a customer is flagged at this many refunds, or complaints about dishes, in RISK_DAYS. An admin's
+// clearing starts the count again from then.
+export const RISK_DAYS = 60;
+export const RISK_LIMIT = 3;
+/** A customer's refund history as JSON, for the customer whose ID is the given SQL expression. */
+export const customerRisk = (id) => `(SELECT json_build_object('refunds', k.refunds, 'refunded', k.refunded, 'complaints', k.complaints, 'orders', k.orders,
+    'cod_refusals', rk.cod_refusals, 'cleared_at', rk.risk_cleared_at, 'flagged', k.refunds >= ${RISK_LIMIT} OR k.complaints >= ${RISK_LIMIT})
+  FROM users rk CROSS JOIN LATERAL (
+    SELECT (SELECT count(*) FROM wallet_entries w WHERE w.user_id = rk.id AND w.kind = 'support' AND w.created_at > p.since)::int AS refunds,
+      (SELECT coalesce(sum(w.amount), 0) FROM wallet_entries w WHERE w.user_id = rk.id AND w.kind = 'support' AND w.created_at > p.since)::int AS refunded,
+      (SELECT count(*) FROM support_requests q JOIN orders ro ON ro.id = q.order_id
+        WHERE ro.customer_id = rk.id AND q.problem IN ('missing', 'wrong', 'quality') AND q.created_at > p.since)::int AS complaints,
+      (SELECT count(*) FROM orders ro WHERE ro.customer_id = rk.id AND ro.status = 'delivered' AND ro.delivered_at > p.since)::int AS orders
+    -- greatest() skips a NULL, so a customer never cleared counts the whole period.
+    FROM (SELECT greatest(now() - interval '${RISK_DAYS} days', rk.risk_cleared_at) AS since) p
+  ) k WHERE rk.id = ${id})`;
 /** Problems about particular dishes, which the customer then has to choose. */
 const ABOUT_DISHES = ['missing', 'wrong', 'quality'];
 const sent = createLimiter(30, 60_000);
@@ -116,7 +133,7 @@ adminSupportRoutes.get('/', async (req, res) => {
   const { rows } = await query(
     `SELECT s.id, s.order_id, s.problem, s.item_ids, s.photos, s.is_open, s.created_at, c.name AS customer_name, c.phone AS customer_phone,
        r.name AS restaurant_name, r.owner_id IS NOT NULL AS has_kitchen_login, a.name AS agent_name, o.status AS order_status, ${REFUNDABLE} AS refundable,
-       (SELECT w.amount FROM wallet_entries w WHERE w.order_id = o.id AND w.kind = 'support') AS refunded, ${ITEMS}, ${MESSAGES('admin')}
+       (SELECT w.amount FROM wallet_entries w WHERE w.order_id = o.id AND w.kind = 'support') AS refunded, ${customerRisk('o.customer_id')} AS customer_risk, ${ITEMS}, ${MESSAGES('admin')}
      FROM support_requests s JOIN orders o ON o.id = s.order_id JOIN users c ON c.id = o.customer_id
        JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users a ON a.id = o.agent_id
      WHERE s.is_open = $1 ORDER BY s.id ${status === 'open' ? 'ASC' : 'DESC'} LIMIT 100`,
