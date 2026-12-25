@@ -132,7 +132,7 @@ test('a review can have dish ratings and photos, be answered, and be hidden', as
   assert.equal(await review({ photos: [path], dishes: [{ id: dish, rating: 4 }, { id: other, rating: 1 }] }), 204);
   assert.equal((await upload(id)).status, 409, 'already rated');
   const page = await seen();
-  assert.deepEqual([page.menu[0].rating, page.menu[0].rating_count, page.menu[1].rating], [4, 1, null], 'only ordered dishes are rated');
+  assert.deepEqual([page.menu[0].rating, page.menu[0].rating_count, page.menu[1].rating_count], [null, 1, 0], 'only ordered dishes are rated, and one rating is not shown yet');
   assert.deepEqual([page.reviews[0].id, page.reviews[0].photos, page.reviews[0].comment], [id, [path], '']);
 
   const owners = {};

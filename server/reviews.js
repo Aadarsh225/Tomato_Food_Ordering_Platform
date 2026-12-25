@@ -13,9 +13,11 @@ export const restaurantRating = `
 export const agentRating = (id) => `
   (SELECT round(avg(v.agent_rating), 1)::float FROM reviews v JOIN orders ro ON ro.id = v.order_id WHERE ro.agent_id = ${id})`;
 
-/** Rating columns for a query on menu_items. */
+/** A dish's rating is shown once this many customers have rated it, so one early rating does not stand for the dish. */
+export const MIN_DISH_RATINGS = 3;
+/** Rating columns for a query on menu_items. `rating` is null below MIN_DISH_RATINGS; `rating_count` is always the real count. */
 export const dishRating = `
-  (SELECT round(avg(d.rating), 1)::float FROM dish_ratings d WHERE d.menu_item_id = menu_items.id) AS rating,
+  (SELECT CASE WHEN count(*) >= ${MIN_DISH_RATINGS} THEN round(avg(d.rating), 1)::float END FROM dish_ratings d WHERE d.menu_item_id = menu_items.id) AS rating,
   (SELECT count(*)::int FROM dish_ratings d WHERE d.menu_item_id = menu_items.id) AS rating_count`;
 
 /** A restaurant's latest reviews, with only the customer's first name. */

@@ -70,6 +70,15 @@ export default function KitchenInsights() {
               <p className="insight">{ratings.count === 0 ? 'No ratings in this period.' : `${ratings.now.toFixed(1)} ★ from ${ratings.count} ${ratings.count === 1 ? 'rating' : 'ratings'}${ratingTrend(ratings, days)}.`}</p>
             </section>
             <section>
+              <h2>How your dishes are rated</h2>
+              {data.dish_ratings.length === 0
+                ? <p>No dishes were rated in this period.</p>
+                : <>
+                    <p>Lowest first. Customers see a dish's rating on the menu once 3 people have rated it.</p>
+                    <ul className="lines">{data.dish_ratings.map((d) => <li key={d.id}><span className="grow">{d.name}<br /><small>{d.count} {d.count === 1 ? 'rating' : 'ratings'}</small></span><span className={d.rating < 3 ? 'amount danger' : 'amount'}>{d.rating.toFixed(1)} ★</span></li>)}</ul>
+                  </>}
+            </section>
+            <section>
               <h2>Customers</h2>
               <p className="insight">{customers.total === 0 ? 'No customers in this period.'
                 : `${customers.returning} of ${customers.total} ${customers.total === 1 ? 'customer had' : 'customers had'} ordered from you before (${Math.round((customers.returning / customers.total) * 100)}%).`}</p>

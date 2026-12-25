@@ -59,3 +59,22 @@ test('a restaurant sees its sales, top dishes, busy hours, ratings and returning
   assert.equal((await kitchen('GET', '/kitchen/insights?days=5')).status, 400);
   assert.equal((await asha('GET', '/kitchen/insights')).status, 403);
 });
+
+test('the owner sees how each dish is rated, lowest first; the menu shows a rating from 3 ratings', async () => {
+  const menu = async () => (await asha('GET', `/restaurants/${restaurantId}`)).data.menu;
+  const dishes = await menu();
+  const [pizzaId, pastaId] = ['Margherita', 'Penne Arrabbiata'].map((name) => dishes.find((d) => d.name === name).id);
+  const { rows: reviewed } = await pool.query('SELECT order_id, created_at > now() - interval \'7 days\' AS recent FROM reviews WHERE restaurant_id = $1 ORDER BY created_at DESC', [restaurantId]);
+  // Two recent ratings for the pizza, one for the pasta, and an old one for the pasta outside 7 days.
+  const recent = reviewed.filter((r) => r.recent), old = reviewed.find((r) => !r.recent);
+  await pool.query('INSERT INTO dish_ratings (menu_item_id, order_id, rating) VALUES ($1, $2, 5), ($1, $3, 4), ($4, $2, 2), ($4, $5, 5)', [pizzaId, recent[0].order_id, recent[1].order_id, pastaId, old.order_id]);
+
+  const week = (await kitchen('GET', '/kitchen/insights?days=7')).data.dish_ratings;
+  assert.deepEqual(week.map((d) => [d.name, d.rating, d.count]), [['Penne Arrabbiata', 2, 1], ['Margherita', 4.5, 2]]);
+  const month = (await kitchen('GET', '/kitchen/insights?days=30')).data.dish_ratings;
+  assert.deepEqual(month.map((d) => [d.name, d.rating, d.count]), [['Penne Arrabbiata', 3.5, 2], ['Margherita', 4.5, 2]]);
+
+  assert.deepEqual([(await menu()).find((d) => d.id === pizzaId).rating, (await menu()).find((d) => d.id === pizzaId).rating_count], [null, 2], 'two ratings are not shown yet');
+  await pool.query('INSERT INTO dish_ratings (menu_item_id, order_id, rating) VALUES ($1, $2, 3)', [pizzaId, old.order_id]);
+  assert.deepEqual([(await menu()).find((d) => d.id === pizzaId).rating, (await menu()).find((d) => d.id === pizzaId).rating_count], [4, 3], 'the third one shows it');
+});

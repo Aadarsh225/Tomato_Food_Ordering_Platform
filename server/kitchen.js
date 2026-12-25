@@ -108,7 +108,7 @@ kitchenRoutes.get('/insights', async (req, res) => {
   if (![7, 30].includes(days)) throw new HttpError(400, 'Choose 7 or 30 days.');
   const id = req.restaurant.id;
   const DELIVERED = `o.restaurant_id = $1 AND o.status = 'delivered' AND ${SINCE('o.delivered_at')}`;
-  const [daily, dishes, hours, ratings, customers] = await Promise.all([
+  const [daily, dishes, hours, ratings, customers, dishRatings] = await Promise.all([
     query(
       `SELECT to_char(d.day, 'YYYY-MM-DD') AS day, ${SALES} AS sales, count(o.id)::int AS orders
        FROM generate_series(${INDIA('now()')}::date - ($2::int - 1), ${INDIA('now()')}::date, interval '1 day') AS d(day)
@@ -141,8 +141,16 @@ kitchenRoutes.get('/insights', async (req, res) => {
        FROM orders o WHERE ${DELIVERED}`,
       [id, days],
     ),
+    // Lowest rated first, so the dishes that need attention stand out. Counted by when the order was rated.
+    query(
+      `SELECT m.id, m.name, round(avg(d.rating), 1)::float AS rating, count(*)::int AS count
+       FROM dish_ratings d JOIN reviews v ON v.order_id = d.order_id JOIN menu_items m ON m.id = d.menu_item_id
+       WHERE m.restaurant_id = $1 AND ${SINCE('v.created_at')}
+       GROUP BY m.id ORDER BY rating, count DESC, m.name LIMIT 10`,
+      [id, days],
+    ),
   ]);
-  res.json({ daily: daily.rows, dishes: dishes.rows, hours: hours.rows, ratings: ratings.rows[0], customers: customers.rows[0] });
+  res.json({ daily: daily.rows, dishes: dishes.rows, hours: hours.rows, ratings: ratings.rows[0], customers: customers.rows[0], dish_ratings: dishRatings.rows });
 });
 
 kitchenRoutes.get('/bookings', kitchenBookings);
