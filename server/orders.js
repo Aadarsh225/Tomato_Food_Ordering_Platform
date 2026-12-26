@@ -12,7 +12,7 @@ import { COD_REFUSAL_LIMIT, ITEMS, LATE_CREDIT, addEvent, cancelOrder, lockOrder
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
 import { MAX_TIP, availableDishes, priceCart, priceItem, readItems } from './pricing.js';
 import { orderToRate, requireRateable, saveReview } from './reviews.js';
-import { CLOSED_DATES, ETA, OPEN_NOW, openSlots, orderEta, readSlot } from './schedule.js';
+import { CLOSED_DATES, ETA, LARGE_NOTICE, OPEN_NOW, openSlots, orderEta, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
 import { addEntry, lockCustomer, walletBalance } from './wallet.js';
 
@@ -128,7 +128,8 @@ export async function placeOrder(customerId, body = {}, now = Date.now()) {
     if (bill.coupon_error) throw new HttpError(409, bill.coupon_error);
     if (bill.total !== total) throw new HttpError(409, `The total has changed to ₹${bill.total}. Check the bill and order again.`);
 
-    const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant, now);
+    if (bill.large_order && !req.body.scheduledFor) throw new HttpError(409, bill.large_order);
+    const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant, now, bill.large_order ? LARGE_NOTICE : undefined);
 
     // Paid online, the order waits for the payment before the restaurant sees it.
     const isCovered = bill.total === 0;

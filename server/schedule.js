@@ -10,6 +10,8 @@ const CLOSES = 22.5 * 60 * MINUTE;
 const DAYS = 3;
 /** Beyond the restaurant's usual delivery time, so it can prepare. */
 const NOTICE = 30 * MINUTE;
+/** Large orders are booked at least this far ahead, so the kitchen can plan for them. */
+export const LARGE_NOTICE = 2 * 60 * MINUTE;
 /** Keeps a slot valid while the customer finishes the checkout page. */
 const GRACE = 10 * MINUTE;
 
@@ -77,9 +79,9 @@ export function openSlots({ eta_minutes: etaMinutes, opens_at, closes_at, closed
 }
 
 /** Checks a chosen delivery time and works out when the kitchen can start. Both are null for "as soon as possible". */
-export function readSlot(value, restaurant, now = Date.now()) {
+export function readSlot(value, restaurant, now = Date.now(), notice = NOTICE) {
   if (value === undefined || value === null) return { scheduledFor: null, startsAt: null };
-  if (!openSlots(restaurant, now, NOTICE - GRACE).includes(value)) throw new HttpError(409, 'This delivery time is no longer available. Choose another one.');
+  if (!openSlots(restaurant, now, notice - GRACE).includes(value)) throw new HttpError(409, 'This delivery time is no longer available. Choose another one.');
   return { scheduledFor: value, startsAt: new Date(Date.parse(value) - restaurant.eta_minutes * MINUTE).toISOString() };
 }
 

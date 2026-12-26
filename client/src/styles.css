@@ -917,3 +917,8 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 /* Today's special: first on the menu. */
 .menu.special { border: 2px solid var(--tomato); border-radius: 16px; padding: .2rem 1rem; }
 .special-tag { color: var(--tomato); font-size: .85rem; }
+
+/* On the narrowest phones, room for a two-digit cart count beside every header link. */
+@media (max-width: 380px) {
+  .topbar nav { gap: .4rem; }
+}

@@ -3,7 +3,7 @@ import { DEAL, dealDiscount } from './deals.js';
 import { cityName, cityOf, distanceKm } from './geo.js';
 import { isId, readInt, text } from './input.js';
 import { MENU_COLUMNS, PARTS_READY, SERVED_NOW } from './menu.js';
-import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL, isLateNight, openSlots, rideMinutes } from './schedule.js';
+import { ETA, HOURS, LARGE_NOTICE, OPEN_NOW, PAUSED_UNTIL, isLateNight, openSlots, rideMinutes } from './schedule.js';
 import { walletBalance } from './wallet.js';
 
 // For trips up to NEARBY_KM. Each further kilometre, or part of one, adds PER_KM to both.
@@ -16,6 +16,10 @@ const TAX_PERCENT = 5;
 /** Tomato's share of a restaurant's food sales. */
 export const COMMISSION_PERCENT = 20;
 const MAX_QUANTITY = 20;
+/** An order this big, in food or in dishes, must be booked ahead. */
+export const LARGE_ORDER_FROM = 3000;
+export const LARGE_ORDER_ITEMS = 15;
+const LARGE_ORDER_TEXT = `Orders of ₹${LARGE_ORDER_FROM.toLocaleString('en-IN')} or more, or ${LARGE_ORDER_ITEMS} dishes or more, need 2 hours' notice so the kitchen can prepare. Choose a time.`;
 const MAX_LINES = 30;
 export const MAX_TIP = 500;
 const PLATFORM_FEE = 5;
@@ -146,6 +150,8 @@ export async function priceCart(db, body, address, customerId = null) {
   });
 
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const large = subtotal >= LARGE_ORDER_FROM || lines.reduce((count, line) => count + line.quantity, 0) >= LARGE_ORDER_ITEMS;
+  if (large) restaurant.slots = openSlots(restaurant, Date.now(), LARGE_NOTICE);
   // The restaurant's deal comes first; a coupon and Gold work on what is left.
   const deal_discount = dealDiscount(deal, lines, subtotal, dishes);
   const coupon = await applyCoupon(db, text(body.couponCode).toUpperCase(), subtotal - deal_discount, restaurant.id);
@@ -175,7 +181,7 @@ export async function priceCart(db, body, address, customerId = null) {
   const wallet_balance = customerId ? await walletBalance(db, customerId) : 0;
   const wallet_used = body.useWallet === true ? Math.min(wallet_balance, full) : 0;
   return {
-    pickup, restaurant, lines, unavailable, only_left, subtotal, deal, deal_discount, deal_text: deal_discount ? deal.text : null, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
+    pickup, large_order: large ? LARGE_ORDER_TEXT : null, restaurant, lines, unavailable, only_left, subtotal, deal, deal_discount, deal_text: deal_discount ? deal.text : null, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
     gold_saved: member ? goldSaving : 0, gold_could_save: member ? 0 : goldSaving, wallet_balance, wallet_used, total: full - wallet_used,
   };
 }

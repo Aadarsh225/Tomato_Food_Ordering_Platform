@@ -15,7 +15,7 @@ export const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Arr
 const TIPS = [0, 20, 30, 50, 100];
 
 /** Delivery now, or at a half-hour the server offers. `value` is null for now. `mustBook` while the restaurant is outside its hours. */
-function DeliveryTime({ slots, value, onChange, mustBook }) {
+function DeliveryTime({ slots, value, onChange, mustBook, why = 'The restaurant is closed now, so choose a time' }) {
   const [wanted, setWanted] = useState(false);
   const open = () => { setWanted(true); onChange(slots?.[0] ?? null); };
   // The bill's times depend on the address, since a longer ride means the kitchen starts earlier. Keep the choice valid.
@@ -30,7 +30,7 @@ function DeliveryTime({ slots, value, onChange, mustBook }) {
     <>
       <ul className="options">
         {!mustBook && <li><label><input type="radio" name="when" checked={!value} onChange={() => onChange(null)} /><strong>{t('As soon as possible')}</strong></label></li>}
-        <li><label><input type="radio" name="when" checked={Boolean(value)} onChange={open} /><span><strong>{t('Schedule for later')}</strong><br />{mustBook ? 'The restaurant is closed now, so choose a time' : 'You can cancel until the restaurant starts'}</span></label></li>
+        <li><label><input type="radio" name="when" checked={Boolean(value)} onChange={open} /><span><strong>{t('Schedule for later')}</strong><br />{mustBook ? why : 'You can cancel until the restaurant starts'}</span></label></li>
       </ul>
       {error && <p className="error" role="alert">{error}</p>}
       {value && (
@@ -145,7 +145,7 @@ export default function Checkout() {
           </>}
           <section className="step">
             <h2>{t('When')}</h2>
-            <DeliveryTime slots={lastBill?.restaurant.slots} value={scheduledFor} onChange={setScheduledFor} mustBook={lastBill ? !lastBill.restaurant.is_open : false} />
+            <DeliveryTime slots={lastBill?.restaurant.slots} value={scheduledFor} onChange={setScheduledFor} mustBook={lastBill ? !lastBill.restaurant.is_open || Boolean(lastBill.large_order) : false} why={lastBill?.large_order ?? undefined} />
           </section>
           {!pickup && (
             <section className="step">
