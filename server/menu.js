@@ -115,7 +115,7 @@ function readServed({ served_from = '00:00', served_until = '00:00' }) {
   return [served_from, served_until];
 }
 
-function readItem(body, restaurant) {
+export function readItem(body, restaurant) {
   const sizes = readOptions(body?.sizes, 'size', 1, 5).sort((a, b) => a.price - b.price);
   if (sizes.length === 1) throw new HttpError(400, 'Add at least two sizes, or none.');
   const image = body?.image || null;

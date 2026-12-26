@@ -85,7 +85,7 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
 
 /** A restaurant's menu with its editing tools. `base` is the API the user may use: '/admin' or '/kitchen'. */
 /** canEdit false leaves only the sold-out switches, for kitchen staff. */
-export default function MenuEditor({ restaurant: r, base, addTo, comboTo, reload, canEdit = true }) {
+export default function MenuEditor({ restaurant: r, base, addTo, comboTo, importTo, reload, canEdit = true }) {
   // What is being edited: 'new' for a new dish, or a dish ID.
   const [editing, setEditing] = useState(null);
   const action = useAction();
@@ -102,10 +102,12 @@ export default function MenuEditor({ restaurant: r, base, addTo, comboTo, reload
     <>
       {editing === 'new' && <DishForm {...form} onSave={save(addTo, 'POST')} />}
       {editing === 'combo' && <ComboForm menu={r.menu} onSave={save(comboTo, 'POST')} onClose={close} />}
-      {canEdit && editing !== 'new' && editing !== 'combo' && (
+      {editing === 'import' && <MenuImport importTo={importTo} reload={reload} onClose={close} />}
+      {canEdit && !['new', 'combo', 'import'].includes(editing) && (
         <div className="row">
           <button className="button" onClick={() => setEditing('new')}>Add dish</button>
           {comboTo && <button className="button secondary" onClick={() => setEditing('combo')}>Make a combo</button>}
+          {importTo && <button className="button secondary" onClick={() => setEditing('import')}>Add from a spreadsheet</button>}
         </div>
       )}
       {action.error && <p className="error" role="alert">{action.error}</p>}
@@ -131,6 +133,68 @@ export default function MenuEditor({ restaurant: r, base, addTo, comboTo, reload
         </section>
       ))}
     </>
+  );
+}
+
+const SAMPLE_MENU = 'name,price,section,veg,description\r\nGarlic Bread,149,Starters,yes,"Toasted, with herb butter"\r\nChicken Lasagne,349,Mains,no,Baked with three cheeses\r\n';
+const MAX_FILE_BYTES = 90_000;
+
+/** Adds many dishes from a CSV file: a preview first, with what is wrong on each row, then the good rows at once. */
+function MenuImport({ importTo, reload, onClose }) {
+  const [file, setFile] = useState(null);
+  const [result, setResult] = useState(null);
+  const { busy, error, run } = useAction();
+  const send = (csv, save) => api(importTo, { method: 'POST', body: { csv, save } });
+  const choose = (event) => {
+    const chosen = event.target.files[0];
+    setResult(null);
+    if (!chosen) return;
+    run(async () => {
+      if (chosen.size > MAX_FILE_BYTES) throw new Error('This file is too big. Add up to 200 dishes at a time.');
+      const csv = await chosen.text();
+      setResult(await send(csv, false));
+      setFile(csv);
+    });
+  };
+  const ready = result?.rows.filter((row) => !row.error).length ?? 0;
+  const add = () => run(async () => {
+    const { added } = await send(file, true);
+    await reload();
+    setResult({ ...result, added });
+  });
+  return (
+    <section className="panel menu-import">
+      <h3>Add dishes from a spreadsheet</h3>
+      <p>Save your sheet as a CSV file with the columns <strong>name, price, section, veg</strong> and, if you like, <strong>description</strong>. Write veg as yes or no, and the price in whole rupees. Add photos, sizes and add-ons afterwards by editing each dish.</p>
+      <p><a href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE_MENU)}`} download="tomato-menu-sample.csv">Download a sample file</a></p>
+      <label className="field"><span>CSV file</span><input type="file" accept=".csv,text/csv" onChange={choose} disabled={busy} /></label>
+      {busy && <p role="status">Checking your file…</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {result && (result.added
+        ? <p role="status">Added {result.added} {result.added === 1 ? 'dish' : 'dishes'} to your menu.</p>
+        : (
+          <>
+            <p role="status">{ready} of {result.rows.length} {result.rows.length === 1 ? 'dish is' : 'dishes are'} ready to add. Rows with a problem are left out; fix them in your sheet and upload it again.</p>
+            <ul className="lines import-rows">
+              {result.rows.map((row) => (
+                <li key={row.line} className={row.error ? 'has-error' : undefined}>
+                  {!row.error && <VegMark isVeg={row.is_veg} />}
+                  <span className="grow">
+                    {row.name || 'No name'}<br />
+                    <small>Row {row.line}{!row.error && ` · ${row.category}`}</small>
+                    {row.error && <><br /><strong className="error">{row.error}</strong></>}
+                  </span>
+                  {!row.error && <span className="amount">₹{row.price}</span>}
+                </li>
+              ))}
+            </ul>
+          </>
+        ))}
+      <div className="row">
+        {result && !result.added && <button className="button" disabled={busy || !ready} onClick={add}>Add {ready} {ready === 1 ? 'dish' : 'dishes'}</button>}
+        <button className="link" onClick={onClose}>{result?.added ? 'Done' : 'Cancel'}</button>
+      </div>
+    </section>
   );
 }
 

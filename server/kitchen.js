@@ -17,6 +17,7 @@ import { paidWeeks } from './paid-weeks.js';
 import { SPONSOR_FEES, kitchenSponsorRoutes } from './sponsored.js';
 import { kitchenStaffRoutes, staffMayUse } from './kitchen-staff.js';
 import { kitchenComplaintRoutes } from './complaints.js';
+import { importMenu } from './menu-import.js';
 import { kitchenActivityRoutes, recordKitchenActivity } from './kitchen-activity.js';
 
 export const kitchenRoutes = Router();
@@ -334,6 +335,7 @@ kitchenRoutes.put('/deal', async (req, res) => {
 kitchenRoutes.post('/photos', receivePhoto);
 
 kitchenRoutes.post('/items', async (req, res) => res.status(201).json(await addDish(req.restaurant.id, req.body)));
+kitchenRoutes.post('/menu/import', async (req, res) => res.json(await importMenu(req.restaurant.id, req.body?.csv, req.body?.save === true)));
 kitchenRoutes.post('/combos', async (req, res) => res.status(201).json(await addCombo(req.restaurant.id, req.body)));
 
 kitchenRoutes.put('/items/:id', async (req, res) => {

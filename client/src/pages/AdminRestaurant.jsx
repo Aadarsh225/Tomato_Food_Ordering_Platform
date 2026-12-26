@@ -73,7 +73,7 @@ export default function AdminRestaurant() {
       )}
       <RestaurantLogin restaurant={r} />
       <div className="title-row menu-title"><h2>Menu</h2></div>
-      <MenuEditor restaurant={r} base="/admin" addTo={`/admin/restaurants/${r.id}/items`} reload={reload} />
+      <MenuEditor restaurant={r} base="/admin" addTo={`/admin/restaurants/${r.id}/items`} importTo={`/admin/restaurants/${r.id}/menu/import`} reload={reload} />
       <Reviews restaurant={r} />
     </>
   );

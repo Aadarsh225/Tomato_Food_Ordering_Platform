@@ -4,6 +4,7 @@ import { HttpError } from './errors.js';
 import { readPin } from './geo.js';
 import { isId, readInt, readText } from './input.js';
 import { readHours } from './schedule.js';
+import { importMenu } from './menu-import.js';
 import { addDish, flag, isPhoto, lockRestaurant, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { reviewsOf } from './reviews.js';
 
@@ -96,6 +97,7 @@ adminCatalogRoutes.delete('/restaurants/:id', async (req, res) => {
 });
 
 adminCatalogRoutes.post('/restaurants/:id/items', async (req, res) => res.status(201).json(await addDish(req.params.id, req.body)));
+adminCatalogRoutes.post('/restaurants/:id/menu/import', async (req, res) => res.json(await importMenu(req.params.id, req.body?.csv, req.body?.save === true)));
 
 adminCatalogRoutes.put('/items/:id', async (req, res) => {
   await saveDish(req.params.id, req.body);
