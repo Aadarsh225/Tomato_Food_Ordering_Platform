@@ -18,6 +18,7 @@ import { adminApplicationRoutes } from './partners.js';
 import { isId, text } from './input.js';
 import { disconnectUser, notifyAccount, notifyChange } from './live.js';
 import { restaurantLoginRoutes } from './restaurant-logins.js';
+import { restaurantWarningRoutes } from './restaurant-warnings.js';
 import { agentRating } from './reviews.js';
 import { adminSupportRoutes, customerRisk } from './support.js';
 
@@ -38,6 +39,7 @@ adminRoutes.use('/banners', adminBannerRoutes);
 adminRoutes.use('/support', adminSupportRoutes);
 adminRoutes.use('/applications', adminApplicationRoutes);
 adminRoutes.use('/restaurants/:id/login', restaurantLoginRoutes);
+adminRoutes.use('/restaurant-warnings', restaurantWarningRoutes);
 adminRoutes.use(adminCatalogRoutes);
 
 const agentColumns = `id, name, email, phone, vehicle, city, status, is_online, lat, lng, created_at,

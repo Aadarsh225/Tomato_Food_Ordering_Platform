@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
@@ -71,8 +72,40 @@ export function RestaurantForm({ restaurant: r, submit, onSave, onClose, uploadT
   );
 }
 
+/** A warning about how a restaurant has been doing, which an admin can dismiss with a note on what they did about it. */
+function Warning({ warning: w, onDismiss }) {
+  const [open, setOpen] = useState(false);
+  const { busy, error, run } = useAction();
+  const dismiss = (event) => {
+    event.preventDefault();
+    const note = new FormData(event.currentTarget).get('note');
+    run(async () => {
+      await api(`/admin/restaurant-warnings/${w.restaurant_id}/dismiss`, { method: 'POST', body: { kind: w.kind, note } });
+      await onDismiss();
+    });
+  };
+  return (
+    <li className="restaurant-warning">
+      <TriangleAlert size={16} aria-hidden /> <span className="grow">{w.text}</span>
+      {!open && <button className="link" onClick={() => setOpen(true)}>Dismiss</button>}
+      {open && (
+        <form className="edit-form" onSubmit={dismiss}>
+          <Field label="What did you do about it?" name="note" minLength={3} maxLength={300} hint="Hides this warning for 30 days" autoFocus />
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="row">
+            <button className="button" disabled={busy}>Dismiss warning</button>
+            <button type="button" className="link" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </li>
+  );
+}
+
 export default function AdminRestaurants() {
   const { data: restaurants, error, reload } = useLoad('/restaurants');
+  const { data: warnings, reload: reloadWarnings } = useLoad('/admin/restaurant-warnings');
+  const flagged = new Set(warnings?.map((w) => w.restaurant_id));
   const [adding, setAdding] = useState(false);
   const [city, setCity] = useState('');
   const toggle = useAction();
@@ -94,6 +127,7 @@ export default function AdminRestaurants() {
       {(error || toggle.error) && <p className="error" role="alert">{error || toggle.error}</p>}
       {!restaurants && !error && <p role="status">Loading restaurants…</p>}
       {restaurants?.length === 0 && <p>Add your first restaurant, then build its menu.</p>}
+      {flagged.size > 0 && <p className="warning-summary" role="status"><TriangleAlert size={16} aria-hidden /> {flagged.size === 1 ? '1 restaurant needs' : `${flagged.size} restaurants need`} a look, judged on their last 30 days of orders.</p>}
       {restaurants?.length > 0 && (
         <div className="filters"><select aria-label="City" value={city} onChange={(e) => setCity(e.target.value)}>
           <option value="">All cities</option>
@@ -101,12 +135,13 @@ export default function AdminRestaurants() {
         </select></div>
       )}
       <ul className="lines admin-list">
-        {restaurants?.filter((r) => !city || r.city === city).map((r) => (
+        {restaurants?.filter((r) => !city || r.city === city).sort((a, b) => flagged.has(b.id) - flagged.has(a.id)).map((r) => (
           <li key={r.id}>
             <img src={r.image} alt="" width="640" height="480" />
             <span className="grow"><Link to={`/admin/restaurants/${r.id}`}>{r.name}</Link><br /><small>{r.cuisines}, {r.area}{hasPin(r) ? `, ${cityName(r.city)}` : ', not on the map yet'}</small></span>
             <span className={r.is_open ? 'status active' : 'status blocked'}>{r.is_open ? 'Open' : closedText(r)}</span>
             <button className="button secondary" disabled={toggle.busy} aria-label={`${r.taking_orders ? 'Close' : 'Open'} ${r.name}`} onClick={() => setOpen(r)}>{r.taking_orders ? 'Close' : 'Open'}</button>
+              {flagged.has(r.id) && <ul className="restaurant-warnings">{warnings.filter((w) => w.restaurant_id === r.id).map((w) => <Warning key={w.kind} warning={w} onDismiss={reloadWarnings} />)}</ul>}
           </li>
         ))}
       </ul>

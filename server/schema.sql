@@ -711,3 +711,14 @@ CREATE TABLE IF NOT EXISTS open_alerts (
 -- Day 91: egg dishes, marked apart from veg and non-veg as is usual in India. An egg dish is not veg.
 ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS is_egg BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE order_items ADD COLUMN IF NOT EXISTS is_egg BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- An admin's note on a restaurant warning, which hides that warning for 30 days.
+CREATE TABLE IF NOT EXISTS restaurant_warning_dismissals (
+  id            SERIAL PRIMARY KEY,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  kind          TEXT NOT NULL CHECK (kind IN ('rejected', 'ran_out', 'complaints')),
+  note          TEXT NOT NULL,
+  dismissed_by  INTEGER REFERENCES users ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS restaurant_warning_dismissals_idx ON restaurant_warning_dismissals (restaurant_id, created_at);

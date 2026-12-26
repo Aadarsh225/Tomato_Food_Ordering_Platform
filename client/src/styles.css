@@ -900,3 +900,12 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 :root[data-theme='dark'] { --egg: #e3b341; }
 .diet.egg { border-color: var(--egg); }
 .diet.egg::after { background: var(--egg); }
+
+/* Warnings about a restaurant's last 30 days, on the admin list. */
+.warning-summary { color: var(--warn); font-weight: 600; display: flex; gap: .4rem; align-items: center; }
+.lines li:has(> .restaurant-warnings) { flex-wrap: wrap; }
+.restaurant-warnings { list-style: none; padding: 0; margin: 0; flex-basis: 100%; }
+.lines .restaurant-warning { border-top: 0; padding-block: .2rem; gap: .4rem; align-items: baseline; }
+.restaurant-warning { flex-wrap: wrap; color: var(--warn); font-size: .9rem; }
+.restaurant-warning svg { flex: none; align-self: center; }
+.restaurant-warning form { flex-basis: 100%; color: var(--ink); }
