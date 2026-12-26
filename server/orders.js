@@ -171,6 +171,7 @@ const orderSelect = `
     (SELECT w.amount FROM wallet_entries w WHERE w.order_id = o.id AND w.kind = 'late') AS late_refund,
     a.name AS agent_name, a.vehicle AS agent_vehicle, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,
     CASE WHEN o.status = 'delivered' THEN o.door_photo END AS door_photo,
+    o.status = 'picked_up' AND EXISTS (SELECT 1 FROM orders f WHERE f.id = o.trip_after AND f.status = 'picked_up') AS stop_before,
     ${ITEMS}, ${unreadBy('customer')},
     (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment, 'photos', v.photos, 'reply', v.reply)
      FROM reviews v WHERE v.order_id = o.id) AS review

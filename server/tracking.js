@@ -47,13 +47,14 @@ export async function trackingFor(orderId) {
 /** Records where an agent is. Only works for their own unfinished delivery. */
 export async function saveLocation(orderId, agentId, body) {
   const [lat, lng] = readPin(body, 'You are outside the cities Tomato delivers in, so your location was not shared.');
-  const { rows: [order] } = await query(
+  // The order riding along as the next stop on the same trip is moved too.
+  const { rows } = await query(
     `UPDATE orders SET agent_lat = $1, agent_lng = $2, agent_seen_at = now()
-     WHERE id = $3 AND agent_id = $4 AND status = ANY($5) RETURNING customer_id, agent_seen_at`,
+     WHERE (id = $3 OR trip_after = $3) AND agent_id = $4 AND status = ANY($5) RETURNING id, customer_id, agent_seen_at`,
     [lat, lng, orderId, agentId, ACTIVE],
   );
-  if (!order) throw new HttpError(409, 'This delivery has ended, so your location is no longer shared.');
-  sendLocation(order.customer_id, { orderId: Number(orderId), lat, lng, at: order.agent_seen_at });
+  if (!rows.some((o) => o.id === Number(orderId))) throw new HttpError(409, 'This delivery has ended, so your location is no longer shared.');
+  for (const o of rows) sendLocation(o.customer_id, { orderId: o.id, lat, lng, at: o.agent_seen_at });
 }
 
 /** Turn-by-turn directions for an agent's own delivery: to the restaurant first, then to the customer. */

@@ -20,6 +20,7 @@ import { agentRating } from './reviews.js';
 import { createLimiter } from './limiter.js';
 import { readPhotoBody, savePhoto } from './menu.js';
 import { directionsFor, planRoute, saveLocation, trackingFor } from './tracking.js';
+import { tripCandidates, tripOffer } from './trips.js';
 
 export const agentRoutes = Router();
 agentRoutes.use(requireRole('agent'), (req, res, next) => {
@@ -40,7 +41,7 @@ agentRoutes.get('/', async (req, res) => {
          o.code_attempts >= $3 AS code_locked, o.waiting_since + make_interval(mins => $4) AS can_return_at, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          c.name AS customer_name, c.phone AS customer_phone, ${ITEMS}, ${unreadBy('agent')}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
-       WHERE o.agent_id = $1 AND o.status = ANY($2)`,
+       WHERE o.agent_id = $1 AND o.status = ANY($2) ORDER BY o.trip_after IS NOT NULL, o.id`,
       [me, ACTIVE, MAX_CODE_ATTEMPTS, WAIT_MINUTES],
     ),
     query(
@@ -83,9 +84,12 @@ agentRoutes.get('/', async (req, res) => {
     earning: agentEarning(offer.distance_km) + offer.tip + offer.agent_bonus,
     pickup_km: distanceKm({ lat, lng }, { lat: fromLat, lng: fromLng }),
   }));
-  const [current] = delivery.rows;
+  // Two orders on one trip are delivered in turn: the second waits as the next stop.
+  const [current, next] = delivery.rows;
   if (current) current.tracking = await trackingFor(current.id);
-  res.json({ is_online, rating, delivery: current ?? null, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives, cash: { in_hand: cash, limit: CASH_LIMIT }, shift: on_shift ? shift : null, help: await openAlert(me) });
+  const nextStop = next ? { id: next.id, area: next.area, customer_name: next.recipient_name ?? next.customer_name } : null;
+  const tripOfferNow = current && !next ? await tripOffer({ query }, me) : null;
+  res.json({ is_online, rating, delivery: current ?? null, next_stop: nextStop, trip_offer: tripOfferNow, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives, cash: { in_hand: cash, limit: CASH_LIMIT }, shift: on_shift ? shift : null, help: await openAlert(me) });
 });
 
 /** A demo deposit of all the cash the agent holds. */
@@ -183,6 +187,26 @@ agentRoutes.post('/orders/:id/accept', async (req, res) => {
   });
   notifyChange(customerId);
   // Tried again here in case the routing service was down when the order was placed.
+  planRoute(req.params.id);
+  res.status(204).end();
+});
+
+/** Takes a second ready order from the same restaurant along on the trip just started. It leaves with the agent now. */
+agentRoutes.post('/orders/:id/add-to-trip', async (req, res) => {
+  const customerId = await transaction(async (db) => {
+    const order = await lockOffer(db, req.params.id, req.user.id);
+    const agent = await lockAgent(db, req.user.id);
+    if (!agent.is_online) throw new HttpError(409, 'Go online to accept orders.');
+    const fit = (await tripCandidates(db, agent.id)).find((o) => o.id === order.id);
+    if (!fit) throw new HttpError(409, 'This order no longer fits your trip.');
+    await db.query(
+      "UPDATE orders SET agent_id = $1, offered_to = NULL, offer_expires_at = NULL, agent_earning = $2, status = 'picked_up', trip_after = $3 WHERE id = $4",
+      [agent.id, agentEarning(order.distance_km) + order.tip + order.agent_bonus, fit.first_id, order.id],
+    );
+    await addEvent(db, order.id, 'picked_up', 'Your order is on the way, with one stop before yours');
+    return order.customer_id;
+  });
+  notifyChange(customerId);
   planRoute(req.params.id);
   res.status(204).end();
 });

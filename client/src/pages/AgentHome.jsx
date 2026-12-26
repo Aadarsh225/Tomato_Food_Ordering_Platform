@@ -94,6 +94,21 @@ function Offer({ offer: o, busy, act }) {
   );
 }
 
+/** A second ready order from the same restaurant, offered just after a pickup, delivered once the first is done. */
+function TripOffer({ offer: o, busy, act }) {
+  return (
+    <section className="job trip-offer" aria-label="Take a second order">
+      <div className="job-head"><h2>Take one more on this trip?</h2><strong>Earn ₹{o.earning} more</strong></div>
+      <p>Order #{o.id} to {o.area} is ready at the counter now. You deliver it after this one{o.detour_km >= 0.1 ? `, about ${formatKm(o.detour_km)} out of your way` : ', on your way'}.</p>
+      <p>{paymentText(o)}</p>
+      <div className="row actions">
+        <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${o.id}/add-to-trip`)}>Take it along</button>
+        <button className="button secondary" disabled={busy} onClick={() => act(`/agent/orders/${o.id}/reject`)}>No thanks</button>
+      </div>
+    </section>
+  );
+}
+
 function Dashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -154,6 +169,8 @@ function Dashboard() {
       <CashInHand cash={cash} onDeposit={load} />
       {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
 
+      {delivery && data.next_stop && <p className="next-stop" role="status">Next stop after this: order #{data.next_stop.id} for {data.next_stop.customer_name} in {data.next_stop.area}. It is with you already.</p>}
+      {delivery && data.trip_offer && <TripOffer offer={data.trip_offer} busy={busy} act={act} />}
       {delivery ? <Delivery delivery={delivery} busy={busy} act={act} /> : (
         <section>
           <h2>New orders</h2>

@@ -254,6 +254,7 @@ export function OrderDetails() {
         <section>
           <RanOut order={o} onDone={reload} />
           {active && <p className="arrival">{arrivalText(o, agent, now)}</p>}
+          {o.stop_before && <p className="hint">{t('One stop before you: {name} is delivering another order on the way first.', { name: o.agent_name })}</p>}
           {o.status === 'picked_up' && o.waiting_since && <p className="error" role="alert">{t('Your delivery agent is at your door and cannot reach you. Please answer by {time}, or the order may be taken back.', { time: clock(new Date(new Date(o.waiting_since).getTime() + 10 * 60_000)) })}</p>}
           {active && o.promised_by && <p className="hint">{t('Promised by {time}. If it is more than 10 minutes late, ₹{n} goes to your wallet.', { time: clock(o.promised_by), n: o.late_credit })}</p>}
           {o.late_refund && <p>{t('Sorry this order was late. ₹{n} is in your wallet.', { n: o.late_refund })} <Link to="/wallet">{t('Wallet')}</Link></p>}

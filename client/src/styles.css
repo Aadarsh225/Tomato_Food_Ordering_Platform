@@ -909,3 +909,7 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .restaurant-warning { flex-wrap: wrap; color: var(--warn); font-size: .9rem; }
 .restaurant-warning svg { flex: none; align-self: center; }
 .restaurant-warning form { flex-basis: 100%; color: var(--ink); }
+
+/* Two orders on one trip, for the agent. */
+.job.trip-offer { border: 2px solid var(--leaf); }
+.next-stop { padding: .6rem .8rem; border-radius: 10px; background: var(--soft); }

@@ -722,3 +722,6 @@ CREATE TABLE IF NOT EXISTS restaurant_warning_dismissals (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS restaurant_warning_dismissals_idx ON restaurant_warning_dismissals (restaurant_id, created_at);
+
+-- Two orders on one trip: the order delivered just before this one, by the same agent.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS trip_after INTEGER REFERENCES orders ON DELETE SET NULL;
