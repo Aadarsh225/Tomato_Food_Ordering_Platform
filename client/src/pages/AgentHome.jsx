@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { clock, formatSlot, formatTime, paymentText, statusLabels } from '../Bits.jsx';
-import { formatKm } from '../geo.js';
+import { BICYCLE_MAX_KM, formatKm } from '../geo.js';
 import BusyAreas from '../BusyAreas.jsx';
 import Delivery from '../Delivery.jsx';
 import DemoPay from '../DemoPay.jsx';
@@ -22,10 +22,12 @@ function Pending() {
   return (
     <>
       <Heading>Thanks, {user.name.split(' ')[0]}. Your application is in review.</Heading>
-      <p>You can take orders once an admin approves your account. Upload your driving licence and vehicle registration (RC) below, so we can check them.</p>
+      {user.vehicle === 'Bicycle'
+        ? <p>You can take orders once an admin approves your account. You ride a bicycle, so no driving licence or registration is needed.</p>
+        : <p>You can take orders once an admin approves your account. Upload your driving licence and vehicle registration (RC) below, so we can check them.</p>}
       <button className="button" onClick={check}>Check status</button>
       <p role="status">{message}</p>
-      <DocumentList />
+      {user.vehicle !== 'Bicycle' && <DocumentList />}
     </>
   );
 }
@@ -148,6 +150,7 @@ function Dashboard() {
       <HelpButton help={data.help} busy={busy} act={act} />
       <Incentives incentives={incentives} />
       <p className="shift-note">{shift ? <>You are on the <strong>{shift.label.toLowerCase()} shift</strong> until {hourText(shift.to)}, so you are offered orders first. <Link to="/agent/shifts">Your shifts</Link></> : <><Link to="/agent/shifts">Book a shift</Link> to be offered orders first.</>} <Link to="/agent/documents">Your documents</Link></p>
+      <Vehicle online={online} busy={busy || Boolean(delivery)} act={act} />
       <CashInHand cash={cash} onDeposit={load} />
       {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
 
@@ -176,6 +179,22 @@ function Dashboard() {
 }
 
 const money = (n) => `₹${n.toLocaleString('en-IN')}`;
+
+/** What the agent rides, which decides how far their trips can be. It can be changed while offline. */
+function Vehicle({ online, busy, act }) {
+  const { user, refresh } = useAuth();
+  const change = (event) => act('/agent/vehicle', { vehicle: event.target.value }, 'PUT').then((ok) => ok && refresh());
+  return (
+    <p className="shift-note">
+      {user.vehicle === 'Bicycle' ? `On a bicycle, you are offered trips of up to ${BICYCLE_MAX_KM} km.` : `You ride a ${user.vehicle.toLowerCase()}.`}{' '}
+      {online ? 'Go offline to change your vehicle.' : (
+        <label className="inline-field">Change vehicle{' '}
+          <select value={user.vehicle} disabled={busy} onChange={change}><option>Bicycle</option><option>Scooter</option><option>Motorcycle</option></select>
+        </label>
+      )}
+    </p>
+  );
+}
 
 /** Cash collected at the door. Past the limit, cash orders stop until it is deposited. */
 function CashInHand({ cash: { in_hand: amount, limit }, onDeposit }) {

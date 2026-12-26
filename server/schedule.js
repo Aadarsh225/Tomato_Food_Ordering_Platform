@@ -38,8 +38,15 @@ export const KITCHEN = `greatest(5, coalesce(r.learned_kitchen, r.eta_minutes - 
 const BUSY = 'CASE WHEN r.busy_until > now() THEN r.busy_minutes ELSE 0 END';
 /** The delivery time for a typical distance, and the kitchen part alone, both with a busy kitchen's extra minutes. */
 export const ETA = `${KITCHEN} + ${BUSY} + ${TYPICAL_RIDE} AS eta_minutes, ${KITCHEN} + ${BUSY} AS kitchen_minutes`;
-/** The usual time for the order `o`: the kitchen's, plus the ride for its distance unless it is takeaway. Needs `r`. */
-export const orderEta = (o) => `${KITCHEN} + CASE WHEN ${o}.pickup THEN 0 ELSE round(coalesce(${o}.distance_km, 3) * ${RIDE_MINUTES_PER_KM})::int END`;
+// Bicycles ride at about 13 km/h, so they take half as long again, and are only given short trips.
+export const VEHICLES = ['Bicycle', 'Scooter', 'Motorcycle'];
+export const BICYCLE_SLOWER = 1.5;
+export const BICYCLE_MAX_KM = 4;
+/** SQL: true when the agent `u` may deliver the order `o`. A bicycle needs a known trip of BICYCLE_MAX_KM or less. */
+export const vehicleFits = (u, o) => `(${u}.vehicle IS DISTINCT FROM 'Bicycle' OR ${o}.distance_km <= ${BICYCLE_MAX_KM})`;
+/** The usual time for the order `o`: the kitchen's, plus the ride for its distance unless it is takeaway, slower once a bicycle has it. Needs `r`. */
+export const orderEta = (o) => `${KITCHEN} + CASE WHEN ${o}.pickup THEN 0 ELSE round(coalesce(${o}.distance_km, 3) * ${RIDE_MINUTES_PER_KM}
+  * CASE WHEN (SELECT v.vehicle FROM users v WHERE v.id = ${o}.agent_id) = 'Bicycle' THEN ${BICYCLE_SLOWER} ELSE 1 END)::int END`;
 /** When a paused restaurant takes orders again, or null. */
 export const PAUSED_UNTIL = 'CASE WHEN r.paused_until > now() THEN r.paused_until END AS paused_until';
 /** Opening hours as `HH:MM`, for a query on `r`. */

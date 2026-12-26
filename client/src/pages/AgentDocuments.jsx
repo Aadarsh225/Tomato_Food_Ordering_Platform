@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
 import { Field } from '../AuthForm.jsx';
 import { todayInIndia } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
@@ -64,10 +65,13 @@ export function DocumentList() {
 }
 
 export default function AgentDocuments() {
+  const { user } = useAuth();
   return (
     <>
       <Heading>Your documents</Heading>
-      <p>You need a valid driving licence and vehicle registration (RC) to deliver. When you renew one, upload the new one here before the old one expires, or you cannot go online.</p>
+      {user.vehicle === 'Bicycle'
+        ? <p>You ride a bicycle, so you need no driving licence or registration. If you change to a scooter or motorcycle, upload both here first.</p>
+        : <p>You need a valid driving licence and vehicle registration (RC) to deliver. When you renew one, upload the new one here before the old one expires, or you cannot go online.</p>}
       <DocumentList />
     </>
   );

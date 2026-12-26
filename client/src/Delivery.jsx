@@ -6,7 +6,8 @@ import Chat from './Chat.jsx';
 import { uploadPhoto } from './PhotoInput.jsx';
 import { cleanPhoto } from './Ratings.jsx';
 import { CallLink, clock, formatSlot, instructionsText, leaveAtDoor, paymentText } from './Bits.jsx';
-import { MINUTES_PER_KM, formatKm, hasPin, progressAlong } from './geo.js';
+import { formatKm, hasPin, progressAlong, rideMinutesPerKm } from './geo.js';
+import { useAuth } from './auth.jsx';
 import { useSharing } from './sharing.js';
 import TrackMap from './TrackMap.jsx';
 
@@ -31,7 +32,8 @@ function useDirections(id, leg) {
 function Directions({ directions, position, onReload }) {
   const { next, nextKm, leftKm, offRoad } = progressAlong(directions, position);
   const { steps } = directions;
-  const minutes = Math.max(1, Math.ceil(leftKm * MINUTES_PER_KM));
+  const { user } = useAuth();
+  const minutes = Math.max(1, Math.ceil(leftKm * rideMinutesPerKm(user?.vehicle)));
   return (
     <div className="directions">
       {offRoad > OFF_ROAD_KM

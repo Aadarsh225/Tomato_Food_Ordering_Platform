@@ -8,6 +8,7 @@ import { remindToRate } from './reviews.js';
 import { checkPapers } from './documents.js';
 import { learnNow } from './learned-eta.js';
 import { onShift, shiftNow } from './shifts.js';
+import { vehicleFits } from './schedule.js';
 
 export const OFFER_SECONDS = 45;
 const CHECK_EVERY_MS = 2000;
@@ -22,16 +23,16 @@ export async function offerToNearest(db, orderId) {
   // One at a time, so two orders cannot pick the same agent.
   await db.query('SELECT pg_advisory_xact_lock($1)', [DISPATCH_LOCK]);
   const { rows: [restaurant] } = await db.query(
-    `SELECT r.lat, r.lng, ${citySql('r.lat', 'r.lng')} AS city, o.payment_method, o.pickup FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1`, [orderId],
+    `SELECT r.lat, r.lng, ${citySql('r.lat', 'r.lng')} AS city, o.payment_method, o.pickup, o.distance_km FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1`, [orderId],
   );
   const { rows: agents } = await db.query(
-    `SELECT u.id, u.lat, u.lng, ${onShift('u.id', '$4')} AS on_shift FROM users u
-     WHERE u.role = 'agent' AND u.status = 'active' AND u.is_online AND u.city IS NOT DISTINCT FROM $5
+    `SELECT u.id, u.lat, u.lng, ${onShift('u.id', '$4')} AS on_shift FROM users u CROSS JOIN (SELECT $6::numeric AS distance_km) o
+     WHERE u.role = 'agent' AND u.status = 'active' AND u.is_online AND u.city IS NOT DISTINCT FROM $5 AND ${vehicleFits('u', 'o')}
        AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.id <> $1 AND o.status NOT IN ('delivered', 'cancelled') AND u.id IN (o.agent_id, o.offered_to))
        AND NOT EXISTS (SELECT 1 FROM order_rejections j WHERE j.order_id = $1 AND j.agent_id = u.id)
        AND ($2 <> 'cod' OR ${cashInHand('u.id')} < $3)
      ORDER BY u.id`,
-    [orderId, restaurant.payment_method, CASH_LIMIT, shiftNow()?.key ?? null, restaurant.city],
+    [orderId, restaurant.payment_method, CASH_LIMIT, shiftNow()?.key ?? null, restaurant.city, restaurant.distance_km],
   );
   if (restaurant.pickup) return;
   // Agents who have not said where they are come last.

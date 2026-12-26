@@ -20,6 +20,9 @@ export function distanceKm(a, b) {
 }
 
 export const MINUTES_PER_KM = 3; // About 20 km/h, allowing for traffic and signals
+// The same as the server: bicycles take half as long again, and only trips of up to 4 km.
+export const BICYCLE_MAX_KM = 4;
+export const rideMinutesPerKm = (vehicle) => MINUTES_PER_KM * (vehicle === 'Bicycle' ? 1.5 : 1);
 
 /** A restaurant's delivery time to a place `km` away in a straight line (roads are about 1.3 times longer); the server's typical one without it. */
 export const etaAt = (r, km) => (km == null || r.kitchen_minutes == null ? r.eta_minutes : r.kitchen_minutes + Math.round(km * 1.3 * MINUTES_PER_KM));

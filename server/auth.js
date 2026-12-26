@@ -5,6 +5,7 @@ import { query, transaction } from './db.js';
 import { goOffline } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isCity } from './geo.js';
+import { VEHICLES } from './schedule.js';
 import { text } from './input.js';
 import { createLimiter } from './limiter.js';
 import { notifyAccount, notifyChange } from './live.js';
@@ -93,7 +94,7 @@ function readSignup(body) {
   if (!['customer', 'agent'].includes(body.role)) throw new HttpError(400, 'Choose a customer or delivery agent account.');
   const user = { ...readAccount(body), role: body.role, vehicle: text(body.vehicle) || null, city: text(body.city) || 'bhubaneswar' };
   if (user.role === 'customer') Object.assign(user, { vehicle: null, city: null });
-  else if (!['Bicycle', 'Scooter', 'Motorcycle'].includes(user.vehicle)) throw new HttpError(400, 'Choose your vehicle.');
+  else if (!VEHICLES.includes(user.vehicle)) throw new HttpError(400, 'Choose your vehicle.');
   else if (!isCity(user.city)) throw new HttpError(400, 'Choose the city you will deliver in.');
   return user;
 }

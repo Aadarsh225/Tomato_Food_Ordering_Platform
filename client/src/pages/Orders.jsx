@@ -7,7 +7,7 @@ import { Bill, CallLink, VegMark, clock, formatSlot, formatTime, instructionsTex
 import Chat from '../Chat.jsx';
 import DemoPay from '../DemoPay.jsx';
 import { useCart } from '../cart.jsx';
-import { MINUTES_PER_KM, kmLeft } from '../geo.js';
+import { kmLeft, rideMinutesPerKm } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad, useNow } from '../hooks.js';
 import Pay from '../Pay.jsx';
@@ -120,7 +120,7 @@ export function dueAt(order) {
   const booked = order.scheduled_for ? new Date(order.scheduled_for).getTime() : 0;
   if (!order.ready_by) return booked || new Date(order.created_at).getTime() + order.eta_minutes * 60_000;
   // Roads are longer than the straight line. Without pins, assume a typical trip.
-  const rideMinutes = (order.distance_km ?? 3) * 1.3 * MINUTES_PER_KM;
+  const rideMinutes = (order.distance_km ?? 3) * 1.3 * rideMinutesPerKm(order.agent_vehicle);
   return Math.max(booked, new Date(order.ready_by).getTime() + (HANDOVER_MINUTES + rideMinutes) * 60_000);
 }
 
@@ -131,7 +131,7 @@ function arrivalText(order, agent, now) {
   }
   if (order.status === 'picked_up' && order.tracking && agent) {
     const km = kmLeft(order.tracking, agent);
-    const minutes = Math.ceil(km * MINUTES_PER_KM);
+    const minutes = Math.ceil(km * rideMinutesPerKm(order.agent_vehicle));
     const text = km < 0.15 ? `${order.agent_name} is almost there.` : `Arriving in about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
     return now - new Date(agent.at) > STALE_AFTER ? `${text}${km < 0.15 ? '' : '.'} Location last updated at ${clock(agent.at)}.` : text;
   }

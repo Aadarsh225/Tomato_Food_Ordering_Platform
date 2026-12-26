@@ -10,10 +10,11 @@ import { cityOf, citySql, distanceKm, readPin } from './geo.js';
 import { isId, text } from './input.js';
 import { todaysIncentives } from './incentives.js';
 import { bookShift, cancelShift, onShift, shiftNow, shiftsFor } from './shifts.js';
-import { notifyChange, notifyUser } from './live.js';
+import { notifyAccount, notifyChange, notifyUser } from './live.js';
 import { ACTIVE, COD_REFUSAL_LIMIT, ITEMS, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { agentEarning } from './pricing.js';
 import { askForHelp, cancelHelp, openAlert } from './alerts.js';
+import { BICYCLE_MAX_KM, VEHICLES, vehicleFits } from './schedule.js';
 import { requirePapers } from './documents.js';
 import { agentRating } from './reviews.js';
 import { createLimiter } from './limiter.js';
@@ -71,6 +72,7 @@ agentRoutes.get('/', async (req, res) => {
          AND NOT EXISTS (SELECT 1 FROM order_rejections j WHERE j.order_id = o.id AND j.agent_id = $1 AND NOT j.missed)
          AND (o.payment_method <> 'cod' OR $3)
          AND ${citySql('r.lat', 'r.lng')} IS NOT DISTINCT FROM (SELECT city FROM users WHERE id = $1)
+         AND (SELECT ${vehicleFits('u', 'o')} FROM users u WHERE u.id = $1)
        ORDER BY o.offered_to IS NULL, o.id LIMIT 20`,
       [me, OFFERABLE, cash < CASH_LIMIT],
     )
@@ -100,6 +102,20 @@ agentRoutes.delete('/shifts', async (req, res) => { await cancelShift(req.user.i
 agentRoutes.get('/earnings', async (req, res) => res.json(await weekOfEarnings(req.user.id, Number(req.query.weeksAgo ?? 0))));
 
 agentRoutes.get('/orders/:id/directions', async (req, res) => res.json(await directionsFor(req.params.id, req.user.id)));
+
+/** An agent changes what they ride, while offline and between deliveries. */
+agentRoutes.put('/vehicle', async (req, res) => {
+  const { vehicle } = req.body ?? {};
+  if (!VEHICLES.includes(vehicle)) throw new HttpError(400, 'Choose your vehicle.');
+  await transaction(async (db) => {
+    const agent = await lockAgent(db, req.user.id);
+    if (agent.is_online) throw new HttpError(409, 'Go offline to change your vehicle.');
+    if (agent.isBusy) throw new HttpError(409, 'Finish your current delivery first.');
+    await db.query('UPDATE users SET vehicle = $1 WHERE id = $2', [vehicle, agent.id]);
+  });
+  notifyAccount(req.user.id);
+  res.status(204).end();
+});
 
 agentRoutes.put('/online', async (req, res) => {
   const { online } = req.body ?? {};
@@ -157,6 +173,7 @@ agentRoutes.post('/orders/:id/accept', async (req, res) => {
     if (agent.isBusy) throw new HttpError(409, 'Finish your current delivery first.');
     const { rows: [restaurant] } = await db.query('SELECT lat, lng FROM restaurants WHERE id = $1', [order.restaurant_id]);
     if (cityOf(restaurant) !== agent.city) throw new HttpError(409, 'This order is in another city.');
+    if (agent.vehicle === 'Bicycle' && !(order.distance_km <= BICYCLE_MAX_KM)) throw new HttpError(409, `This trip is too long for a bicycle. Bicycles take trips of up to ${BICYCLE_MAX_KM} km.`);
     if (order.payment_method === 'cod') {
       const { rows: [{ cash }] } = await db.query(`SELECT ${cashInHand('$1::int')} AS cash`, [agent.id]);
       if (cash >= CASH_LIMIT) throw new HttpError(409, `You are holding ₹${cash} in cash. Deposit it before taking cash orders.`);

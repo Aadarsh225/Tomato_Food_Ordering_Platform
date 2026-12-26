@@ -18,7 +18,9 @@ const REMIND_DAYS = 7;
 const optional = () => process.env.AGENT_DOCUMENTS_OPTIONAL === '1';
 
 /** SQL that is true when the agent with the given ID has every document approved and in date. */
-const PAPERS_OK = (id) => `((SELECT count(*) FROM agent_documents d WHERE d.agent_id = ${id} AND d.status = 'approved' AND d.expires_on >= ${TODAY}) = ${KINDS.length})`;
+// A bicycle needs no driving licence or registration.
+const PAPERS_OK = (id) => `((SELECT count(*) FROM agent_documents d WHERE d.agent_id = ${id} AND d.status = 'approved' AND d.expires_on >= ${TODAY}) = ${KINDS.length}
+  OR (SELECT pv.vehicle FROM users pv WHERE pv.id = ${id}) = 'Bicycle')`;
 const COLUMNS = `kind, number, to_char(expires_on, 'YYYY-MM-DD') AS expires_on, status, note, uploaded_at, expires_on < ${TODAY} AS expired`;
 
 /** Refuses unless the agent's papers are approved and in date. `db` is a client or anything with query(). */
