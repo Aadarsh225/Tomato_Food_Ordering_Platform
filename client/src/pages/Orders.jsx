@@ -118,11 +118,14 @@ const HANDOVER_MINUTES = 5;
 /** When the food should arrive. The kitchen's own cooking time is better than the restaurant's usual one. */
 export function dueAt(order) {
   const booked = order.scheduled_for ? new Date(order.scheduled_for).getTime() : 0;
-  if (!order.ready_by) return booked || new Date(order.created_at).getTime() + order.eta_minutes * 60_000;
+  if (!order.ready_by) return booked || new Date(order.created_at).getTime() + (order.eta_minutes + stopMinutes(order)) * 60_000;
   // Roads are longer than the straight line. Without pins, assume a typical trip.
   const rideMinutes = (order.distance_km ?? 3) * 1.3 * rideMinutesPerKm(order.agent_vehicle);
-  return Math.max(booked, new Date(order.ready_by).getTime() + (HANDOVER_MINUTES + rideMinutes) * 60_000);
+  return Math.max(booked, new Date(order.ready_by).getTime() + (HANDOVER_MINUTES + rideMinutes + stopMinutes(order)) * 60_000);
 }
+
+/** The extra time while the agent first delivers another order on the same trip: one more handover, and the way round. */
+const stopMinutes = (order) => (order.stop_before ? HANDOVER_MINUTES + (order.trip_extra_km ?? 0) * 1.3 * rideMinutesPerKm(order.agent_vehicle) : 0);
 
 function arrivalText(order, agent, now) {
   if (order.pickup) {
@@ -131,8 +134,8 @@ function arrivalText(order, agent, now) {
   }
   if (order.status === 'picked_up' && order.tracking && agent) {
     const km = kmLeft(order.tracking, agent);
-    const minutes = Math.ceil(km * rideMinutesPerKm(order.agent_vehicle));
-    const text = km < 0.15 ? `${order.agent_name} is almost there.` : `Arriving in about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+    const minutes = Math.ceil(km * rideMinutesPerKm(order.agent_vehicle) + stopMinutes(order));
+    const text = km < 0.15 && !order.stop_before ? `${order.agent_name} is almost there.` : `Arriving in about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
     return now - new Date(agent.at) > STALE_AFTER ? `${text}${km < 0.15 ? '' : '.'} Location last updated at ${clock(agent.at)}.` : text;
   }
   const due = dueAt(order);

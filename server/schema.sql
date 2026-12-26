@@ -725,3 +725,5 @@ CREATE INDEX IF NOT EXISTS restaurant_warning_dismissals_idx ON restaurant_warni
 
 -- Two orders on one trip: the order delivered just before this one, by the same agent.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS trip_after INTEGER REFERENCES orders ON DELETE SET NULL;
+-- How much longer the second order on a trip rides because of the stop before it, in km.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS trip_extra_km REAL;

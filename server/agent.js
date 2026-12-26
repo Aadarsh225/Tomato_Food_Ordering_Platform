@@ -200,8 +200,8 @@ agentRoutes.post('/orders/:id/add-to-trip', async (req, res) => {
     const fit = (await tripCandidates(db, agent.id)).find((o) => o.id === order.id);
     if (!fit) throw new HttpError(409, 'This order no longer fits your trip.');
     await db.query(
-      "UPDATE orders SET agent_id = $1, offered_to = NULL, offer_expires_at = NULL, agent_earning = $2, status = 'picked_up', trip_after = $3 WHERE id = $4",
-      [agent.id, agentEarning(order.distance_km) + order.tip + order.agent_bonus, fit.first_id, order.id],
+      "UPDATE orders SET agent_id = $1, offered_to = NULL, offer_expires_at = NULL, agent_earning = $2, status = 'picked_up', trip_after = $3, trip_extra_km = $4 WHERE id = $5",
+      [agent.id, agentEarning(order.distance_km) + order.tip + order.agent_bonus, fit.first_id, fit.detour_km, order.id],
     );
     await addEvent(db, order.id, 'picked_up', 'Your order is on the way, with one stop before yours');
     return order.customer_id;

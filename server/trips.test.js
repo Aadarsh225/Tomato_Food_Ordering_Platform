@@ -58,6 +58,9 @@ test('an agent who just left the restaurant takes a second order going the same 
   assert.equal((await order(onTheWay)).status, 'picked_up');
   assert.equal((await order(onTheWay)).stop_before, true);
   assert.equal((await order(first)).stop_before, false);
+  const extra = (await order(onTheWay)).trip_extra_km;
+  assert.ok(extra >= 0 && Math.abs(extra - offer.detour_km) < 0.06, `the detour is kept for the expected time: ${extra}`);
+  assert.equal((await order(first)).trip_extra_km, null);
   assert.equal((await agent('POST', `/agent/orders/${otherWay}/add-to-trip`)).status, 409, 'two orders at most');
 
   assert.equal((await agent('PUT', `/agent/orders/${first}/location`, { lat: 20.295, lng: 85.843 })).status, 204);
