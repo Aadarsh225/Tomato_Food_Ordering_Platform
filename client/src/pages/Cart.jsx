@@ -94,7 +94,7 @@ export default function Cart() {
   const { cart, setQuantity } = useCart();
   const { address } = usePlace();
   // Set when this cart was filled from a past order.
-  const missing = useLocation().state?.missing;
+  const { missing, dearer } = useLocation().state ?? {};
   const { bill, lastBill, error, canRetry, reload } = useBill(cart, address?.id);
 
   if (!cart.items.length) {
@@ -113,6 +113,7 @@ export default function Cart() {
           <h2>{t('From')} <Link to={`/restaurants/${cart.restaurantId}`}>{cart.restaurantName}</Link></h2>
           <GroupNote restaurantId={cart.restaurantId} />
           {missing?.length > 0 && <p role="status">No longer available, so not added: {missing.join(', ')}.</p>}
+          {dearer?.length > 0 && <p role="status">Prices have gone up since that order: {dearer.map((d) => `${d.name}, ₹${d.was} then, ₹${d.now} now`).join('; ')}.</p>}
           {closed && <p className="error" role="alert">This restaurant is closed right now.</p>}
           {bill?.restaurant.taking_orders && !bill.restaurant.is_open && <p role="status">{closedText(bill.restaurant)}. Choose a delivery time at checkout.</p>}
           <ul className="lines">

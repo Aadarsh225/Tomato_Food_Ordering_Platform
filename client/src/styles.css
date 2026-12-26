@@ -922,3 +922,7 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 @media (max-width: 380px) {
   .topbar nav { gap: .4rem; }
 }
+
+/* Price changes, for admins. */
+.price-changes .up { color: var(--danger); }
+.price-changes .down { color: var(--leaf); }

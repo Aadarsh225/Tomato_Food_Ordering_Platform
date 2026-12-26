@@ -21,11 +21,11 @@ export function OrderAgain({ order }) {
   const navigate = useNavigate();
   const { busy, error, run } = useAction();
   const again = () => run(async () => {
-    const { restaurant, items, missing } = await api(`/orders/${order.id}/again`);
+    const { restaurant, items, missing, dearer } = await api(`/orders/${order.id}/again`);
     if (!items.length) throw new Error('None of these dishes are available right now.');
     if (cart.items.length && !confirm(`Replace what is in your cart with this order from ${restaurant.name}?`)) return;
     replace(restaurant, items);
-    navigate('/cart', { state: { missing } });
+    navigate('/cart', { state: { missing, dearer } });
   });
   return (
     <>

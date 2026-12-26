@@ -186,12 +186,27 @@ export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
   if (!item || (onlyIn && item.restaurant_id !== onlyIn)) throw dishNotFound();
   if (item.combo_of) throw new HttpError(400, 'A combo cannot be edited. Delete it and make a new one.');
   const restaurant = await lockRestaurant(db, item.restaurant_id);
+  const values = readItem(body, restaurant);
+  const { rows: [{ price: oldPrice }] } = await db.query('SELECT price FROM menu_items WHERE id = $1 FOR UPDATE', [id]);
   await db.query(
     `UPDATE menu_items SET category = $1, name = $2, description = $3, price = $4, image = $5,
        is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10, tags = $11, calories = $12, served_from = $13, served_until = $14, daily_stock = $15, is_egg = $16 WHERE id = $17`,
-    [...readItem(body, restaurant), id],
+    [...values, id],
   );
+  if (values[3] !== oldPrice) {
+    await db.query('INSERT INTO price_changes (menu_item_id, restaurant_id, old_price, new_price) VALUES ($1, $2, $3, $4)', [id, item.restaurant_id, oldPrice, values[3]]);
+  }
 });
+
+/** A restaurant's latest price changes, newest first. */
+export async function priceChanges(restaurantId) {
+  const { rows } = await query(
+    `SELECT p.id, m.name, p.old_price, p.new_price, p.changed_at FROM price_changes p JOIN menu_items m ON m.id = p.menu_item_id
+     WHERE p.restaurant_id = $1 ORDER BY p.changed_at DESC, p.id DESC LIMIT 50`,
+    [restaurantId],
+  );
+  return rows;
+}
 
 const IN_RESTAURANT = '($2::int IS NULL OR restaurant_id = $2)';
 

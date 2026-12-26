@@ -5,7 +5,7 @@ import { readPin } from './geo.js';
 import { isId, readInt, readText } from './input.js';
 import { readHours } from './schedule.js';
 import { importMenu } from './menu-import.js';
-import { addDish, flag, isPhoto, lockRestaurant, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
+import { addDish, flag, isPhoto, lockRestaurant, priceChanges, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { reviewsOf } from './reviews.js';
 
 // Mounted inside the admin routes, which already require the admin role.
@@ -114,6 +114,10 @@ adminCatalogRoutes.delete('/items/:id', async (req, res) => {
   res.status(204).end();
 });
 
+adminCatalogRoutes.get('/restaurants/:id/price-changes', async (req, res) => {
+  if (!isId(req.params.id)) throw new HttpError(404, 'Restaurant not found.');
+  res.json(await priceChanges(req.params.id));
+});
 adminCatalogRoutes.get('/restaurants/:id/reviews', async (req, res) => res.json(await reviewsOf(req.params.id, { withHidden: true })));
 
 adminCatalogRoutes.patch('/reviews/:id', async (req, res) => {

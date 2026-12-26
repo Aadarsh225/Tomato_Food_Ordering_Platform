@@ -731,3 +731,14 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS trip_extra_km REAL;
 -- Today's special: one dish a restaurant shows first on its menu, for the India day it was chosen.
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS special_item_id INTEGER REFERENCES menu_items ON DELETE SET NULL;
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS special_on DATE;
+
+-- Each change to a dish's price, for admins.
+CREATE TABLE IF NOT EXISTS price_changes (
+  id            SERIAL PRIMARY KEY,
+  menu_item_id  INTEGER NOT NULL REFERENCES menu_items ON DELETE CASCADE,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  old_price     INTEGER NOT NULL,
+  new_price     INTEGER NOT NULL,
+  changed_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS price_changes_restaurant_idx ON price_changes (restaurant_id, changed_at DESC);

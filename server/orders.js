@@ -218,16 +218,19 @@ orderRoutes.get('/:id/again', async (req, res) => {
     ? await query('SELECT r.id, r.name FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1 AND o.customer_id = $2', [req.params.id, req.user.id])
     : { rows: [] };
   if (!order) throw new HttpError(404, 'Order not found.');
-  const { rows: ordered } = await query('SELECT menu_item_id, name, size, addons, quantity, note FROM order_items WHERE order_id = $1 ORDER BY id', [req.params.id]);
+  const { rows: ordered } = await query('SELECT menu_item_id, name, size, addons, quantity, note, price FROM order_items WHERE order_id = $1 ORDER BY id', [req.params.id]);
   const dishes = await availableDishes(pool, order.id, ordered.map((item) => item.menu_item_id).filter(Boolean));
   const items = [];
   const missing = [];
+  // What costs more than it did then, so the customer is not surprised at checkout.
+  const dearer = [];
   for (const past of ordered) {
     const item = priceItem(dishes.get(past.menu_item_id), past);
     if (item) items.push({ ...item, quantity: past.quantity });
     else missing.push(past.name);
+    if (item && item.price > past.price) dearer.push({ name: past.name, was: past.price, now: item.price });
   }
-  res.json({ restaurant: order, items, missing });
+  res.json({ restaurant: order, items, missing, dearer });
 });
 
 async function lockMyOrder(db, req) {
