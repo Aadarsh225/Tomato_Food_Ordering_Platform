@@ -7,7 +7,7 @@ import ChangePassword from '../ChangePassword.jsx';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
 import MenuEditor from '../MenuEditor.jsx';
-import { Review } from '../Ratings.jsx';
+import { PhotoRow, Review } from '../Ratings.jsx';
 import { TeamEditor } from './AdminTeam.jsx';
 
 export function KitchenMenu() {
@@ -112,6 +112,60 @@ export function KitchenReviews() {
       <div className="menu"><ul>{reviews?.map((v) => <Review key={v.id} review={v} from="you"><Reply review={v} reload={reload} /></Review>)}</ul></div>
       {reviews?.length === 100 && <p>Showing the latest 100 reviews.</p>}
     </>
+  );
+}
+
+const COMPLAINTS = { missing: 'A dish was missing', wrong: 'A wrong dish was sent', quality: 'The food was not good' };
+
+/** Complaints about this restaurant's dishes, which the owner can answer for Tomato support. */
+export function KitchenComplaints() {
+  const { data: complaints, error, reload } = useLoad('/kitchen/complaints');
+  return (
+    <>
+      <Heading>Complaints</Heading>
+      <p>When a customer says a dish was missing, wrong or not good, tell Tomato support your side before they decide on a refund. Only support reads your answer, not the customer.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!complaints && !error && <p role="status">Loading complaints…</p>}
+      {complaints?.length === 0 && <p>No complaints about your dishes. They appear here when a customer asks Tomato for help with one.</p>}
+      <ul className="order-cards">{complaints?.map((c) => <Complaint key={c.id} complaint={c} reload={reload} />)}</ul>
+    </>
+  );
+}
+
+function Complaint({ complaint: c, reload }) {
+  const [editing, setEditing] = useState(!c.answer);
+  const { busy, error, run } = useAction();
+  const save = (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    run(async () => {
+      await api(`/kitchen/complaints/${c.id}/answer`, { method: 'POST', body: { answer: form.get('answer'), disputes: form.get('disputes') === 'yes' } });
+      await reload();
+      setEditing(false);
+    });
+  };
+  return (
+    <li className="request-card">
+      <h3>#{c.order_id} · {COMPLAINTS[c.problem]}</h3>
+      <p>From {c.customer}, {formatTime(c.created_at)} · {c.is_open ? 'Open' : c.refunded ? `Closed, ₹${c.refunded} refunded` : 'Closed'}</p>
+      <ul className="summary">{c.dishes.map((d) => <li key={d.id}>{d.quantity} × {d.name}</li>)}</ul>
+      {c.details && <p className="note">“{c.details}”</p>}
+      <PhotoRow photos={c.photos} />
+      {c.answer && !editing && <p className="kitchen-answer"><strong>{c.disputes ? 'You disagree' : 'You agree'}:</strong> {c.answer}</p>}
+      {c.is_open && !editing && <button className="link" onClick={() => setEditing(true)}>Change your answer</button>}
+      {c.is_open && editing && (
+        <form className="reply-form" onSubmit={save}>
+          <fieldset className="options">
+            <legend>Your side</legend>
+            <label><input type="radio" name="disputes" value="no" required defaultChecked={c.disputes === false} /> The customer is right</label>
+            <label><input type="radio" name="disputes" value="yes" defaultChecked={c.disputes === true} /> We disagree</label>
+          </fieldset>
+          <label className="field"><span>What happened, for Tomato support</span><textarea name="answer" rows="3" required minLength={3} maxLength={500} defaultValue={c.answer ?? ''} /></label>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="row"><button className="button" disabled={busy}>Send to support</button>{c.answer && <button type="button" className="link" onClick={() => setEditing(false)}>Cancel</button>}</div>
+        </form>
+      )}
+    </li>
   );
 }
 

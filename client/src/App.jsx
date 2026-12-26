@@ -29,7 +29,7 @@ import AgentShifts from './pages/AgentShifts.jsx';
 import AgentHome from './pages/AgentHome.jsx';
 import Cart from './pages/Cart.jsx';
 import Checkout from './pages/Checkout.jsx';
-import { KitchenAccount, KitchenHistory, KitchenMenu, KitchenReviews } from './pages/KitchenPages.jsx';
+import { KitchenAccount, KitchenComplaints, KitchenHistory, KitchenMenu, KitchenReviews } from './pages/KitchenPages.jsx';
 import KitchenOrders from './pages/KitchenOrders.jsx';
 import { Collection } from './pages/Collections.jsx';
 import { Dining, KitchenBills, KitchenBookings, PayBill } from './pages/Dining.jsx';
@@ -142,6 +142,7 @@ function KitchenLayout() {
           <NavLink to="/kitchen/insights">Insights</NavLink>
           <NavLink to="/kitchen/payouts">Payouts</NavLink>
           <NavLink to="/kitchen/reviews">Reviews</NavLink>
+          <NavLink to="/kitchen/complaints">Complaints</NavLink>
         </>}
         <NavLink to="/kitchen/account">Account</NavLink>
       </nav>
@@ -204,6 +205,7 @@ export default function App() {
                 <Route path="insights" element={<KitchenInsights />} />
                 <Route path="payouts" element={<KitchenPayouts />} />
                 <Route path="reviews" element={<KitchenReviews />} />
+                <Route path="complaints" element={<KitchenComplaints />} />
                 <Route path="account" element={<KitchenAccount />} />
               </Route>
             </Route>

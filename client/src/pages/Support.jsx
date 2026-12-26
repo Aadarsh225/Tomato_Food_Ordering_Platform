@@ -115,6 +115,8 @@ function RequestCard({ request: s, reload }) {
       <p>Sent {formatTime(s.created_at)}</p>
       {dishes.length > 0 && <ul className="summary">{dishes.map((i) => <li key={i.id}>{i.quantity} × {i.name}, ₹{i.price * i.quantity}</li>)}</ul>}
       <PhotoRow photos={s.photos} />
+      {s.kitchen_answer && <p className="kitchen-answer"><strong>{s.restaurant_name} {s.kitchen_disputes ? 'disagrees' : 'agrees'}:</strong> {s.kitchen_answer} <small>({formatTime(s.kitchen_answered_at)})</small></p>}
+      {!s.kitchen_answer && s.is_open && s.has_kitchen_login && ['missing', 'wrong', 'quality'].includes(s.problem) && <p><small>{s.restaurant_name} has not answered yet.</small></p>}
       {s.door_photo && <p>Left at the door. <a href={s.door_photo} target="_blank" rel="noreferrer">See the agent's photo</a></p>}
       <Thread messages={s.messages} who={s.customer_name.split(' ')[0]} empty="The customer did not add a message." isClosed={!s.is_open}
         onSend={async (text) => { await api(`/admin/support/${s.id}/messages`, { method: 'POST', body: { text } }); await reload(); }} />

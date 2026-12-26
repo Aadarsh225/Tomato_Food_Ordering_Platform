@@ -7,6 +7,7 @@ import { createLimiter } from './limiter.js';
 import { notifyChange, notifyUser } from './live.js';
 import { readPhotos, receiveCustomerPhoto } from './menu.js';
 import { tellAdmins } from './notify.js';
+import { ABOUT_DISHES } from './complaints.js';
 import { ITEMS } from './order-actions.js';
 import { addEntry } from './wallet.js';
 
@@ -28,8 +29,6 @@ export const customerRisk = (id) => `(SELECT json_build_object('refunds', k.refu
     -- greatest() skips a NULL, so a customer never cleared counts the whole period.
     FROM (SELECT greatest(now() - interval '${RISK_DAYS} days', rk.risk_cleared_at) AS since) p
   ) k WHERE rk.id = ${id})`;
-/** Problems about particular dishes, which the customer then has to choose. */
-const ABOUT_DISHES = ['missing', 'wrong', 'quality'];
 const sent = createLimiter(30, 60_000);
 
 const problemsFor = (order) => {
@@ -62,7 +61,7 @@ supportRoutes.use(requireRole('customer'));
 
 supportRoutes.param('orderId', async (req, res, next, id) => {
   const { rows: [order] } = isId(id) ? await query(
-    `SELECT o.id, o.status, r.name AS restaurant_name, coalesce(o.delivered_at, o.created_at) > now() - make_interval(days => $3) AS in_time, ${ITEMS}
+    `SELECT o.id, o.status, r.name AS restaurant_name, r.owner_id, coalesce(o.delivered_at, o.created_at) > now() - make_interval(days => $3) AS in_time, ${ITEMS}
      FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1 AND o.customer_id = $2 AND o.status <> 'awaiting_payment'`,
     [id, req.user.id, ASK_WITHIN_DAYS],
   ) : { rows: [] };
@@ -100,6 +99,8 @@ supportRoutes.post('/:orderId', async (req, res) => {
     if (details) await say(db, request.id, false, details);
   });
   await tellAdmins({ title: `Help needed with order #${order.id}`, body: order.restaurant_name, url: '/admin/support' });
+  // The restaurant may answer a complaint about its dishes before support decides.
+  if (needsDishes && order.owner_id) notifyUser(order.owner_id, { title: `A customer reported a problem with order #${order.id}`, body: 'You can answer it for Tomato support.', url: '/kitchen/complaints' });
   notifyChange(req.user.id);
   res.status(204).end();
 });
@@ -131,7 +132,7 @@ adminSupportRoutes.get('/', async (req, res) => {
   if (!['open', 'closed'].includes(status)) throw new HttpError(400, 'Choose open or closed.');
   // Open ones are oldest first, so nobody is kept waiting.
   const { rows } = await query(
-    `SELECT s.id, s.order_id, s.problem, s.item_ids, s.photos, s.is_open, s.created_at, o.door_photo, c.name AS customer_name, c.phone AS customer_phone,
+    `SELECT s.id, s.order_id, s.problem, s.item_ids, s.photos, s.is_open, s.created_at, o.door_photo, s.kitchen_answer, s.kitchen_disputes, s.kitchen_answered_at, c.name AS customer_name, c.phone AS customer_phone,
        r.name AS restaurant_name, r.owner_id IS NOT NULL AS has_kitchen_login, a.name AS agent_name, o.status AS order_status, ${REFUNDABLE} AS refundable,
        (SELECT w.amount FROM wallet_entries w WHERE w.order_id = o.id AND w.kind = 'support') AS refunded, ${customerRisk('o.customer_id')} AS customer_risk, ${ITEMS}, ${MESSAGES('admin')}
      FROM support_requests s JOIN orders o ON o.id = s.order_id JOIN users c ON c.id = o.customer_id

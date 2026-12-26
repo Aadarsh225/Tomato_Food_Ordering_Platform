@@ -690,3 +690,8 @@ ALTER TABLE order_items ADD COLUMN IF NOT EXISTS note TEXT;
 
 -- Day 85: the photo an agent takes of food left at the door.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS door_photo TEXT;
+
+-- Day 86: the restaurant's answer to a complaint about its dishes, which support reads before refunding.
+ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS kitchen_answer TEXT;
+ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS kitchen_disputes BOOLEAN;
+ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS kitchen_answered_at TIMESTAMPTZ;

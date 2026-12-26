@@ -876,3 +876,8 @@ input.dish-note { width: calc(100% - 1.6rem); padding: .35rem .5rem; }
 /* Day 85: the photo of food left at the door. */
 .door-photo { display: block; width: 100%; max-width: 240px; height: auto; border-radius: 8px; object-fit: cover; }
 .door-photo-step p { margin-bottom: .5rem; }
+
+/* Day 86: a restaurant's answer to a complaint. */
+.request-card > .kitchen-answer { padding: .6rem .8rem; border-left: 3px solid var(--line-strong); background: var(--soft); color: var(--ink); }
+fieldset.options { border: 0; padding: 0; margin: 0 0 .6rem; display: grid; gap: .4rem; }
+fieldset.options label { display: flex; gap: .5rem; align-items: center; }
