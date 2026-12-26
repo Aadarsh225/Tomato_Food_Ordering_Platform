@@ -58,7 +58,8 @@ export function Review({ review: v, from, children }) {
 }
 
 /** Redraws a photo smaller. This also drops hidden details such as where it was taken, since others will see it. */
-async function cleanPhoto(file) {
+/** Shrinks a photo and saves it afresh, which also drops where and when it was taken. */
+export async function cleanPhoto(file) {
   const picture = await createImageBitmap(file).catch(() => { throw new Error('Choose a JPG, PNG or WebP photo.'); });
   const scale = Math.min(1, PHOTO_WIDTH / Math.max(picture.width, picture.height));
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(picture.width * scale), height: Math.round(picture.height * scale) });

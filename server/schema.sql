@@ -687,3 +687,6 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS risk_cleared_at TIMESTAMPTZ;
 
 -- Day 84: a short note for the kitchen on one ordered dish, such as "less spicy".
 ALTER TABLE order_items ADD COLUMN IF NOT EXISTS note TEXT;
+
+-- Day 85: the photo an agent takes of food left at the door.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS door_photo TEXT;

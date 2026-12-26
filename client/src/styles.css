@@ -872,3 +872,7 @@ body:has(.order-bar) .toasts { bottom: 5rem; }
 .lines .dish-note { flex-basis: 100%; margin-left: 1.6rem; font-size: .9rem; }
 input.dish-note { width: calc(100% - 1.6rem); padding: .35rem .5rem; }
 .dish-note-text { display: block; font-size: 1rem; }
+
+/* Day 85: the photo of food left at the door. */
+.door-photo { display: block; width: 100%; max-width: 240px; height: auto; border-radius: 8px; object-fit: cover; }
+.door-photo-step p { margin-bottom: .5rem; }

@@ -131,7 +131,7 @@ adminSupportRoutes.get('/', async (req, res) => {
   if (!['open', 'closed'].includes(status)) throw new HttpError(400, 'Choose open or closed.');
   // Open ones are oldest first, so nobody is kept waiting.
   const { rows } = await query(
-    `SELECT s.id, s.order_id, s.problem, s.item_ids, s.photos, s.is_open, s.created_at, c.name AS customer_name, c.phone AS customer_phone,
+    `SELECT s.id, s.order_id, s.problem, s.item_ids, s.photos, s.is_open, s.created_at, o.door_photo, c.name AS customer_name, c.phone AS customer_phone,
        r.name AS restaurant_name, r.owner_id IS NOT NULL AS has_kitchen_login, a.name AS agent_name, o.status AS order_status, ${REFUNDABLE} AS refundable,
        (SELECT w.amount FROM wallet_entries w WHERE w.order_id = o.id AND w.kind = 'support') AS refunded, ${customerRisk('o.customer_id')} AS customer_risk, ${ITEMS}, ${MESSAGES('admin')}
      FROM support_requests s JOIN orders o ON o.id = s.order_id JOIN users c ON c.id = o.customer_id

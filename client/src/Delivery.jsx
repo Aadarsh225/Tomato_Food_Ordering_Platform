@@ -1,8 +1,10 @@
-import { Navigation } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { Camera, Navigation } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNow } from './hooks.js';
 import { api } from './api.js';
 import Chat from './Chat.jsx';
+import { uploadPhoto } from './PhotoInput.jsx';
+import { cleanPhoto } from './Ratings.jsx';
 import { CallLink, clock, formatSlot, instructionsText, leaveAtDoor, paymentText } from './Bits.jsx';
 import { MINUTES_PER_KM, formatKm, hasPin, progressAlong } from './geo.js';
 import { useSharing } from './sharing.js';
@@ -95,6 +97,37 @@ function googleMaps({ lat, lng, text }) {
 }
 
 /** The agent's current delivery: where to go now, then what to do there, then the details. */
+/** Food left at the door is finished with a photo of it there, for the customer and support. */
+function DoorPhoto({ delivery: d, busy, act }) {
+  const input = useRef(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  async function take(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      await uploadPhoto(`/agent/orders/${d.id}/door-photo`, await cleanPhoto(file));
+      await act(`/agent/orders/${d.id}/deliver`, {});
+    } catch (err) {
+      setError(err.message);
+    }
+    setUploading(false);
+  }
+  return (
+    <div className="door-photo-step">
+      <p>Leave the food at the door, then take a photo of it there. {d.customer_name.split(' ')[0]} will see it.</p>
+      <button className="button" disabled={busy || uploading} onClick={() => input.current.click()}>
+        <Camera size={17} aria-hidden /> {uploading ? 'Saving the photo…' : 'Take a photo and finish'}
+      </button>
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={take} />
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 export default function Delivery({ delivery: d, busy, act }) {
   const now = useNow();
   const pickedUp = d.status === 'picked_up';
@@ -124,7 +157,7 @@ export default function Delivery({ delivery: d, busy, act }) {
       {['confirmed', 'preparing'].includes(d.status) && <p role="status">The kitchen is still working on this order. {d.ready_by ? `The food should be ready around ${clock(d.ready_by)}.` : 'You can pick it up once it is ready.'}</p>}
       {d.status === 'ready' && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/pickup`)}>I have picked it up</button>}
       {pickedUp && <p className="collect">{paymentText(d)}</p>}
-      {pickedUp && leaveAtDoor(d) && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/deliver`, {})}>I left it at the door</button>}
+      {pickedUp && leaveAtDoor(d) && <DoorPhoto delivery={d} busy={busy} act={act} />}
       {pickedUp && !leaveAtDoor(d) && (d.code_locked
         ? <p>An admin needs to complete this delivery because the code was entered wrongly too many times.</p>
         : (

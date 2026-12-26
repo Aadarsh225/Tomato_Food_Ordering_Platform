@@ -297,6 +297,7 @@ export function OrderDetails() {
             <dt>Payment</dt><dd>{paymentMethod(o)}{paymentState[o.payment_status] && `, ${paymentState[o.payment_status]}`}</dd>
             {o.agent_name && <><dt>Delivery agent</dt><dd>{o.agent_name}{o.agent_phone && <><br /><CallLink who={o.agent_name} phone={o.agent_phone} /></>}</dd></>}
             {o.note && <><dt>Note</dt><dd>{o.note}</dd></>}
+            {o.door_photo && <><dt>{t('Left at your door')}</dt><dd><a href={o.door_photo} target="_blank" rel="noreferrer"><img className="door-photo" src={o.door_photo} alt={t('Your food at the door, taken by the delivery agent. Opens full size.')} width="240" height="180" loading="lazy" /></a></dd></>}
           </dl>
         </section>
         <aside className="panel">

@@ -22,15 +22,20 @@ export function imageType(bytes) {
   return null;
 }
 
-/** Route handlers that save an uploaded photo and answer with its path. */
-export const receivePhoto = [express.raw({ type: 'image/*', limit: '5mb' }), async (req, res) => {
-  const type = Buffer.isBuffer(req.body) ? imageType(req.body) : null;
+export const readPhotoBody = express.raw({ type: 'image/*', limit: '5mb' });
+
+/** Saves an uploaded photo under a name nobody can guess, and returns its path. */
+export async function savePhoto(body) {
+  const type = Buffer.isBuffer(body) ? imageType(body) : null;
   if (!type) throw new HttpError(400, 'Choose a JPG, PNG or WebP photo.');
   const name = `${randomBytes(12).toString('hex')}.${type}`;
   await mkdir(uploadDir, { recursive: true });
-  await writeFile(`${uploadDir}/${name}`, req.body);
-  res.status(201).json({ path: `/uploads/${name}` });
-}];
+  await writeFile(`${uploadDir}/${name}`, body);
+  return `/uploads/${name}`;
+}
+
+/** Route handlers that save an uploaded photo and answer with its path. */
+export const receivePhoto = [readPhotoBody, async (req, res) => res.status(201).json({ path: await savePhoto(req.body) })];
 
 const photosSent = createLimiter(20, 60 * 60_000);
 /** The same for customers, with a limit so they cannot fill the disk. */

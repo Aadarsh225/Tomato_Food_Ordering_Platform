@@ -16,6 +16,8 @@ import { agentEarning } from './pricing.js';
 import { askForHelp, cancelHelp, openAlert } from './alerts.js';
 import { requirePapers } from './documents.js';
 import { agentRating } from './reviews.js';
+import { createLimiter } from './limiter.js';
+import { readPhotoBody, savePhoto } from './menu.js';
 import { directionsFor, planRoute, saveLocation, trackingFor } from './tracking.js';
 
 export const agentRoutes = Router();
@@ -273,6 +275,19 @@ agentRoutes.post('/orders/:id/undelivered', async (req, res) => {
   res.status(204).end();
 });
 
+const doorPhotos = createLimiter(20, 60 * 60_000);
+/** The photo an agent takes of food left at the door, which the customer and support see. A new one replaces the last. */
+agentRoutes.post('/orders/:id/door-photo', readPhotoBody, async (req, res) => {
+  const { rows: [order] } = await query("SELECT instructions, payment_status FROM orders WHERE id = $1 AND agent_id = $2 AND status = 'picked_up'", [req.params.id, req.user.id]);
+  if (!order) throw new HttpError(404, 'This is not a delivery you are on the way with.');
+  if (!order.instructions.includes('door') || order.payment_status !== 'paid') throw new HttpError(409, 'Only food left at the door needs a photo.');
+  if (doorPhotos.isReached(req.user.id)) throw new HttpError(429, 'You have taken many photos. Please try again in an hour.');
+  doorPhotos.add(req.user.id);
+  const path = await savePhoto(req.body);
+  await query("UPDATE orders SET door_photo = $1 WHERE id = $2 AND agent_id = $3 AND status = 'picked_up'", [path, req.params.id, req.user.id]);
+  res.status(201).json({ path });
+});
+
 agentRoutes.post('/orders/:id/deliver', async (req, res) => {
   const code = text(req.body?.code);
   if (code && !/^\d{4}$/.test(code)) throw new HttpError(400, 'Enter the 4-digit code from the customer.');
@@ -283,6 +298,7 @@ agentRoutes.post('/orders/:id/deliver', async (req, res) => {
     // A paid order the customer asked to have left at the door needs no code.
     const atDoor = !code && order.instructions.includes('door') && order.payment_status === 'paid';
     if (!code && !atDoor) throw new HttpError(400, 'Enter the 4-digit code from the customer.');
+    if (atDoor && !order.door_photo) throw new HttpError(400, 'Take a photo of the food at the door first.');
     if (order.code_attempts >= MAX_CODE_ATTEMPTS && !atDoor) return { problem: locked };
     if (!atDoor && order.delivery_code !== code) {
       await db.query('UPDATE orders SET code_attempts = code_attempts + 1 WHERE id = $1', [order.id]);

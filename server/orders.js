@@ -170,6 +170,7 @@ const orderSelect = `
     r.name AS restaurant_name, r.image AS restaurant_image, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng, ${orderEta('o')} AS eta_minutes, o.ready_by, o.scheduled_for, o.promised_by, ${LATE_CREDIT} AS late_credit,
     (SELECT w.amount FROM wallet_entries w WHERE w.order_id = o.id AND w.kind = 'late') AS late_refund,
     a.name AS agent_name, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,
+    CASE WHEN o.status = 'delivered' THEN o.door_photo END AS door_photo,
     ${ITEMS}, ${unreadBy('customer')},
     (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment, 'photos', v.photos, 'reply', v.reply)
      FROM reviews v WHERE v.order_id = o.id) AS review
