@@ -35,7 +35,7 @@ agentRoutes.get('/', async (req, res) => {
   const me = req.user.id;
   const shift = shiftNow();
   const [agent, delivery, history, earnings, incentives] = await Promise.all([
-    query(`SELECT is_online, lat, lng, ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash, ${onShift('users.id', '$2')} AS on_shift FROM users WHERE id = $1`, [me, shift?.key ?? null]),
+    query(`SELECT is_online, lat, lng, CASE WHEN break_until > now() THEN break_until END AS break_until, ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash, ${onShift('users.id', '$2')} AS on_shift FROM users WHERE id = $1`, [me, shift?.key ?? null]),
     query(
       `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by,
          o.code_attempts >= $3 AS code_locked, o.waiting_since + make_interval(mins => $4) AS can_return_at, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
@@ -61,9 +61,9 @@ agentRoutes.get('/', async (req, res) => {
     todaysIncentives({ query }, me),
   ]);
 
-  const { is_online, rating, lat, lng, cash, on_shift } = agent.rows[0];
+  const { is_online, rating, lat, lng, cash, on_shift, break_until } = agent.rows[0];
   // The customer's name, phone and full address stay hidden until the agent accepts.
-  const offers = is_online && !delivery.rows.length
+  const offers = is_online && !break_until && !delivery.rows.length
     ? await query(
       `SELECT o.id, o.status, o.area, o.payment_method, o.total, o.tip, o.agent_bonus, o.scheduled_for, r.name AS restaurant_name, r.area AS restaurant_area,
          o.offered_to IS NOT NULL AND o.offer_expires_at IS NULL AS is_direct, o.distance_km, o.ready_by, r.lat, r.lng,
@@ -89,7 +89,7 @@ agentRoutes.get('/', async (req, res) => {
   if (current) current.tracking = await trackingFor(current.id);
   const nextStop = next ? { id: next.id, area: next.area, customer_name: next.recipient_name ?? next.customer_name } : null;
   const tripOfferNow = current && !next ? await tripOffer({ query }, me) : null;
-  res.json({ is_online, rating, delivery: current ?? null, next_stop: nextStop, trip_offer: tripOfferNow, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives, cash: { in_hand: cash, limit: CASH_LIMIT }, shift: on_shift ? shift : null, help: await openAlert(me) });
+  res.json({ is_online, break_until, rating, delivery: current ?? null, next_stop: nextStop, trip_offer: tripOfferNow, position: lat === null ? null : { lat, lng }, offers: offerList, history: history.rows, earnings: earnings.rows[0], incentives, cash: { in_hand: cash, limit: CASH_LIMIT }, shift: on_shift ? shift : null, help: await openAlert(me) });
 });
 
 /** A demo deposit of all the cash the agent holds. */
@@ -127,6 +127,30 @@ agentRoutes.put('/online', async (req, res) => {
   if (online) await requirePapers({ query }, req.user.id, 'Your driving licence or vehicle registration has expired or is waiting to be checked. See Documents.');
   if (online) await query("UPDATE users SET is_online = TRUE WHERE id = $1 AND status = 'active'", [req.user.id]);
   else await goOffline(req.user.id);
+  notifyChange();
+  res.status(204).end();
+});
+
+export const BREAK_MINUTES = [15, 30];
+
+/** A short break: still online, but offered nothing until it ends. Not during a delivery. */
+agentRoutes.put('/break', async (req, res) => {
+  const minutes = req.body?.minutes;
+  if (!BREAK_MINUTES.includes(minutes)) throw new HttpError(400, `Choose a break of ${BREAK_MINUTES.join(' or ')} minutes.`);
+  await transaction(async (db) => {
+    const agent = await lockAgent(db, req.user.id);
+    if (!agent.is_online) throw new HttpError(409, 'You are offline already.');
+    if (agent.isBusy) throw new HttpError(409, 'Finish your current delivery first.');
+    await db.query('UPDATE users SET break_until = now() + make_interval(mins => $2) WHERE id = $1', [agent.id, minutes]);
+    // An order offered to them goes to someone else.
+    await db.query('UPDATE orders SET offer_expires_at = now() WHERE offered_to = $1 AND offer_expires_at IS NOT NULL', [agent.id]);
+  });
+  notifyChange();
+  res.status(204).end();
+});
+
+agentRoutes.delete('/break', async (req, res) => {
+  await query('UPDATE users SET break_until = NULL WHERE id = $1', [req.user.id]);
   notifyChange();
   res.status(204).end();
 });
@@ -175,6 +199,7 @@ agentRoutes.post('/orders/:id/accept', async (req, res) => {
     const agent = await lockAgent(db, req.user.id);
     if (!agent.is_online) throw new HttpError(409, 'Go online to accept orders.');
     if (agent.isBusy) throw new HttpError(409, 'Finish your current delivery first.');
+    if (agent.on_break) throw new HttpError(409, 'End your break to take orders.');
     const { rows: [restaurant] } = await db.query('SELECT lat, lng FROM restaurants WHERE id = $1', [order.restaurant_id]);
     if (cityOf(restaurant) !== agent.city) throw new HttpError(409, 'This order is in another city.');
     if (agent.vehicle === 'Bicycle' && !(order.distance_km <= BICYCLE_MAX_KM)) throw new HttpError(409, `This trip is too long for a bicycle. Bicycles take trips of up to ${BICYCLE_MAX_KM} km.`);

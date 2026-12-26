@@ -1,3 +1,4 @@
+import { Coffee } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
@@ -166,6 +167,7 @@ function Dashboard() {
       <Incentives incentives={incentives} />
       <p className="shift-note">{shift ? <>You are on the <strong>{shift.label.toLowerCase()} shift</strong> until {hourText(shift.to)}, so you are offered orders first. <Link to="/agent/shifts">Your shifts</Link></> : <><Link to="/agent/shifts">Book a shift</Link> to be offered orders first.</>} <Link to="/agent/documents">Your documents</Link></p>
       <Vehicle online={online} busy={busy || Boolean(delivery)} act={act} />
+      {online && !delivery && <Break until={data.break_until} onEnd={load} busy={busy} act={act} />}
       <CashInHand cash={cash} onDeposit={load} />
       {(error || loadError) && <p className="error" role="alert">{error || loadError}</p>}
 
@@ -176,7 +178,7 @@ function Dashboard() {
           <h2>New orders</h2>
           {!online && <p>Go online to receive orders.</p>}
           {online && <WaitingPlace position={position} busy={busy} act={act} />}
-          {online && offers.length === 0 && <p role="status">No orders right now. New ones appear here on their own.</p>}
+          {online && !data.break_until && offers.length === 0 && <p role="status">No orders right now. New ones appear here on their own.</p>}
           <ul className="jobs">{offers.map((o) => <Offer key={o.id} offer={o} busy={busy} act={act} />)}</ul>
           {online && <BusyAreas />}
         </section>
@@ -196,6 +198,29 @@ function Dashboard() {
 }
 
 const money = (n) => `₹${n.toLocaleString('en-IN')}`;
+
+/** A 15 or 30 minute break while online, with no new orders until it ends. Reloads by itself when it is over. */
+function Break({ until, onEnd, busy, act }) {
+  useEffect(() => {
+    if (!until) return undefined;
+    const timer = setTimeout(onEnd, Math.max(0, new Date(until) - Date.now()) + 1000);
+    return () => clearTimeout(timer);
+  }, [until, onEnd]);
+  if (until) {
+    return (
+      <p className="break-note on" role="status">
+        <Coffee size={17} aria-hidden /> On a break until {clock(until)}. You are offered no orders until then.{' '}
+        <button className="link" disabled={busy} onClick={() => act('/agent/break', undefined, 'DELETE')}>End break now</button>
+      </p>
+    );
+  }
+  return (
+    <p className="break-note">
+      <Coffee size={17} aria-hidden /> Take a break:{' '}
+      {[15, 30].map((minutes) => <button key={minutes} className="button secondary" disabled={busy} onClick={() => act('/agent/break', { minutes }, 'PUT')}>{minutes} minutes</button>)}
+    </p>
+  );
+}
 
 /** What the agent rides, which decides how far their trips can be. It can be changed while offline. */
 function Vehicle({ online, busy, act }) {

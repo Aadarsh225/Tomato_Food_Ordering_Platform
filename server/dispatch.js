@@ -28,7 +28,7 @@ export async function offerToNearest(db, orderId) {
   );
   const { rows: agents } = await db.query(
     `SELECT u.id, u.lat, u.lng, ${onShift('u.id', '$4')} AS on_shift FROM users u CROSS JOIN (SELECT $6::numeric AS distance_km) o
-     WHERE u.role = 'agent' AND u.status = 'active' AND u.is_online AND u.city IS NOT DISTINCT FROM $5 AND ${vehicleFits('u', 'o')}
+     WHERE u.role = 'agent' AND u.status = 'active' AND u.is_online AND NOT coalesce(u.break_until > now(), FALSE) AND u.city IS NOT DISTINCT FROM $5 AND ${vehicleFits('u', 'o')}
        AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.id <> $1 AND o.status NOT IN ('delivered', 'cancelled') AND u.id IN (o.agent_id, o.offered_to))
        AND NOT EXISTS (SELECT 1 FROM order_rejections j WHERE j.order_id = $1 AND j.agent_id = u.id)
        AND ($2 <> 'cod' OR ${cashInHand('u.id')} < $3)
@@ -103,6 +103,6 @@ export function startDispatch() {
 
 /** Takes an agent offline, forgets where they are and ends the offers waiting for their answer. */
 export async function goOffline(agentId) {
-  await query('UPDATE users SET is_online = FALSE, lat = NULL, lng = NULL WHERE id = $1', [agentId]);
+  await query('UPDATE users SET is_online = FALSE, lat = NULL, lng = NULL, break_until = NULL WHERE id = $1', [agentId]);
   await query('UPDATE orders SET offer_expires_at = now() WHERE offered_to = $1 AND offer_expires_at IS NOT NULL', [agentId]);
 }

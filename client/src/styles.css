@@ -926,3 +926,9 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 /* Price changes, for admins. */
 .price-changes .up { color: var(--danger); }
 .price-changes .down { color: var(--leaf); }
+
+/* An agent's break. */
+.break-note { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.break-note .button { padding: .35rem .8rem; }
+.break-note.on { display: block; padding: .7rem .9rem; border-radius: 12px; background: var(--soft); }
+.break-note.on svg { vertical-align: -3px; margin-right: .3rem; }

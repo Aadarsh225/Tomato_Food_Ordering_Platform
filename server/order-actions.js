@@ -40,7 +40,7 @@ export async function lockOrder(db, id) {
 
 /** Locks an agent and reports whether they already have a delivery. */
 export async function lockAgent(db, id) {
-  const { rows: [agent] } = await db.query("SELECT id, name, status, is_online, city, vehicle FROM users WHERE id = $1 AND role = 'agent' FOR UPDATE", [id]);
+  const { rows: [agent] } = await db.query("SELECT id, name, status, is_online, city, vehicle, coalesce(break_until > now(), FALSE) AS on_break FROM users WHERE id = $1 AND role = 'agent' FOR UPDATE", [id]);
   if (agent?.status !== 'active') throw new HttpError(409, 'This delivery agent is not approved.');
   const { rowCount } = await db.query('SELECT 1 FROM orders WHERE agent_id = $1 AND status = ANY($2)', [id, ACTIVE]);
   return { ...agent, isBusy: rowCount > 0 };

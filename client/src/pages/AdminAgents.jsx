@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { clock } from '../Bits.jsx';
 import { useAction } from '../hooks.js';
 import { cityName } from '../geo.js';
 import Heading from '../Heading.jsx';
@@ -83,7 +84,7 @@ export default function AdminAgents() {
                   <td data-label="Rating"><Rating value={a.rating} /></td>
                   <td data-label="Cash in hand">₹{a.cash_in_hand.toLocaleString('en-IN')}{a.cash_in_hand >= 2500 && <><br /><small>Over the limit</small></>}</td>
                   <td data-label="Applied">{new Date(a.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
-                  <td data-label="Status"><span className={`status ${a.status}`}>{statusLabels[a.status]}</span>{a.status === 'active' && <><br /><small>{a.is_busy ? 'On a delivery' : a.is_online ? 'Online' : 'Offline'}</small></>}</td>
+                  <td data-label="Status"><span className={`status ${a.status}`}>{statusLabels[a.status]}</span>{a.status === 'active' && <><br /><small>{a.is_busy ? 'On a delivery' : a.break_until ? `On a break until ${clock(a.break_until)}` : a.is_online ? 'Online' : 'Offline'}</small></>}</td>
                   <td data-label="Action" className="actions">
                     {a.status !== 'active' && (
                       <button className="button" disabled={busyId === a.id} onClick={() => setStatus(a, 'active')}>

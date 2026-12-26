@@ -742,3 +742,6 @@ CREATE TABLE IF NOT EXISTS price_changes (
   changed_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS price_changes_restaurant_idx ON price_changes (restaurant_id, changed_at DESC);
+
+-- An online agent on a short break is offered no orders until this time.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS break_until TIMESTAMPTZ;
