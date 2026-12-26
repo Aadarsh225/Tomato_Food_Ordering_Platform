@@ -152,8 +152,8 @@ export async function placeOrder(customerId, body = {}, now = Date.now()) {
 
     for (const line of bill.lines) {
       await db.query(
-        'INSERT INTO order_items (order_id, menu_item_id, name, price, quantity, is_veg, size, addons, note) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-        [order.id, line.id, line.name, line.price, line.quantity, line.is_veg, line.size, line.addons, line.note],
+        'INSERT INTO order_items (order_id, menu_item_id, name, price, quantity, is_veg, size, addons, note, is_egg) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+        [order.id, line.id, line.name, line.price, line.quantity, line.is_veg, line.size, line.addons, line.note, line.is_egg],
       );
     }
     if (bill.wallet_used) await addEntry(db, req.user.id, -bill.wallet_used, 'order', order.id);

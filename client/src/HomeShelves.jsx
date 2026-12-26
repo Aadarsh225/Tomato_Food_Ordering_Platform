@@ -4,7 +4,7 @@ import { api } from './api.js';
 import { useAuth } from './auth.jsx';
 import { OrderAgain } from './pages/Orders.jsx';
 import RescueShelf from './Rescue.jsx';
-import { useVegMode } from './VegMode.jsx';
+import { useVegQuery } from './VegMode.jsx';
 import { translate as t } from './lang.jsx';
 
 /** A titled row that scrolls sideways. Left out when it has nothing to show. */
@@ -36,8 +36,8 @@ export default function HomeShelves() {
   const { user } = useAuth();
   const banners = useExtra('/banners');
   const offers = useExtra('/orders/coupons');
-  const [veg] = useVegMode();
-  const foods = useExtra(`/restaurants/foods${veg ? '?veg=1' : ''}`);
+  const veg = useVegQuery();
+  const foods = useExtra(`/restaurants/foods${veg ? `?${veg}` : ''}`);
   const orders = useExtra(user?.role === 'customer' ? '/orders' : null);
   const latest = new Map();
   for (const o of orders) if (o.status === 'delivered' && !latest.has(o.restaurant_id)) latest.set(o.restaurant_id, o);

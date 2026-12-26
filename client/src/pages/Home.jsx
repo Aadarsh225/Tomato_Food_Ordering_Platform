@@ -12,7 +12,7 @@ import { CollectionsShelf } from './Collections.jsx';
 import { MenuItem } from './Restaurant.jsx';
 import { useLoad } from '../hooks.js';
 import { QuickRate } from '../Ratings.jsx';
-import { VegModeSwitch, useVegMode } from '../VegMode.jsx';
+import { VegModeSwitch, useVegQuery } from '../VegMode.jsx';
 import { translate as t } from '../lang.jsx';
 
 const CityMap = lazy(() => import('../CityMap.jsx'));
@@ -70,7 +70,7 @@ function SearchBox({ q, onSearch, veg }) {
     if (!open) return;
     let stale = false;
     const timer = setTimeout(() => {
-      api(`/restaurants/suggest?q=${encodeURIComponent(typed)}${veg ? '&veg=1' : ''}`)
+      api(`/restaurants/suggest?q=${encodeURIComponent(typed)}${veg ? `&${veg}` : ''}`)
         .then((list) => { if (!stale) setFound({ key, list }); })
         .catch(() => {});
     }, typed ? 150 : 0);
@@ -174,7 +174,7 @@ function DishResults({ q, veg, params, setFilter, city }) {
     const list = chosen(key);
     setFilter(key, (list.includes(tag) ? list.filter((t) => t !== tag) : [...list, tag]).join(','));
   };
-  const { data: found, error } = useLoad(`/restaurants/dishes?q=${encodeURIComponent(q)}${veg ? '&veg=1' : ''}&tags=${chosen('tags')}&without=${chosen('without')}`);
+  const { data: found, error } = useLoad(`/restaurants/dishes?q=${encodeURIComponent(q)}${veg ? `&${veg}` : ''}&tags=${chosen('tags')}&without=${chosen('without')}`);
   const dishes = found?.filter((d) => d.city === city);
   return (
     <>
@@ -252,12 +252,13 @@ export default function Home() {
   const favourites = useFavourites();
   const onlyFavourites = params.has('favourites') && favourites.ids !== null;
   const filtered = [...params.keys()].some((key) => key !== 'view');
-  const [vegMode] = useVegMode();
+  // '', 'veg=1' or 'veg=egg'.
+  const vegMode = useVegQuery();
 
   useEffect(() => {
     let stale = false;
     setError('');
-    api(`/restaurants?q=${encodeURIComponent(q)}${vegMode ? '&veg=1' : ''}`)
+    api(`/restaurants?q=${encodeURIComponent(q)}${vegMode ? `&${vegMode}` : ''}`)
       .then((list) => { if (!stale) setRestaurants(list); })
       .catch((err) => { if (!stale) setError(err.message); });
     return () => { stale = true; };

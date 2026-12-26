@@ -69,7 +69,7 @@ function CompleteMeal({ cart }) {
         {data.map((dish) => (
           <li key={dish.id}>
             {dish.image && <img src={dish.image} alt="" width="96" height="72" loading="lazy" />}
-            <span className="grow"><VegMark isVeg={dish.is_veg} /> {dish.name}<br /><small>₹{dish.price}</small></span>
+            <span className="grow"><VegMark isVeg={dish.is_veg} isEgg={dish.is_egg} /> {dish.name}<br /><small>₹{dish.price}</small></span>
             <button className="button secondary" aria-label={`Add ${dish.name}`} onClick={() => add({ id: cart.restaurantId, name: cart.restaurantName }, dish)}>Add</button>
           </li>
         ))}
@@ -118,7 +118,7 @@ export default function Cart() {
           <ul className="lines">
             {cart.items.map((item, index) => (
               <li key={lineKey(item)}>
-                <VegMark isVeg={item.is_veg} />
+                <VegMark isVeg={item.is_veg} isEgg={item.is_egg} />
                 <span className="grow">{item.name}{choicesText(item) && <><br /><small>{choicesText(item)}</small></>}{soldOut.has(index) && <><br /><strong className="error">{bill.only_left[index] === undefined ? t('Not available now') : bill.only_left[index] ? t('Only {n} left today', { n: bill.only_left[index] }) : t('Sold out for today')}</strong></>}</span>
                 {soldOut.has(index)
                   ? <>{bill.only_left[index] > 0 && <button className="link" onClick={() => setQuantity(lineKey(item), bill.only_left[index])}>{t('Keep {n}', { n: bill.only_left[index] })}</button>}<button className="link danger" onClick={() => setQuantity(lineKey(item), 0)}>{t('Remove')}</button></>

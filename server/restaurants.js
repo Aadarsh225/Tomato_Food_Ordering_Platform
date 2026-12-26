@@ -12,6 +12,11 @@ import { HAS_OPEN_ALERT } from './open-alerts.js';
 
 export const restaurantRoutes = Router();
 
+// Veg mode is ?veg=1, or ?veg=egg when egg dishes are fine too. The egg choice goes into the SQL as a constant, so each
+// query keeps its parameters: `$n` is true in veg mode, and vegOk says which dishes pass.
+const inVegMode = (req) => req.query.veg === '1' || req.query.veg === 'egg';
+const vegOk = (dish, req) => (req.query.veg === 'egg' ? `(${dish}.is_veg OR ${dish}.is_egg)` : `${dish}.is_veg`);
+
 // is_open: taking orders now. taking_orders: the restaurant's own switch, so it can take bookings outside its hours.
 // set_eta is the time the restaurant set, for the admin's form; eta_minutes is what customers see.
 const columns = `r.id, r.name, r.cuisines, r.area, r.image, ${ETA}, r.eta_minutes AS set_eta, r.learned_from, ${PAUSED_UNTIL}, r.cost_for_two, r.pure_veg, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders,
@@ -28,21 +33,21 @@ const hasAllWords = (text) => `NOT EXISTS (SELECT 1 FROM unnest($1::text[]) word
 restaurantRoutes.get('/', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80).toLowerCase() : '';
   const words = q.split(/\s+/).filter(Boolean);
-  const veg = req.query.veg === '1';
+  const veg = inVegMode(req);
   const { rows } = await query(
     `SELECT * FROM (
        SELECT ${columns},
          CASE WHEN ${hasAllWords("concat_ws(' ', r.name, r.cuisines, r.area)")} THEN '{}'
          ELSE ARRAY(
            SELECT m.name FROM menu_items m
-           WHERE m.restaurant_id = r.id AND m.is_available AND (NOT $2 OR m.is_veg)
+           WHERE m.restaurant_id = r.id AND m.is_available AND (NOT $2 OR ${vegOk('m', req)})
              AND ${hasAllWords("concat_ws(' ', r.name, m.name, m.category)")}
            ORDER BY m.is_bestseller DESC, m.id
          ) END AS matched_dishes,
          ${hasAllWords("concat_ws(' ', r.name, r.cuisines, r.area)")} AS name_matches
        FROM restaurants r
      ) found
-     WHERE (name_matches OR cardinality(matched_dishes) > 0) AND (NOT $2 OR EXISTS (SELECT 1 FROM menu_items v WHERE v.restaurant_id = found.id AND v.is_veg AND v.is_available))
+     WHERE (name_matches OR cardinality(matched_dishes) > 0) AND (NOT $2 OR EXISTS (SELECT 1 FROM menu_items v WHERE v.restaurant_id = found.id AND ${vegOk('v', req)} AND v.is_available))
      ORDER BY is_open DESC, name_matches DESC, id`,
     [words, veg],
   );
@@ -58,10 +63,10 @@ restaurantRoutes.get('/foods', async (req, res) => {
     `SELECT name, image FROM (
        SELECT DISTINCT ON (lower(m.category)) m.category AS name, m.image, count(*) OVER (PARTITION BY lower(m.category)) AS dishes
        FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id
-       WHERE m.is_available AND ${OPEN_NOW} AND m.image IS NOT NULL AND lower(m.category) <> ALL($1) AND (NOT $2 OR m.is_veg)
+       WHERE m.is_available AND ${OPEN_NOW} AND m.image IS NOT NULL AND lower(m.category) <> ALL($1) AND (NOT $2 OR ${vegOk('m', req)})
        ORDER BY lower(m.category), m.is_bestseller DESC, m.id
      ) foods ORDER BY dishes DESC, name LIMIT 12`,
-    [VAGUE, req.query.veg === '1'],
+    [VAGUE, inVegMode(req)],
   );
   res.json(rows);
 });
@@ -113,20 +118,20 @@ restaurantRoutes.get('/dishes', async (req, res) => {
     `SELECT menu_items.*, ${dishRating}, r.name AS restaurant_name, r.area AS restaurant_area, ${citySql('r.lat', 'r.lng')} AS city, ${ETA}, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders
      FROM (SELECT ${MENU_COLUMNS}, restaurant_id FROM menu_items) menu_items JOIN restaurants r ON r.id = menu_items.restaurant_id
      WHERE menu_items.is_available AND menu_items.parts_ready AND ${hasAllWords("concat_ws(' ', menu_items.name, menu_items.category)")}
-       AND (NOT $2 OR menu_items.is_veg) AND menu_items.tags @> $3::text[] AND NOT menu_items.tags && $4::text[]
+       AND (NOT $2 OR ${vegOk('menu_items', req)}) AND menu_items.tags @> $3::text[] AND NOT menu_items.tags && $4::text[]
      ORDER BY ${OPEN_NOW} DESC,
        (SELECT coalesce(sum(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
         WHERE oi.menu_item_id = menu_items.id AND o.status NOT IN ('cancelled', 'awaiting_payment') AND o.created_at > now() - interval '30 days') DESC,
        menu_items.is_bestseller DESC, menu_items.price, menu_items.id
      LIMIT 60`,
-    [words, req.query.veg === '1', tagsOf(req.query.tags), tagsOf(req.query.without)],
+    [words, inVegMode(req), tagsOf(req.query.tags), tagsOf(req.query.without)],
   );
   res.json(rows);
 });
 
 restaurantRoutes.get('/suggest', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80).toLowerCase() : '';
-  const veg = req.query.veg === '1';
+  const veg = inVegMode(req);
   if (!q) {
     const { rows } = await query(
       `SELECT 'popular' AS kind, min(m.name) AS name FROM menu_items m
@@ -134,7 +139,7 @@ restaurantRoutes.get('/suggest', async (req, res) => {
          SELECT lower(i.name) AS dish, sum(i.quantity) AS ordered FROM order_items i JOIN orders o ON o.id = i.order_id
          WHERE o.status <> 'cancelled' AND o.created_at > now() - interval '30 days' GROUP BY 1
        ) recent ON recent.dish = lower(m.name)
-       WHERE m.is_available AND (NOT $1 OR m.is_veg)
+       WHERE m.is_available AND (NOT $1 OR ${vegOk('m', req)})
        GROUP BY lower(m.name) ORDER BY max(coalesce(recent.ordered, 0)) DESC, bool_or(m.is_bestseller) DESC, 2 LIMIT 6`,
       [veg],
     );
@@ -144,7 +149,7 @@ restaurantRoutes.get('/suggest', async (req, res) => {
     `SELECT kind, name, restaurant_id, image, detail FROM (
        SELECT 'restaurant' AS kind, r.name, r.id AS restaurant_id, r.image, r.area AS detail FROM restaurants r
        WHERE position($1 IN lower(r.name)) > 0
-         AND (NOT $2 OR EXISTS (SELECT 1 FROM menu_items v WHERE v.restaurant_id = r.id AND v.is_veg AND v.is_available))
+         AND (NOT $2 OR EXISTS (SELECT 1 FROM menu_items v WHERE v.restaurant_id = r.id AND ${vegOk('v', req)} AND v.is_available))
        UNION ALL
        SELECT 'cuisine', min(trim(c)), NULL, NULL, NULL FROM restaurants r, unnest(string_to_array(r.cuisines, ',')) c
        WHERE position($1 IN lower(trim(c))) > 0 GROUP BY lower(trim(c))
@@ -152,7 +157,7 @@ restaurantRoutes.get('/suggest', async (req, res) => {
        SELECT 'dish', min(m.name), NULL, (array_agg(m.image ORDER BY m.is_bestseller DESC) FILTER (WHERE m.image IS NOT NULL))[1],
          CASE count(DISTINCT m.restaurant_id) WHEN 1 THEN min(r.name) ELSE count(DISTINCT m.restaurant_id) || ' restaurants' END
        FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id
-       WHERE m.is_available AND (NOT $2 OR m.is_veg) AND position($1 IN lower(m.name)) > 0 GROUP BY lower(m.name)
+       WHERE m.is_available AND (NOT $2 OR ${vegOk('m', req)}) AND position($1 IN lower(m.name)) > 0 GROUP BY lower(m.name)
      ) found
      ORDER BY position($1 IN lower(name)) = 1 DESC, length(name), name LIMIT 8`,
     [q, veg],

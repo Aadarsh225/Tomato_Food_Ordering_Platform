@@ -43,7 +43,7 @@ test('the owner previews a menu file, then adds the rows that pass', async () =>
     [4, 'Penne Arrabbiata', 'Already on your menu.'],
     [5, 'Garlic bread', 'Already earlier in this file.'],
     [6, 'Tiramisu', 'Write the price as a whole number of rupees.'],
-    [7, 'Panna Cotta', 'Write yes or no under veg.'],
+    [7, 'Panna Cotta', 'Write yes, no or egg under veg.'],
     [8, 'Bruschetta', 'Enter a category.'],
   ]);
   const menu = async () => (await customer('GET', `/restaurants/${restaurantId}`)).data.menu;

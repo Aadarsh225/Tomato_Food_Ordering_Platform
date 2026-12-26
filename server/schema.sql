@@ -707,3 +707,7 @@ CREATE TABLE IF NOT EXISTS open_alerts (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, restaurant_id)
 );
+
+-- Day 91: egg dishes, marked apart from veg and non-veg as is usual in India. An egg dish is not veg.
+ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS is_egg BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS is_egg BOOLEAN NOT NULL DEFAULT FALSE;

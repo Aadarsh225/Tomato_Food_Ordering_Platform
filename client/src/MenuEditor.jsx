@@ -35,7 +35,7 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
     const options = (what) => f.getAll(`${what}_name`).map((name, i) => ({ name, price: Number(f.getAll(`${what}_price`)[i]) }));
     run(() => onSave({
       name: f.get('name'), category: f.get('category'), description: f.get('description'), price: Number(f.get('price')), image: f.get('image') || null,
-      is_veg: pureVeg || f.get('diet') === 'veg', is_bestseller: f.has('is_bestseller'), is_available: f.has('is_available'),
+      is_veg: pureVeg || f.get('diet') === 'veg', is_egg: !pureVeg && f.get('diet') === 'egg', is_bestseller: f.has('is_bestseller'), is_available: f.has('is_available'),
       sizes: options('size'), addons: options('addon'), tags: f.getAll('tags'), calories: f.get('calories') ? Number(f.get('calories')) : null,
       served_from: f.get('served_from'), served_until: f.get('served_until'), daily_stock: f.get('daily_stock') ? Number(f.get('daily_stock')) : null,
     }));
@@ -54,8 +54,8 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
       {!pureVeg && (
         <label className="field">
           <span>Type</span>
-          <select name="diet" required defaultValue={item ? (item.is_veg ? 'veg' : 'nonveg') : ''}>
-            <option value="" disabled>Choose one</option><option value="veg">Veg</option><option value="nonveg">Non-veg</option>
+          <select name="diet" required defaultValue={item ? (item.is_veg ? 'veg' : item.is_egg ? 'egg' : 'nonveg') : ''}>
+            <option value="" disabled>Choose one</option><option value="veg">Veg</option><option value="egg">Egg</option><option value="nonveg">Non-veg</option>
           </select>
         </label>
       )}
@@ -121,7 +121,7 @@ export default function MenuEditor({ restaurant: r, base, addTo, comboTo, import
               : (
                 <li key={item.id}>
                   {item.image ? <img src={item.image} alt="" width="640" height="480" loading="lazy" /> : <span className="no-photo">No photo</span>}
-                  <span className="grow"><VegMark isVeg={item.is_veg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.combo_parts, item.combo_of && `worth ₹${item.combo_worth}`, item.combo_of && !item.parts_ready && 'hidden from customers while a dish in it is sold out, not served now, or has a daily stock', item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
+                  <span className="grow"><VegMark isVeg={item.is_veg} isEgg={item.is_egg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.combo_parts, item.combo_of && `worth ₹${item.combo_worth}`, item.combo_of && !item.parts_ready && 'hidden from customers while a dish in it is sold out, not served now, or has a daily stock', item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
                   <span className="item-actions">
                     {canEdit && !item.combo_of && <button className="link" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item.id)}>Edit</button>}
                     <button className="link" disabled={action.busy} onClick={() => setAvailable(item)}>{item.is_available ? 'Mark sold out' : 'Mark available'}</button>
@@ -165,7 +165,7 @@ function MenuImport({ importTo, reload, onClose }) {
   return (
     <section className="panel menu-import">
       <h3>Add dishes from a spreadsheet</h3>
-      <p>Save your sheet as a CSV file with the columns <strong>name, price, section, veg</strong> and, if you like, <strong>description</strong>. Write veg as yes or no, and the price in whole rupees. Add photos, sizes and add-ons afterwards by editing each dish.</p>
+      <p>Save your sheet as a CSV file with the columns <strong>name, price, section, veg</strong> and, if you like, <strong>description</strong>. Write veg as yes, no or egg, and the price in whole rupees. Add photos, sizes and add-ons afterwards by editing each dish.</p>
       <p><a href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE_MENU)}`} download="tomato-menu-sample.csv">Download a sample file</a></p>
       <label className="field"><span>CSV file</span><input type="file" accept=".csv,text/csv" onChange={choose} disabled={busy} /></label>
       {busy && <p role="status">Checking your file…</p>}
@@ -178,7 +178,7 @@ function MenuImport({ importTo, reload, onClose }) {
             <ul className="lines import-rows">
               {result.rows.map((row) => (
                 <li key={row.line} className={row.error ? 'has-error' : undefined}>
-                  {!row.error && <VegMark isVeg={row.is_veg} />}
+                  {!row.error && <VegMark isVeg={row.is_veg} isEgg={row.is_egg} />}
                   <span className="grow">
                     {row.name || 'No name'}<br />
                     <small>Row {row.line}{!row.error && ` · ${row.category}`}</small>

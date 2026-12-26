@@ -7,7 +7,7 @@ import { Shelf } from '../HomeShelves.jsx';
 import { useLoad } from '../hooks.js';
 import { usePlace } from '../place.jsx';
 import RestaurantCard from '../RestaurantCard.jsx';
-import { useVegMode } from '../VegMode.jsx';
+import { useVegQuery } from '../VegMode.jsx';
 
 const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 /** The same rule as open_at() in server/schema.sql. */
@@ -54,8 +54,8 @@ export function CollectionsShelf({ restaurants }) {
 
 export function Collection() {
   const { slug } = useParams();
-  const [veg] = useVegMode();
-  const { data: restaurants, error } = useLoad(`/restaurants${veg ? '?veg=1' : ''}`);
+  const veg = useVegQuery();
+  const { data: restaurants, error } = useLoad(`/restaurants${veg ? `?${veg}` : ''}`);
   const favourites = useFavourites();
   const { place } = usePlace();
   const collection = COLLECTIONS.find((c) => c.slug === slug);

@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-All 90 days are complete. See the [README](README.md) to run the app.
+All 91 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -118,6 +118,7 @@ All 90 days are complete. See the [README](README.md) to run the app.
 | 88 | Upload a menu from a spreadsheet | Owners and admins upload a CSV of dishes, see a preview with the problem on each bad row, then add all the good rows at once; a sample file can be downloaded |
 | 89 | Cash comes off agent payouts | When an admin pays an agent's week, customers' cash the agent still holds comes off the payout and counts as deposited; admins and agents see the breakdown |
 | 90 | Tell me when it opens | On a closed or paused restaurant, a customer asks to be told when it opens; they get one notification when it takes orders again, can cancel, and the request expires after a week |
+| 91 | Egg dishes | Dishes can be marked egg as well as veg or non-veg, with their own mark; veg mode hides egg dishes unless the customer chooses "Egg is fine"; a menu spreadsheet can say egg |
 | Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included

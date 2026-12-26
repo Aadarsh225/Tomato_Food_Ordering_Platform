@@ -61,7 +61,7 @@ export default function Group() {
       items.set(key, { ...line, quantity: (items.get(key)?.quantity ?? 0) + line.quantity });
     }
     if (cart.items.length && !cart.groupToken && !confirm('This replaces the dishes in your cart with everyone\'s dishes. Continue?')) return;
-    replace(g.restaurant, [...items.values()].map(({ id, name, price, is_veg, size, addons, quantity }) => ({ id, name, price, is_veg, size, addons, quantity })), token);
+    replace(g.restaurant, [...items.values()].map(({ id, name, price, is_veg, is_egg, size, addons, quantity }) => ({ id, name, price, is_veg, is_egg, size, addons, quantity })), token);
     navigate('/cart');
   }
   const hasDishes = g.people.some((p) => p.lines.some((l) => !l.unavailable));

@@ -4,7 +4,8 @@ import { lockRestaurant, readItem } from './menu.js';
 
 export const MAX_IMPORT_ROWS = 200;
 const COLUMNS = { name: 'name', dish: 'name', price: 'price', section: 'category', category: 'category', veg: 'is_veg', description: 'description' };
-const VEG = { yes: true, y: true, veg: true, true: true, 1: true, no: false, n: false, 'non-veg': false, nonveg: false, false: false, 0: false };
+// veg, egg or non-veg, written in the ways people do.
+const VEG = { yes: 'veg', y: 'veg', veg: 'veg', true: 'veg', 1: 'veg', egg: 'egg', no: 'nonveg', n: 'nonveg', 'non-veg': 'nonveg', nonveg: 'nonveg', false: 'nonveg', 0: 'nonveg' };
 
 /** Rows of a CSV file as lists of cells: commas between cells, double quotes around cells that have commas, quotes or line breaks. */
 export function parseCsv(text) {
@@ -34,8 +35,9 @@ function toDish(cells, columns) {
   columns.forEach((field, i) => { if (field) dish[field] = (cells[i] ?? '').trim(); });
   const price = dish.price?.replace(/^₹|^Rs\.?\s*/i, '');
   dish.price = /^\d+$/.test(price ?? '') ? Number(price) : NaN;
-  dish.is_veg = VEG[dish.is_veg?.toLowerCase()];
-  if (dish.is_veg === undefined) throw new HttpError(400, 'Write yes or no under veg.');
+  const diet = VEG[dish.is_veg?.toLowerCase()];
+  if (!diet) throw new HttpError(400, 'Write yes, no or egg under veg.');
+  Object.assign(dish, { is_veg: diet === 'veg', is_egg: diet === 'egg' });
   if (Number.isNaN(dish.price)) throw new HttpError(400, 'Write the price as a whole number of rupees.');
   return dish;
 }
@@ -64,7 +66,7 @@ export const importMenu = (restaurantId, csv, save) => transaction(async (db) =>
       const key = dish.name.toLowerCase();
       if (taken.has(key)) throw new HttpError(400, menu.some((d) => d.name === key) ? 'Already on your menu.' : 'Already earlier in this file.');
       taken.add(key);
-      return { ...row, category: values[0], price: values[3], is_veg: values[5], values };
+      return { ...row, category: values[0], price: values[3], is_veg: values[5], is_egg: values[15], values };
     } catch (err) {
       if (!(err instanceof HttpError)) throw err;
       return { ...row, error: err.message };
@@ -74,8 +76,8 @@ export const importMenu = (restaurantId, csv, save) => transaction(async (db) =>
   if (save) {
     for (const { values } of good) {
       await db.query(
-        `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, tags, calories, served_from, served_until, daily_stock, restaurant_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+        `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, tags, calories, served_from, served_until, daily_stock, is_egg, restaurant_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
         [...values, restaurant.id],
       );
     }

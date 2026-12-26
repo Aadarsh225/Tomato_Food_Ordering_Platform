@@ -78,12 +78,14 @@ const PARTS = 'FROM menu_items p WHERE p.id = ANY(menu_items.combo_of)';
 export const PARTS_READY = `(menu_items.combo_of IS NULL OR (SELECT count(*) ${PARTS} AND p.is_available AND p.daily_stock IS NULL
   AND open_at(p.served_from, p.served_until, (now() AT TIME ZONE 'Asia/Kolkata')::time)) = cardinality(menu_items.combo_of))`;
 const COMBO_IS_VEG = `CASE WHEN combo_of IS NULL THEN is_veg ELSE NOT EXISTS (SELECT 1 ${PARTS} AND NOT p.is_veg) END`;
+// A combo is an egg one when it has an egg dish and no meat or fish.
+const COMBO_IS_EGG = `CASE WHEN combo_of IS NULL THEN is_egg ELSE EXISTS (SELECT 1 ${PARTS} AND p.is_egg) AND NOT EXISTS (SELECT 1 ${PARTS} AND NOT p.is_veg AND NOT p.is_egg) END`;
 // A combo carries what any of its dishes contains, and spicy, so allergy warnings still work; it is healthy only if all of them are.
 const COMBO_TAGS = `CASE WHEN combo_of IS NULL THEN tags ELSE array(SELECT DISTINCT t FROM menu_items p, unnest(p.tags) t WHERE p.id = ANY(menu_items.combo_of)
   AND (t <> 'healthy' OR NOT EXISTS (SELECT 1 ${PARTS} AND NOT 'healthy' = ANY(p.tags))) ORDER BY t) END`;
 
 /** The columns of a dish that its restaurant's menu shows. */
-export const MENU_COLUMNS = `id, category, name, description, price, image, ${COMBO_IS_VEG} AS is_veg, is_bestseller, is_available,
+export const MENU_COLUMNS = `id, category, name, description, price, image, ${COMBO_IS_VEG} AS is_veg, ${COMBO_IS_EGG} AS is_egg, is_bestseller, is_available,
   coalesce(sizes, '[]') AS sizes, coalesce(addons, '[]') AS addons, ${COMBO_TAGS} AS tags, calories, combo_of,
   (SELECT string_agg(p.name, ' + ' ORDER BY array_position(menu_items.combo_of, p.id)) ${PARTS}) AS combo_parts,
   (SELECT sum(p.price)::int ${PARTS}) AS combo_worth, ${PARTS_READY} AS parts_ready,
@@ -121,6 +123,8 @@ export function readItem(body, restaurant) {
   const image = body?.image || null;
   if (image && !isPhoto(image)) throw new HttpError(400, 'Choose the photo again.');
   if (restaurant.pure_veg && body.is_veg === false) throw new HttpError(400, 'This is a pure veg restaurant, so every dish must be veg.');
+  const isEgg = body.is_egg === undefined ? false : flag(body.is_egg, 'egg');
+  if (isEgg && body.is_veg) throw new HttpError(400, 'A dish with egg is not veg. Choose egg as its type.');
   return [
     readText(body?.category, 'a category', 2, 40),
     readText(body.name, 'the dish name', 2, 80),
@@ -136,6 +140,7 @@ export function readItem(body, restaurant) {
     body.calories === null || body.calories === undefined ? null : readInt(body.calories, 'The calories', 10, 3000),
     ...readServed(body),
     body.daily_stock === null || body.daily_stock === undefined ? null : readInt(body.daily_stock, 'The daily stock', 1, 10_000),
+    isEgg,
   ];
 }
 
@@ -165,8 +170,8 @@ export const addCombo = (restaurantId, body) => transaction(async (db) => {
 export const addDish = (restaurantId, body) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, restaurantId);
   const { rows } = await db.query(
-    `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, tags, calories, served_from, served_until, daily_stock, restaurant_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
+    `INSERT INTO menu_items (category, name, description, price, image, is_veg, is_bestseller, is_available, sizes, addons, tags, calories, served_from, served_until, daily_stock, is_egg, restaurant_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
     [...readItem(body, restaurant), restaurant.id],
   );
   return rows[0];
@@ -180,7 +185,7 @@ export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
   const restaurant = await lockRestaurant(db, item.restaurant_id);
   await db.query(
     `UPDATE menu_items SET category = $1, name = $2, description = $3, price = $4, image = $5,
-       is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10, tags = $11, calories = $12, served_from = $13, served_until = $14, daily_stock = $15 WHERE id = $16`,
+       is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10, tags = $11, calories = $12, served_from = $13, served_until = $14, daily_stock = $15, is_egg = $16 WHERE id = $17`,
     [...readItem(body, restaurant), id],
   );
 });

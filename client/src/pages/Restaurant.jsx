@@ -13,7 +13,7 @@ import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
 import { Rating, Review } from '../Ratings.jsx';
 import RestaurantCard from '../RestaurantCard.jsx';
-import { VegModeSwitch, useVegMode } from '../VegMode.jsx';
+import { VegModeSwitch, passesVegMode, useEggOk, useVegMode } from '../VegMode.jsx';
 import { translate as t } from '../lang.jsx';
 
 const CityMap = lazy(() => import('../CityMap.jsx'));
@@ -75,7 +75,7 @@ export function MenuItem({ item, restaurant, from }) {
     <li className={item.is_available && !gone ? 'dish' : 'dish soldout'}>
       <div>
         <p className="tags">
-          <VegMark isVeg={item.is_veg} />
+          <VegMark isVeg={item.is_veg} isEgg={item.is_egg} />
           {item.is_bestseller && <span className="bestseller">Bestseller</span>}
           {restaurant.deal?.dish_id === item.id && <span className="free-tag">Free above ₹{restaurant.deal.min}</span>}
           <DishBadges tags={item.tags} />
@@ -195,6 +195,7 @@ export default function Restaurant() {
   const [restaurant, setRestaurant] = useState(null);
   const [error, setError] = useState('');
   const [vegOnly] = useVegMode();
+  const [eggOk] = useEggOk();
   const [search, setSearch] = useState('');
   const { cart, count } = useCart();
   const { place } = usePlace();
@@ -221,7 +222,7 @@ export default function Restaurant() {
   const km = distanceKm(place, r);
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (item) => { const text = `${item.name} ${item.description} ${item.category}`.toLowerCase(); return words.every((word) => text.includes(word)); };
-  const dishes = r.menu.filter((item) => (!vegOnly || item.is_veg) && matches(item));
+  const dishes = r.menu.filter((item) => passesVegMode(item, vegOnly, eggOk) && matches(item));
   const categories = [...Map.groupBy(dishes, (item) => item.category)].map(([name, items]) => ({ name, items }));
 
   return (

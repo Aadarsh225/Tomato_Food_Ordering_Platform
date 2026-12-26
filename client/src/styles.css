@@ -894,3 +894,9 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .open-alert { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin-block: .4rem; }
 .open-alert p { margin: 0; display: flex; align-items: center; gap: .35rem; }
 .open-alert button { display: inline-flex; align-items: center; gap: .35rem; }
+
+/* Day 91: the egg mark, a circle like veg in its own colour. */
+:root { --egg: #9a6b00; }
+:root[data-theme='dark'] { --egg: #e3b341; }
+.diet.egg { border-color: var(--egg); }
+.diet.egg::after { background: var(--egg); }

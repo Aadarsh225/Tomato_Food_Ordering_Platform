@@ -65,7 +65,7 @@ export function priceItem(dish, { size, addons, note = null }) {
   if (extras.includes(undefined)) return null;
   return {
     // A combo names its dishes, so the bill, the kitchen and the invoice all show what is in it.
-    id: dish.id, name: dish.combo_of ? `${dish.name} (${dish.combo_parts})` : dish.name, is_veg: dish.is_veg, size: chosen?.name ?? null, addons, note,
+    id: dish.id, name: dish.combo_of ? `${dish.name} (${dish.combo_parts})` : dish.name, is_veg: dish.is_veg, is_egg: dish.is_egg, size: chosen?.name ?? null, addons, note,
     price: (chosen?.price ?? dish.price) + extras.reduce((sum, a) => sum + a.price, 0),
   };
 }

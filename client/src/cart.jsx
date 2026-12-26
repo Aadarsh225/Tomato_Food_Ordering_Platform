@@ -52,8 +52,8 @@ export function CartProvider({ children }) {
   }
 
   /** Adds one of a dish. `price` includes its choices. */
-  function add(restaurant, { id, name, price, is_veg, size = null, addons = [] }) {
-    const item = { id, name, price, is_veg, size, addons, quantity: 1 };
+  function add(restaurant, { id, name, price, is_veg, is_egg = false, size = null, addons = [] }) {
+    const item = { id, name, price, is_veg, is_egg, size, addons, quantity: 1 };
     const key = lineKey(item);
     const fresh = { ...emptyCart, restaurantId: restaurant.id, restaurantName: restaurant.name, items: [item] };
     if (!cart.items.length) setCart(fresh);

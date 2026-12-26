@@ -5,9 +5,10 @@ import { formatKm } from './geo.js';
 import { MAX_QUANTITY, useCart } from './cart.jsx';
 import { translate as t } from './lang.jsx';
 
-export function VegMark({ isVeg }) {
-  const label = isVeg ? 'Vegetarian' : 'Non-vegetarian';
-  return <span className={isVeg ? 'diet' : 'diet nonveg'} role="img" aria-label={label} title={label} />;
+/** Veg, egg or non-veg, as Indian menus mark them. An egg dish is not veg. */
+export function VegMark({ isVeg, isEgg = false }) {
+  const [label, kind] = isVeg ? ['Vegetarian', ''] : isEgg ? ['Contains egg', ' egg'] : ['Non-vegetarian', ' nonveg'];
+  return <span className={`diet${kind}`} role="img" aria-label={label} title={label} />;
 }
 
 export function Checkbox({ label, ...input }) {
