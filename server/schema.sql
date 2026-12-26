@@ -695,3 +695,7 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS door_photo TEXT;
 ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS kitchen_answer TEXT;
 ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS kitchen_disputes BOOLEAN;
 ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS kitchen_answered_at TIMESTAMPTZ;
+
+-- Day 89: cash an agent still held, kept back from their weekly payout and counted as deposited.
+ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cash_kept INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE agent_deposits ADD COLUMN IF NOT EXISTS payout_week DATE;

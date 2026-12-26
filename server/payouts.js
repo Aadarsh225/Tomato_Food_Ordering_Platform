@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { query } from './db.js';
+import { cashInHand } from './cash.js';
+import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { isId, text } from './input.js';
 import { notifyUser } from './live.js';
@@ -30,11 +31,18 @@ adminPayoutRoutes.get('/', async (req, res) => {
   const week = weeks.includes(req.query.week) ? req.query.week : weeks[0];
   const [list, { rows: paid }] = await Promise.all([
     owed(week),
-    query("SELECT kind, party_id, amount, reference, paid_at FROM payouts WHERE week = $1", [week]),
+    query("SELECT kind, party_id, amount, cash_kept, reference, paid_at FROM payouts WHERE week = $1", [week]),
   ]);
   const withPaid = (kind) => list[kind].filter((p) => p.amount > 0 || paid.some((x) => x.kind === kind && x.party_id === p.id))
     .map((p) => ({ ...p, paid: paid.find((x) => x.kind === kind && x.party_id === p.id) ?? null }));
-  res.json({ week, weeks, restaurants: withPaid('restaurant'), agents: withPaid('agent') });
+  // What each unpaid agent would get now, after the cash they hold comes off.
+  const agents = withPaid('agent');
+  const { rows: held } = await query(`SELECT u.id, ${cashInHand('u.id')} AS cash FROM users u WHERE u.id = ANY($1::int[])`, [agents.map((a) => a.id)]);
+  for (const agent of agents) {
+    agent.cash = Math.max(0, held.find((h) => h.id === agent.id)?.cash ?? 0);
+    agent.to_send = agent.amount - Math.min(agent.cash, agent.amount);
+  }
+  res.json({ week, weeks, restaurants: withPaid('restaurant'), agents });
 });
 
 /** The amount is worked out here, never taken from the request. */
@@ -47,18 +55,31 @@ adminPayoutRoutes.post('/', async (req, res) => {
   const party = (await owed(week))[kind].find((p) => p.id === Number(id));
   if (!party) throw new HttpError(404, 'Not found.');
   if (party.amount <= 0) throw new HttpError(409, 'Nothing is owed for this week.');
-  const { rowCount } = await query(
-    'INSERT INTO payouts (kind, party_id, week, amount, reference, paid_by) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING',
-    [kind, party.id, week, party.amount, reference, req.user.id],
-  );
-  if (!rowCount) throw new HttpError(409, 'This week is already marked paid.');
+  // An agent's earnings first cover the customers' cash they still hold, which then counts as deposited. Locking the
+  // agent means a deposit at the same moment cannot be counted twice.
+  const kept = await transaction(async (db) => {
+    let cashKept = 0;
+    if (kind === 'agent') {
+      await db.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [party.id]);
+      const { rows: [{ cash }] } = await db.query(`SELECT ${cashInHand('$1::int')} AS cash`, [party.id]);
+      cashKept = Math.max(0, Math.min(cash, party.amount));
+    }
+    const { rowCount } = await db.query(
+      'INSERT INTO payouts (kind, party_id, week, amount, cash_kept, reference, paid_by) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING',
+      [kind, party.id, week, party.amount, cashKept, reference, req.user.id],
+    );
+    if (!rowCount) throw new HttpError(409, 'This week is already marked paid.');
+    if (cashKept) await db.query('INSERT INTO agent_deposits (agent_id, amount, payout_week) VALUES ($1, $2, $3)', [party.id, cashKept, week]);
+    return cashKept;
+  });
+  const sent = party.amount - kept;
   const { rows: [to] } = kind === 'agent' ? { rows: [{ user_id: party.id }] } : await query('SELECT owner_id AS user_id FROM restaurants WHERE id = $1', [party.id]);
   if (to?.user_id) {
     notifyUser(to.user_id, {
-      title: `Tomato paid you ₹${party.amount.toLocaleString('en-IN')}`,
-      body: `For the week from ${weekText(week)}${reference ? `. Reference ${reference}` : ''}.`,
+      title: `Tomato paid you ₹${sent.toLocaleString('en-IN')}`,
+      body: `For the week from ${weekText(week)}${kept ? `. ₹${kept.toLocaleString('en-IN')} of your ₹${party.amount.toLocaleString('en-IN')} covered the customers' cash you held, which now counts as deposited` : ''}${reference ? `. Reference ${reference}` : ''}.`,
       url: kind === 'agent' ? '/agent/earnings' : '/kitchen/payouts',
     });
   }
-  res.status(201).json({ amount: party.amount });
+  res.status(201).json({ amount: party.amount, cash_kept: kept, sent });
 });

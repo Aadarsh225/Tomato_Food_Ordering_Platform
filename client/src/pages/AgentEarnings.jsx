@@ -58,7 +58,7 @@ function Earnings() {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {!data && !error && <p role="status">Loading earnings…</p>}
-      {data?.paid && <p className="paid-note" role="status">Tomato paid you ₹{data.paid.amount} for this week on {paidOn(data.paid)}{data.paid.reference && `, reference ${data.paid.reference}`}.</p>}
+      {data?.paid && <p className="paid-note" role="status">Tomato paid you ₹{data.paid.amount - data.paid.cash_kept} for this week on {paidOn(data.paid)}{data.paid.reference && `, reference ${data.paid.reference}`}.{data.paid.cash_kept > 0 && ` ₹${data.paid.cash_kept} of your ₹${data.paid.amount} covered the customers' cash you held, so it counts as deposited.`}</p>}
       {data && !data.paid && weeksAgo > 0 && data.days.some((d) => d.earned > 0) && <p className="paid-note">Not paid yet. Tomato pays each week after it ends.</p>}
       {data && <Week data={data} />}
     </div>

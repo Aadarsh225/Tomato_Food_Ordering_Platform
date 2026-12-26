@@ -15,20 +15,17 @@ export const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Arr
 const TIPS = [0, 20, 30, 50, 100];
 
 /** Delivery now, or at a half-hour the server offers. `value` is null for now. `mustBook` while the restaurant is outside its hours. */
-function DeliveryTime({ restaurantId, value, onChange, mustBook }) {
-  const [slots, setSlots] = useState([]);
-  const [error, setError] = useState('');
-  const open = () => {
-    setError('');
-    api(`/orders/slots?restaurantId=${restaurantId}`).then((list) => {
-      setSlots(list);
-      onChange(list[0] ?? null);
-      if (!list.length) setError('No delivery times are left to book here.');
-    }).catch((err) => setError(err.message));
-  };
+function DeliveryTime({ slots, value, onChange, mustBook }) {
+  const [wanted, setWanted] = useState(false);
+  const open = () => { setWanted(true); onChange(slots?.[0] ?? null); };
+  // The bill's times depend on the address, since a longer ride means the kitchen starts earlier. Keep the choice valid.
+  useEffect(() => {
+    if (!slots) return;
+    if (value ? !slots.includes(value) : mustBook) onChange(slots[0] ?? null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (mustBook && !value) open(); }, [mustBook]);
-  const days = [...new Set(slots.map(dayOf))];
+  }, [slots, mustBook]);
+  const error = slots?.length === 0 && (mustBook || wanted) ? 'No delivery times are left to book here.' : '';
+  const days = [...new Set((slots ?? []).map(dayOf))];
   return (
     <>
       <ul className="options">
@@ -148,7 +145,7 @@ export default function Checkout() {
           </>}
           <section className="step">
             <h2>{t('When')}</h2>
-            <DeliveryTime restaurantId={cart.restaurantId} value={scheduledFor} onChange={setScheduledFor} mustBook={lastBill ? !lastBill.restaurant.is_open : false} />
+            <DeliveryTime slots={lastBill?.restaurant.slots} value={scheduledFor} onChange={setScheduledFor} mustBook={lastBill ? !lastBill.restaurant.is_open : false} />
           </section>
           {!pickup && (
             <section className="step">

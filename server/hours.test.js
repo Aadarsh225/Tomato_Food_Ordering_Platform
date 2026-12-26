@@ -118,3 +118,24 @@ test('a rain fee goes to the agent, only on deliveries now, and is not counted a
     await admin('PUT', '/admin/dashboard/rain', { rain_fee_on: false });
   }
 });
+
+test('the times offered at checkout allow for this customer\'s own ride, so each can be ordered', async () => {
+  const farId = (await customer('POST', '/addresses', { label: 'Work', line: 'Flat 12, Lotus Towers', area: 'Patia', lat: 20.355, lng: 85.8165 })).data.id;
+  // Opening in 2 hours and closing half an hour ago, as when the times near the last delivery of the day were refused.
+  await setHours(clockTime(minuteInIndia() + 120), clockTime(minuteInIndia() - 30));
+  try {
+    const items = [{ id: lemonade.id, quantity: 1 }];
+    const near = (await quote(items)).restaurant;
+    const far = (await quote(items, { addressId: farId })).restaurant;
+    assert.ok(far.eta_minutes > near.eta_minutes, 'the far address has a longer ride');
+    assert.ok(far.slots.length > 0);
+    for (const slot of [far.slots[0], far.slots.at(-1)]) {
+      const placed = await order(items, { addressId: farId, scheduledFor: slot });
+      assert.equal(placed.status, 201, `${slot}: ${placed.data.error}`);
+      const { rows: [saved] } = await pool.query('SELECT starts_at FROM orders WHERE id = $1', [placed.data.id]);
+      assert.equal(saved.starts_at.getTime(), Date.parse(slot) - far.eta_minutes * 60_000, 'the kitchen starts early enough for the ride');
+    }
+  } finally {
+    await setHours('00:00', '00:00');
+  }
+});

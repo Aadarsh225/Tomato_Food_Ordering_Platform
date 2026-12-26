@@ -36,6 +36,9 @@ test('an admin marks a finished week paid, once, at the amount worked out by Tom
   const { rows: [{ subtotal }] } = await pool.query('SELECT subtotal FROM orders WHERE id = $1', [orderId]);
   assert.deepEqual([shop.count, shop.amount, shop.paid], [1, subtotal - Math.round(subtotal * 0.2), null], 'sales less 20% commission');
   assert.deepEqual(data.agents.map((a) => [a.id, a.amount]), [[agentId, 45]]);
+  // The agent pays in the customer's cash first, so all 45 is sent. Cash still held is the next test.
+  assert.equal((await agent('POST', '/agent/cash/deposit')).status, 200);
+  assert.equal((await admin('GET', '/admin/payouts')).data.agents[0].to_send, 45);
 
   const current = (await pool.query(`SELECT to_char(date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD') AS w`)).rows[0].w;
   assert.equal((await admin('POST', '/admin/payouts', { kind: 'agent', id: agentId, week: current })).status, 400, 'the week is not over');
@@ -61,4 +64,38 @@ test('an admin marks a finished week paid, once, at the amount worked out by Tom
     if (!note) await new Promise((done) => setTimeout(done, 20));
   }
   assert.equal(note?.title, 'Tomato paid you ₹45');
+});
+
+/** A cash order of ₹500 that the agent delivered `weeks` weeks ago, earning them `earned`. */
+async function cashOrder(weeks, earned) {
+  await pool.query(
+    `INSERT INTO orders (customer_id, restaurant_id, agent_id, address, area, payment_method, subtotal, delivery_fee, tax, total, delivery_code, request_id, status, agent_earning, delivered_at)
+     SELECT customer_id, restaurant_id, agent_id, address, area, 'cod', 480, 20, 0, 500, '1234', $2, 'delivered', $3,
+       (date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata')::date - 7 * $4::int + 2 + time '13:00') AT TIME ZONE 'Asia/Kolkata' FROM orders WHERE id = $1`,
+    [orderId, randomBytes(16).toString('hex'), earned, weeks],
+  );
+  return (await admin('GET', '/admin/payouts')).data.weeks[weeks - 1];
+}
+const cashHeld = async () => (await agent('GET', '/agent')).data.cash.in_hand;
+
+test("cash an agent still holds comes off their payout and then counts as deposited", async () => {
+  // Earned 300, holds 200 of the 500 collected: 100 is sent.
+  const week = await cashOrder(2, 300);
+  await pool.query('INSERT INTO agent_deposits (agent_id, amount) VALUES ($1, 300)', [agentId]);
+  assert.equal(await cashHeld(), 200);
+  const due = (await admin('GET', `/admin/payouts?week=${week}`)).data.agents.find((a) => a.id === agentId);
+  assert.deepEqual([due.amount, due.cash, due.to_send], [300, 200, 100]);
+  const paid = await admin('POST', '/admin/payouts', { kind: 'agent', id: agentId, week, reference: 'UTR 9001' });
+  assert.deepEqual(paid.data, { amount: 300, cash_kept: 200, sent: 100 });
+  assert.equal(await cashHeld(), 0, 'the cash counts as deposited');
+  assert.deepEqual((({ amount, cash_kept: kept }) => [amount, kept])((await agent('GET', '/agent/earnings?weeksAgo=2')).data.paid), [300, 200]);
+  const { rows: [note] } = await pool.query("SELECT title, body FROM notifications WHERE user_id = $1 AND title = 'Tomato paid you ₹100'", [agentId]);
+  assert.match(note.body, /₹200 of your ₹300 covered the customers' cash you held/);
+
+  // Earned 100, holds 500: nothing is sent, and 400 is still held.
+  const later = await cashOrder(3, 100);
+  assert.deepEqual((await admin('POST', '/admin/payouts', { kind: 'agent', id: agentId, week: later })).data, { amount: 100, cash_kept: 100, sent: 0 });
+  assert.equal(await cashHeld(), 400);
+  const shown = (await admin('GET', `/admin/payouts?week=${later}`)).data.agents.find((a) => a.id === agentId);
+  assert.deepEqual([shown.paid.amount, shown.paid.cash_kept], [100, 100]);
 });
