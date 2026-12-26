@@ -28,6 +28,7 @@ import { groupRoutes } from './groups.js';
 import { razorpayIsSetUp } from './payments.js';
 import { rescueRoutes } from './rescue.js';
 import { restaurantRoutes } from './restaurants.js';
+import { openAlertRoutes } from './open-alerts.js';
 import { addCitySamples, addSampleOffers, addSampleOptions, pinSamples, seedIfEmpty } from './seed.js';
 import { supportRoutes } from './support.js';
 import { walletRoutes } from './wallet-routes.js';
@@ -84,6 +85,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/agent/documents', requireRole('agent'), agentDocumentRoutes);
   app.use('/api/agent', agentRoutes);
   app.use('/api/kitchen', kitchenRoutes);
+  app.use('/api/restaurants/:id/open-alert', openAlertRoutes);
   app.use('/api/restaurants', restaurantRoutes);
   app.use('/api/sponsored', sponsorEventRoutes);
   app.use('/api/addresses', addressRoutes);

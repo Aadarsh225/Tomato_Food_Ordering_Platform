@@ -8,6 +8,7 @@ import { citySql } from './geo.js';
 import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
 import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL } from './schedule.js';
 import { SPONSORED } from './sponsored.js';
+import { HAS_OPEN_ALERT } from './open-alerts.js';
 
 export const restaurantRoutes = Router();
 
@@ -179,7 +180,7 @@ restaurantRoutes.get('/:id/suggestions', async (req, res) => {
 
 restaurantRoutes.get('/:id', async (req, res) => {
   if (!isId(req.params.id)) throw new HttpError(404, 'Restaurant not found.');
-  const { rows } = await query(`SELECT ${columns} FROM restaurants r WHERE r.id = $1`, [req.params.id]);
+  const { rows } = await query(`SELECT ${columns}, ${HAS_OPEN_ALERT('$2::int')} AS open_alert FROM restaurants r WHERE r.id = $1`, [req.params.id, req.user?.role === 'customer' ? req.user.id : null]);
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
   const [menu, photos, similar, reviews] = await Promise.all([
     query(

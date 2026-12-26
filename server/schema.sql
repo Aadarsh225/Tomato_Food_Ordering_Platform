@@ -699,3 +699,11 @@ ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS kitchen_answered_at TIMEST
 -- Day 89: cash an agent still held, kept back from their weekly payout and counted as deposited.
 ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cash_kept INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE agent_deposits ADD COLUMN IF NOT EXISTS payout_week DATE;
+
+-- Day 90: a customer asks to be told once a closed restaurant takes orders again.
+CREATE TABLE IF NOT EXISTS open_alerts (
+  user_id       INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, restaurant_id)
+);

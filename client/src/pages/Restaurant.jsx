@@ -1,4 +1,4 @@
-import { ArrowLeft, BadgePercent, Clock, Leaf, MapPin, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, BadgePercent, Bell, BellOff, Clock, Leaf, MapPin, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -161,6 +161,34 @@ function Overview({ r, place, favourites }) {
   );
 }
 
+/** A closed restaurant: ask to be told once, when it takes orders again. */
+function OpenAlert({ restaurant: r }) {
+  const { user } = useAuth();
+  const [on, setOn] = useState(Boolean(r.open_alert));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!user) return <p className="open-alert"><Link to="/login">{t('Log in')}</Link> {t('to be told when it opens.')}</p>;
+  if (user.role !== 'customer') return null;
+  const toggle = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/restaurants/${r.id}/open-alert`, { method: on ? 'DELETE' : 'POST' });
+      setOn(!on);
+    } catch (err) { setError(err.message); }
+    setBusy(false);
+  };
+  return (
+    <div className="open-alert">
+      {on && <p role="status"><Bell size={16} aria-hidden /> {t('We will tell you when {name} opens.', { name: r.name })}</p>}
+      <button className={on ? 'link' : 'button secondary'} disabled={busy} onClick={toggle}>
+        {on ? <><BellOff size={16} aria-hidden /> {t('Cancel')}</> : <><Bell size={16} aria-hidden /> {t('Tell me when it opens')}</>}
+      </button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 export default function Restaurant() {
   const { id } = useParams();
   const { user } = useAuth();
@@ -216,6 +244,7 @@ export default function Restaurant() {
           {r.offer && <p className="offer-line">{r.offer.description}. Use code <strong>{r.offer.code}</strong></p>}
           {km > r.delivery_km && <p className="closed-note">Too far to deliver to your address. {r.name} delivers up to {r.delivery_km} km.</p>}
           {!r.is_open && <p className="closed-note">{closedText(r)}. {r.taking_orders ? 'You can order now and book a delivery for later.' : 'You can still look through the menu.'}</p>}
+          {!r.is_open && <OpenAlert restaurant={r} />}
         </div>
         <img src={r.image} alt="" width="640" height="480" />
       </section>

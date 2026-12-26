@@ -5,6 +5,7 @@ import { notifyChange } from './live.js';
 import { sendNotifications, tellOrdersDue } from './notify.js';
 import { OFFERABLE } from './order-actions.js';
 import { remindToRate } from './reviews.js';
+import { tellOpenAlerts } from './open-alerts.js';
 import { checkPapers } from './documents.js';
 import { learnNow } from './learned-eta.js';
 import { onShift, shiftNow } from './shifts.js';
@@ -92,6 +93,7 @@ export function startDispatch() {
     try { await (await import('./lunch-plans.js')).placeLunches(); } catch (err) { console.error('Could not place lunch orders:', err.message); }
     try { await learnNow(); } catch (err) { console.error('Could not work out delivery times:', err.message); }
     try { await checkPapers(goOffline); } catch (err) { console.error('Could not check agents\' documents:', err.message); }
+    try { await tellOpenAlerts(); } catch (err) { console.error('Could not tell customers a restaurant opened:', err.message); }
     try { await remindToRate(); } catch (err) { console.error('Could not send rating reminders:', err.message); }
     try { await sendNotifications(); } catch (err) { console.error('Could not send notifications:', err.message); }
     setTimeout(check, CHECK_EVERY_MS).unref();
