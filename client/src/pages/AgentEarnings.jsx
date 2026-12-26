@@ -13,7 +13,19 @@ const indiaDay = (time) => new Date(time).toLocaleDateString('en-CA', { timeZone
 const clock = (time) => new Date(time).toLocaleTimeString('en-IN', { timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 const sum = (days, key) => days.reduce((total, d) => total + d[key], 0);
 
-function Week({ data: { days, deliveries } }) {
+/** The week's pay split by where it came from, and how many customers tipped. */
+function Parts({ parts: p, count }) {
+  const rows = [['Trip pay', p.trips], ['Tips', p.tips], ['Rush hour pay', p.rush], ['Rain and late night fees', p.fees], ['Goal bonuses', p.goals]].filter(([, amount], i) => i < 2 || amount > 0);
+  return (
+    <section className="earning-parts">
+      <h2>Where it came from</h2>
+      <ul className="lines">{rows.map(([label, amount]) => <li key={label}><span className="grow">{label}</span><span className="amount">{rupees(amount)}</span></li>)}</ul>
+      <p>{p.tipped ? `${p.tipped} of ${count} customers tipped you, ${rupees(Math.round(p.tips / p.tipped))} on average. Tips are all yours.` : 'No tips this week. Customers can also tip after their food arrives.'}</p>
+    </section>
+  );
+}
+
+function Week({ data: { days, deliveries, parts } }) {
   const earned = sum(days, 'earned');
   const count = sum(days, 'deliveries');
   if (!count) return <p>No deliveries in this week.</p>;
@@ -27,6 +39,7 @@ function Week({ data: { days, deliveries } }) {
         <div><dt>Cash collected</dt><dd>{rupees(sum(days, 'cash'))}</dd></div>
       </dl>
       <p className="cash-note">Cash collected is what customers paid you for their orders. It is not part of your earnings.</p>
+      <Parts parts={parts} count={count} />
       <DailyChart days={days.map((d) => ({ day: d.day, amount: d.earned, note: deliveriesText(d.deliveries) }))} />
       {worked.map((d) => (
         <section key={d.day} className="earning-day">
