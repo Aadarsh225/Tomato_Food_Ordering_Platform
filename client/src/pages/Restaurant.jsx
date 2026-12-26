@@ -223,7 +223,9 @@ export default function Restaurant() {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (item) => { const text = `${item.name} ${item.description} ${item.category}`.toLowerCase(); return words.every((word) => text.includes(word)); };
   const dishes = r.menu.filter((item) => passesVegMode(item, vegOnly, eggOk) && matches(item));
-  const categories = [...Map.groupBy(dishes, (item) => item.category)].map(([name, items]) => ({ name, items }));
+  // Today's special comes first, and stays in its own section too.
+  const special = !words.length && dishes.find((item) => item.id === r.special_id);
+  const categories = [...(special ? [{ name: t("Today's special"), items: [special] }] : []), ...[...Map.groupBy(dishes, (item) => item.category)].map(([name, items]) => ({ name, items }))];
 
   return (
     <>
@@ -285,7 +287,7 @@ export default function Restaurant() {
             : !dishes.length && 'This restaurant has no veg dishes.'}
       </p>
       {categories.map(({ name, items }, index) => (
-        <section className="menu" key={name}>
+        <section className={special && index === 0 ? 'menu special' : 'menu'} key={name}>
           <h2 id={`section-${index}`} tabIndex={-1}>{name}</h2>
           <ul>{items.map((item) => <MenuItem key={item.id} item={item} restaurant={r} />)}</ul>
         </section>

@@ -85,7 +85,7 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
 
 /** A restaurant's menu with its editing tools. `base` is the API the user may use: '/admin' or '/kitchen'. */
 /** canEdit false leaves only the sold-out switches, for kitchen staff. */
-export default function MenuEditor({ restaurant: r, base, addTo, comboTo, importTo, reload, canEdit = true }) {
+export default function MenuEditor({ restaurant: r, base, addTo, comboTo, importTo, specialTo, reload, canEdit = true }) {
   // What is being edited: 'new' for a new dish, or a dish ID.
   const [editing, setEditing] = useState(null);
   const action = useAction();
@@ -95,6 +95,7 @@ export default function MenuEditor({ restaurant: r, base, addTo, comboTo, import
   const save = (path, method) => async (body) => { await send(path, method, body); close(); };
   const remove = (item) => confirm(`Delete ${item.name} from the menu? Past orders keep it.`) && action.run(() => send(`${base}/items/${item.id}`, 'DELETE'));
   const setAvailable = (item) => action.run(() => send(`${base}/items/${item.id}`, 'PATCH', { is_available: !item.is_available }));
+  const setSpecial = (id) => action.run(() => send(specialTo, 'PUT', { id }));
   const categories = [...new Set(r.menu.map((item) => item.category))];
   const form = { pureVeg: r.pure_veg, categories, uploadTo: `${base}/photos`, onClose: close };
 
@@ -121,9 +122,12 @@ export default function MenuEditor({ restaurant: r, base, addTo, comboTo, import
               : (
                 <li key={item.id}>
                   {item.image ? <img src={item.image} alt="" width="640" height="480" loading="lazy" /> : <span className="no-photo">No photo</span>}
-                  <span className="grow"><VegMark isVeg={item.is_veg} isEgg={item.is_egg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.combo_parts, item.combo_of && `worth ₹${item.combo_worth}`, item.combo_of && !item.parts_ready && 'hidden from customers while a dish in it is sold out, not served now, or has a daily stock', item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
+                  <span className="grow">{item.id === r.special_id && <><strong className="special-tag">Today's special</strong><br /></>}<VegMark isVeg={item.is_veg} isEgg={item.is_egg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.combo_parts, item.combo_of && `worth ₹${item.combo_worth}`, item.combo_of && !item.parts_ready && 'hidden from customers while a dish in it is sold out, not served now, or has a daily stock', item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
                   <span className="item-actions">
                     {canEdit && !item.combo_of && <button className="link" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item.id)}>Edit</button>}
+                    {canEdit && specialTo && (item.id === r.special_id
+                      ? <button className="link" disabled={action.busy} onClick={() => setSpecial(null)}>No special today</button>
+                      : <button className="link" disabled={action.busy} aria-label={`Make ${item.name} today's special`} onClick={() => setSpecial(item.id)}>Make today's special</button>)}
                     <button className="link" disabled={action.busy} onClick={() => setAvailable(item)}>{item.is_available ? 'Mark sold out' : 'Mark available'}</button>
                     {canEdit && <button className="link danger" disabled={action.busy} aria-label={`Delete ${item.name}`} onClick={() => remove(item)}>Delete</button>}
                   </span>

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
 import { isId } from './input.js';
-import { DISH_TAGS, MENU_COLUMNS, PARTS_READY, STOCK_LEFT } from './menu.js';
+import { DISH_TAGS, MENU_COLUMNS, PARTS_READY, SPECIAL_ID, STOCK_LEFT } from './menu.js';
 import { DEAL } from './deals.js';
 import { citySql } from './geo.js';
 import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
@@ -185,7 +185,7 @@ restaurantRoutes.get('/:id/suggestions', async (req, res) => {
 
 restaurantRoutes.get('/:id', async (req, res) => {
   if (!isId(req.params.id)) throw new HttpError(404, 'Restaurant not found.');
-  const { rows } = await query(`SELECT ${columns}, ${HAS_OPEN_ALERT('$2::int')} AS open_alert FROM restaurants r WHERE r.id = $1`, [req.params.id, req.user?.role === 'customer' ? req.user.id : null]);
+  const { rows } = await query(`SELECT ${columns}, ${HAS_OPEN_ALERT('$2::int')} AS open_alert, ${SPECIAL_ID} AS special_id FROM restaurants r WHERE r.id = $1`, [req.params.id, req.user?.role === 'customer' ? req.user.id : null]);
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
   const [menu, photos, similar, reviews] = await Promise.all([
     query(

@@ -727,3 +727,7 @@ CREATE INDEX IF NOT EXISTS restaurant_warning_dismissals_idx ON restaurant_warni
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS trip_after INTEGER REFERENCES orders ON DELETE SET NULL;
 -- How much longer the second order on a trip rides because of the stop before it, in km.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS trip_extra_km REAL;
+
+-- Today's special: one dish a restaurant shows first on its menu, for the India day it was chosen.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS special_item_id INTEGER REFERENCES menu_items ON DELETE SET NULL;
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS special_on DATE;

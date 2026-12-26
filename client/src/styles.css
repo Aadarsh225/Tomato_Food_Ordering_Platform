@@ -913,3 +913,7 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 /* Two orders on one trip, for the agent. */
 .job.trip-offer { border: 2px solid var(--leaf); }
 .next-stop { padding: .6rem .8rem; border-radius: 10px; background: var(--soft); }
+
+/* Today's special: first on the menu. */
+.menu.special { border: 2px solid var(--tomato); border-radius: 16px; padding: .2rem 1rem; }
+.special-tag { color: var(--tomato); font-size: .85rem; }

@@ -8,7 +8,7 @@ import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, readInt, readText, text } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
-import { MENU_COLUMNS, addCombo, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
+import { MENU_COLUMNS, SPECIAL_ID, addCombo, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { ITEMS, KITCHEN_MESSAGES, MAX_CODE_ATTEMPTS, REJECT_REASONS, addEvent, cancelOrder, completeDelivery, lockOrder, requireDue } from './order-actions.js';
 import { COMMISSION_PERCENT } from './pricing.js';
 import { reviewsOf } from './reviews.js';
@@ -320,9 +320,23 @@ kitchenRoutes.put('/reviews/:id/reply', async (req, res) => {
 kitchenRoutes.get('/menu', async (req, res) => {
   const [menu, deal] = await Promise.all([
     query(`SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 ORDER BY id`, [req.restaurant.id]),
-    query(`SELECT ${DEAL} FROM restaurants r WHERE r.id = $1`, [req.restaurant.id]),
+    query(`SELECT ${DEAL}, ${SPECIAL_ID} AS special_id FROM restaurants r WHERE r.id = $1`, [req.restaurant.id]),
   ]);
-  res.json({ ...req.restaurant, menu: menu.rows, deal: deal.rows[0].deal });
+  res.json({ ...req.restaurant, menu: menu.rows, deal: deal.rows[0].deal, special_id: deal.rows[0].special_id });
+});
+
+/** Makes one dish today's special, shown first on the menu until midnight, or clears it with { id: null }. Owners only. */
+kitchenRoutes.put('/special', async (req, res) => {
+  const id = req.body?.id ?? null;
+  if (id !== null && !isId(id)) throw new HttpError(400, 'Choose a dish.');
+  const { rowCount } = await query(
+    `UPDATE restaurants r SET special_item_id = $2, special_on = CASE WHEN $2::int IS NULL THEN NULL ELSE (now() AT TIME ZONE 'Asia/Kolkata')::date END
+     WHERE r.id = $1 AND ($2::int IS NULL OR EXISTS (SELECT 1 FROM menu_items m WHERE m.id = $2 AND m.restaurant_id = r.id))`,
+    [req.restaurant.id, id],
+  );
+  if (!rowCount) throw new HttpError(404, 'That dish is not on your menu.');
+  notifyChange();
+  res.status(204).end();
 });
 
 kitchenRoutes.put('/deal', async (req, res) => {

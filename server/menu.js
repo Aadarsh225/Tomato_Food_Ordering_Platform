@@ -85,6 +85,9 @@ const COMBO_TAGS = `CASE WHEN combo_of IS NULL THEN tags ELSE array(SELECT DISTI
   AND (t <> 'healthy' OR NOT EXISTS (SELECT 1 ${PARTS} AND NOT 'healthy' = ANY(p.tags))) ORDER BY t) END`;
 
 /** The columns of a dish that its restaurant's menu shows. */
+/** SQL: the dish restaurant `r` chose as today's special, in India time, or null. */
+export const SPECIAL_ID = "CASE WHEN r.special_on = (now() AT TIME ZONE 'Asia/Kolkata')::date THEN r.special_item_id END";
+
 export const MENU_COLUMNS = `id, category, name, description, price, image, ${COMBO_IS_VEG} AS is_veg, ${COMBO_IS_EGG} AS is_egg, is_bestseller, is_available,
   coalesce(sizes, '[]') AS sizes, coalesce(addons, '[]') AS addons, ${COMBO_TAGS} AS tags, calories, combo_of,
   (SELECT string_agg(p.name, ' + ' ORDER BY array_position(menu_items.combo_of, p.id)) ${PARTS}) AS combo_parts,
