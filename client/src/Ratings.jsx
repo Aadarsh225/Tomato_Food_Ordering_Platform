@@ -105,7 +105,7 @@ export function PhotoPicker({ uploadTo, photos, setPhotos, onBusy, note }) {
   );
 }
 
-function StarInput({ legend, name, value, onChange }) {
+export function StarInput({ legend, name, value, onChange }) {
   return (
     <fieldset className="star-input">
       <legend>{legend}</legend>

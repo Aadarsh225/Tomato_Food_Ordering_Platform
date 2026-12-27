@@ -975,3 +975,6 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .hidden-note { color: var(--muted); }
 .hidden-note svg { vertical-align: -3px; margin-right: .3rem; }
 .hide-link { font-size: .9rem; color: var(--muted); margin-top: .6rem; }
+.help-ratings { margin-block: .5rem 1rem; }
+.help-ratings summary { cursor: pointer; font-weight: 600; padding-block: .4rem; }
+.rated-help { color: var(--muted); }

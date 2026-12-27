@@ -20,10 +20,12 @@ before(async () => {
 test('a dish served only at some hours can be ordered only then', async () => {
   assert.equal((await kitchen('POST', '/kitchen/items', { ...dish, served_from: '7:00', served_until: '11:00' })).status, 400);
   // Served from two hours from now, so not now.
-  const { status, data: { id } } = await kitchen('POST', '/kitchen/items', { ...dish, served_from: inIndia(2), served_until: inIndia(4) });
+  // Read once, so the check below cannot fall on the next minute.
+  const [from, until] = [inIndia(2), inIndia(4)];
+  const { status, data: { id } } = await kitchen('POST', '/kitchen/items', { ...dish, served_from: from, served_until: until });
   assert.equal(status, 201);
   const shown = (await customer('GET', `/restaurants/${restaurantId}`)).data.menu.find((d) => d.id === id);
-  assert.deepEqual([shown.served_from, shown.served_until, shown.served_now], [inIndia(2), inIndia(4), false]);
+  assert.deepEqual([shown.served_from, shown.served_until, shown.served_now], [from, until, false]);
   const cart = { restaurantId, items: [{ id, quantity: 1 }], pickup: true };
   assert.deepEqual((await customer('POST', '/orders/quote', cart)).data.unavailable, [0]);
 

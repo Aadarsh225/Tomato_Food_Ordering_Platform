@@ -6,7 +6,8 @@ import { Checkbox, formatTime, statusLabels } from '../Bits.jsx';
 import { Thread } from '../Chat.jsx';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
-import { PhotoPicker, PhotoRow } from '../Ratings.jsx';
+import { PhotoPicker, PhotoRow, StarInput, Stars } from '../Ratings.jsx';
+import { useAuth } from '../auth.jsx';
 
 const problemLabels = {
   missing: 'Something is missing', wrong: 'I got the wrong item', quality: 'The food was not good', late: 'It is taking or took too long', other: 'Something else',
@@ -74,6 +75,8 @@ export function OrderHelp() {
           <PhotoRow photos={request.photos} />
           <Thread messages={request.messages} who="Support" empty="No messages yet." isClosed={!request.is_open}
             onSend={async (text) => { await api(`/support/${o.id}/messages`, { method: 'POST', body: { text } }); await reload(); }} />
+          {request.can_rate && <RateHelp orderId={o.id} onRated={reload} />}
+          {request.help_rating && <p className="rated-help">You rated this help {request.help_rating} out of 5. Thank you.</p>}
         </section>
       )}
       {canAsk && (
@@ -138,12 +141,49 @@ function RequestCard({ request: s, reload }) {
   );
 }
 
+/** After support closes a request, the customer can say how the help was, once, within a week. */
+function RateHelp({ orderId, onRated }) {
+  const [rating, setRating] = useState(0);
+  const { busy, error, run } = useAction();
+  const send = (event) => {
+    event.preventDefault();
+    const comment = new FormData(event.currentTarget).get('comment');
+    run(async () => { await api(`/support/${orderId}/rating`, { method: 'POST', body: { rating, comment } }); await onRated(); });
+  };
+  return (
+    <form className="review-form rate-help" onSubmit={send}>
+      <StarInput legend="How was the help you got?" name="help-rating" value={rating} onChange={setRating} />
+      <label className="field"><span>Anything to add? (optional)</span><textarea name="comment" rows={2} maxLength={300} /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="row"><button className="button" disabled={busy || !rating}>Send rating</button></div>
+    </form>
+  );
+}
+
+/** For admins: how customers rated the help in the last 30 days, by who closed each request. */
+function HelpRatings() {
+  const { data } = useLoad('/admin/support/ratings');
+  if (!data?.people.length) return null;
+  return (
+    <details className="help-ratings">
+      <summary>How customers rated our help, last 30 days</summary>
+      <ul className="lines">{data.people.map((p) => <li key={p.name}><span className="grow">{p.name}</span><Stars value={Math.round(p.average)} /> {p.average} from {p.rated} {p.rated === 1 ? 'rating' : 'ratings'}</li>)}</ul>
+      {data.low.length > 0 && <>
+        <h3>Low ratings</h3>
+        <ul className="lines">{data.low.map((l) => <li key={l.order_id}><span className="grow">Order #{l.order_id}, {l.rating} {l.rating === 1 ? 'star' : 'stars'}{l.comment && `: “${l.comment}”`}<br /><small>Closed by {l.closed_by ?? 'someone no longer on the team'}</small></span></li>)}</ul>
+      </>}
+    </details>
+  );
+}
+
 export function AdminSupport() {
+  const isAdmin = useAuth().user.role === 'admin';
   const [status, setStatus] = useState('open');
   const { data: requests, error, reload } = useLoad(`/admin/support?status=${status}`);
   return (
     <>
       <Heading>Help requests</Heading>
+      {isAdmin && <HelpRatings />}
       <div className="filters" role="group" aria-label="Status">
         {['open', 'closed'].map((s) => <button key={s} className="chip" aria-pressed={status === s} onClick={() => setStatus(s)}>{s === 'open' ? 'Open' : 'Closed'}</button>)}
       </div>

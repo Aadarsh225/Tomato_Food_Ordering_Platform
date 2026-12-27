@@ -812,3 +812,10 @@ CREATE TABLE IF NOT EXISTS hidden_restaurants (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, restaurant_id)
 );
+
+-- Who closed a help request and when, and the customer's rating of the help they got, given within a week of closing.
+ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS closed_by INTEGER REFERENCES users ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS help_rating INTEGER CHECK (help_rating BETWEEN 1 AND 5),
+  ADD COLUMN IF NOT EXISTS help_comment TEXT,
+  ADD COLUMN IF NOT EXISTS rated_at TIMESTAMPTZ;

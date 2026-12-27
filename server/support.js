@@ -59,6 +59,9 @@ async function reply(requestId, fromAdmin, message) {
 export const supportRoutes = Router();
 supportRoutes.use(requireRole('customer'));
 
+/** SQL on `s`: the request is closed, not rated yet, and was closed in the last 7 days. */
+const CAN_RATE = "(NOT s.is_open AND s.help_rating IS NULL AND s.closed_at > now() - interval '7 days')";
+
 supportRoutes.param('orderId', async (req, res, next, id) => {
   const { rows: [order] } = isId(id) ? await query(
     `SELECT o.id, o.status, r.name AS restaurant_name, r.owner_id, coalesce(o.delivered_at, o.created_at) > now() - make_interval(days => $3) AS in_time, ${ITEMS}
@@ -72,7 +75,7 @@ supportRoutes.param('orderId', async (req, res, next, id) => {
 
 supportRoutes.get('/:orderId', async (req, res) => {
   const { rows: [request = null] } = await query(
-    `SELECT s.id, s.problem, s.is_open, s.photos, s.created_at, ${MESSAGES('customer')} FROM support_requests s WHERE s.order_id = $1 ORDER BY s.id DESC LIMIT 1`,
+    `SELECT s.id, s.problem, s.is_open, s.photos, s.created_at, s.help_rating, ${CAN_RATE} AS can_rate, ${MESSAGES('customer')} FROM support_requests s WHERE s.order_id = $1 ORDER BY s.id DESC LIMIT 1`,
     [req.order.id],
   );
   const { id, restaurant_name, items } = req.order;
@@ -105,6 +108,20 @@ supportRoutes.post('/:orderId', async (req, res) => {
   res.status(204).end();
 });
 
+/** Rates the help on the order's latest request, once, within a week of support closing it. */
+supportRoutes.post('/:orderId/rating', async (req, res) => {
+  const { rating } = req.body ?? {};
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HttpError(400, 'Choose 1 to 5 stars.');
+  const comment = readText(req.body.comment, 'a comment', 0, 300) || null;
+  const { rowCount } = await query(
+    `UPDATE support_requests s SET help_rating = $2, help_comment = $3, rated_at = now()
+     WHERE s.id = (SELECT id FROM support_requests WHERE order_id = $1 ORDER BY id DESC LIMIT 1) AND ${CAN_RATE}`,
+    [req.order.id, rating, comment],
+  );
+  if (!rowCount) throw new HttpError(409, 'You can rate the help once, within 7 days after the request is closed.');
+  res.status(204).end();
+});
+
 supportRoutes.post('/:orderId/photos', (req, res, next) => {
   if (!problemsFor(req.order).length) throw new HttpError(409, 'It is too late to ask for help with this order.');
   next();
@@ -126,6 +143,19 @@ export const adminSupportRoutes = Router();
 adminSupportRoutes.param('id', (req, res, next, id) => next(isId(id) ? undefined : new HttpError(404, 'Request not found.')));
 
 const REFUNDABLE = "CASE WHEN o.status = 'delivered' THEN o.total + o.wallet_used - o.tip - o.agent_bonus ELSE 0 END";
+
+/** How customers rated the help in the last 30 days, by who closed the request, and the low ratings to learn from. Admins only. */
+adminSupportRoutes.get('/ratings', async (req, res) => {
+  if (req.user.role !== 'admin') throw new HttpError(403, 'Only an admin can see help ratings.');
+  const RECENT = "s.rated_at > now() - interval '30 days'";
+  const [people, low] = await Promise.all([
+    query(`SELECT coalesce(u.name, 'Someone no longer on the team') AS name, count(*)::int AS rated, round(avg(s.help_rating), 1)::float AS average
+           FROM support_requests s LEFT JOIN users u ON u.id = s.closed_by WHERE ${RECENT} GROUP BY u.id, u.name ORDER BY rated DESC, name`),
+    query(`SELECT s.order_id, s.help_rating AS rating, s.help_comment AS comment, s.rated_at, u.name AS closed_by
+           FROM support_requests s LEFT JOIN users u ON u.id = s.closed_by WHERE ${RECENT} AND s.help_rating <= 2 ORDER BY s.rated_at DESC LIMIT 20`),
+  ]);
+  res.json({ people: people.rows, low: low.rows });
+});
 
 adminSupportRoutes.get('/', async (req, res) => {
   const { status = 'open' } = req.query;
@@ -176,9 +206,10 @@ adminSupportRoutes.post('/:id/refund', async (req, res) => {
 
 adminSupportRoutes.post('/:id/close', async (req, res) => {
   const { rows: [order] } = await query(
-    'UPDATE support_requests s SET is_open = FALSE FROM orders o WHERE s.id = $1 AND s.is_open AND o.id = s.order_id RETURNING o.id, o.customer_id', [req.params.id],
+    'UPDATE support_requests s SET is_open = FALSE, closed_by = $2, closed_at = now() FROM orders o WHERE s.id = $1 AND s.is_open AND o.id = s.order_id RETURNING o.id, o.customer_id',
+    [req.params.id, req.user.id],
   );
   if (!order) throw new HttpError(409, 'This request is already closed.');
-  tellCustomer(order, 'Your help request was closed', `Order #${order.id}`);
+  tellCustomer(order, 'Your help request was closed', `Order #${order.id}. Tell us how we did.`);
   res.status(204).end();
 });
