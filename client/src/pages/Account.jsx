@@ -6,6 +6,7 @@ import Heading from '../Heading.jsx';
 import YourData from '../YourData.jsx';
 import Allergies from '../Allergies.jsx';
 import LunchPlans from '../LunchPlans.jsx';
+import YourYear from '../YourYear.jsx';
 
 export default function Account() {
   const { user } = useAuth();
@@ -18,6 +19,7 @@ export default function Account() {
         <dt>Mobile</dt><dd>{user.phone}</dd>
       </dl>
       <p className="account-links"><Link to="/wallet">Wallet and invites</Link> <Link to="/gold">Tomato Gold</Link> <Link to="/gift-cards">Gift cards</Link> <Link to="/dining">Table bookings</Link> <Link to={`/foodies/${user.id}`}>Your foodie profile</Link></p>
+      {user.role === 'customer' && <YourYear />}
       <section className="saved">
         <h2>Saved addresses</h2>
         <Addresses />

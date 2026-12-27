@@ -37,3 +37,23 @@ myDataRoutes.get('/data', async (req, res) => {
   res.set('Content-Disposition', 'attachment; filename="my-tomato-data.json"');
   res.json(data);
 });
+
+// A customer's year on Tomato: delivered orders only, counted by India time.
+myDataRoutes.get('/year', async (req, res) => {
+  if (req.user?.role !== 'customer') throw new HttpError(403, 'Only customers have a year on Tomato.');
+  const now = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 4);
+  const year = /^20\d\d$/.test(req.query.year ?? '') ? Number(req.query.year) : Number(now);
+  const IN_YEAR = `o.customer_id = $1 AND o.status = 'delivered' AND extract(year FROM o.created_at AT TIME ZONE 'Asia/Kolkata') = $2`;
+  const args = [req.user.id, year];
+  const { rows: [totals] } = await query(
+    `SELECT count(*)::int AS orders, coalesce(sum(o.total + o.wallet_used), 0)::int AS spent,
+            coalesce(sum(o.deal_discount + o.discount + o.gold_saved), 0)::int AS saved, count(DISTINCT o.restaurant_id)::int AS places
+       FROM orders o WHERE ${IN_YEAR}`, args);
+  const { rows: [place] } = await query(
+    `SELECT r.id, r.name, count(*)::int AS orders FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+      WHERE ${IN_YEAR} GROUP BY r.id ORDER BY count(*) DESC, max(o.id) DESC LIMIT 1`, args);
+  const { rows: [dish] } = await query(
+    `SELECT i.name, sum(i.quantity)::int AS times FROM order_items i JOIN orders o ON o.id = i.order_id
+      WHERE ${IN_YEAR} GROUP BY i.name ORDER BY sum(i.quantity) DESC, max(o.id) DESC LIMIT 1`, args);
+  res.json({ year, ...totals, top_restaurant: place ?? null, top_dish: dish ?? null });
+});

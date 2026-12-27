@@ -23,12 +23,11 @@ before(async () => {
 });
 
 const shifts = async (call) => (await call('GET', '/agent/shifts')).data;
-/** Runs the test with one shift stretched over the whole day, so it is on now and not over. */
+/** Runs the test with one shift stretched over the whole day and the others off, so it is the shift on now whatever the time. */
 async function allDay(key, run) {
-  const shift = SHIFTS.find((s) => s.key === key);
-  const { from, to } = shift;
-  Object.assign(shift, { from: 0, to: 24 });
-  try { await run(); } finally { Object.assign(shift, { from, to }); }
+  const saved = SHIFTS.map((s) => ({ ...s }));
+  for (const s of SHIFTS) Object.assign(s, s.key === key ? { from: 0, to: 24 } : { from: 24, to: 24 });
+  try { await run(); } finally { SHIFTS.forEach((s, i) => Object.assign(s, saved[i])); }
 }
 
 test('agents book places on shifts for the next three days, and can cancel before they start', async () => {
