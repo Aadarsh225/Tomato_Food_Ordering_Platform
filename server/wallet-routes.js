@@ -76,17 +76,19 @@ const newCode = () => Array.from({ length: 12 }, (_, i) => (i && i % 4 === 0 ? '
 const wrongCodes = createLimiter(10, 15 * 60_000);
 
 walletRoutes.get('/gift-cards', async (req, res) => {
-  const columns = 'g.id, g.amount, g.recipient_name, g.message, g.redeemed_at, g.created_at';
+  const columns = 'g.id, g.amount, g.gold_days, g.recipient_name, g.message, g.redeemed_at, g.created_at';
   const [sent, received] = await Promise.all([
     query(`SELECT ${columns}, g.code, g.recipient_email FROM gift_cards g WHERE g.sender_id = $1 ORDER BY g.id DESC LIMIT 50`, [req.user.id]),
     query(`SELECT ${columns}, split_part(u.name, ' ', 1) AS sender_name FROM gift_cards g JOIN users u ON u.id = g.sender_id WHERE g.redeemed_by = $1 ORDER BY g.redeemed_at DESC LIMIT 50`, [req.user.id]),
   ]);
-  res.json({ sent: sent.rows, received: received.rows, can_pay_demo: !razorpayIsSetUp(), can_email: mailIsSetUp() });
+  res.json({ sent: sent.rows, received: received.rows, gold: { price: GOLD.price, days: GOLD.days, free_delivery_from: GOLD.free_delivery_from }, can_pay_demo: !razorpayIsSetUp(), can_email: mailIsSetUp() });
 });
 
 walletRoutes.post('/gift-cards', async (req, res) => {
   const body = req.body ?? {};
-  const amount = readInt(body.amount, 'The amount', 250, 5000);
+  // A Gold card costs what Gold does and gives its days; any other card is money for the wallet.
+  const goldDays = body.gold === true ? GOLD.days : null;
+  const amount = goldDays ? GOLD.price : readInt(body.amount, 'The amount', 250, 5000);
   const recipientName = readText(body.recipientName, 'their name', 2, 60);
   const email = text(body.recipientEmail).toLowerCase() || null;
   if (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new HttpError(400, 'Enter a valid email address, or leave it empty.');
@@ -100,7 +102,7 @@ walletRoutes.post('/gift-cards', async (req, res) => {
       if (await walletBalance(db, req.user.id) < amount) throw new HttpError(409, 'Your wallet does not have enough money.');
       await addEntry(db, req.user.id, -amount, 'gift_sent');
     }
-    await db.query('INSERT INTO gift_cards (code, amount, sender_id, recipient_name, recipient_email, message) VALUES ($1, $2, $3, $4, $5, $6)', [code, amount, req.user.id, recipientName, email, message]);
+    await db.query('INSERT INTO gift_cards (code, amount, gold_days, sender_id, recipient_name, recipient_email, message) VALUES ($1, $2, $3, $4, $5, $6, $7)', [code, amount, goldDays, req.user.id, recipientName, email, message]);
   });
   notifyOwnPages(req.user.id);
   // The card is bought even if the email fails, since the sender can share the code themselves.
@@ -109,8 +111,8 @@ walletRoutes.post('/gift-cards', async (req, res) => {
     const from = req.user.name.split(' ')[0];
     emailed = await sendMail({
       to: email,
-      subject: `${from} sent you a ₹${amount} Tomato gift card`,
-      text: `Hi ${recipientName},\n\n${from} sent you a Tomato gift card worth ₹${amount}.${message ? `\n\n"${message}"` : ''}\n\nYour code: ${code}\n\nLog in to Tomato, open Wallet and choose Gift cards to add it to your wallet.`,
+      subject: goldDays ? `${from} gave you ${goldDays} days of Tomato Gold` : `${from} sent you a ₹${amount} Tomato gift card`,
+      text: `Hi ${recipientName},\n\n${from} ${goldDays ? `gave you ${goldDays} days of Tomato Gold: free delivery and money off your orders` : `sent you a Tomato gift card worth ₹${amount}`}.${message ? `\n\n"${message}"` : ''}\n\nYour code: ${code}\n\nLog in to Tomato, open Wallet and choose Gift cards to add it.`,
     }).then(() => true, (err) => { console.error('Gift card email failed:', err.message); return false; });
   }
   res.status(201).json({ code, emailed });
@@ -121,19 +123,24 @@ walletRoutes.post('/gift-cards/redeem', async (req, res) => {
   if (wrongCodes.isReached(key)) throw new HttpError(429, 'Too many wrong codes. Try again in 15 minutes.');
   const typed = text(req.body?.code).toUpperCase().replace(/[^0-9A-Z]/g, '');
   const code = typed.length === 12 ? typed.match(/.{4}/g).join('-') : '';
-  const amount = await transaction(async (db) => {
+  const added = await transaction(async (db) => {
     await lockCustomer(db, req.user.id);
-    const { rows: [card] } = await db.query('SELECT id, amount, redeemed_by FROM gift_cards WHERE code = $1 FOR UPDATE', [code]);
+    const { rows: [card] } = await db.query('SELECT id, amount, gold_days, redeemed_by FROM gift_cards WHERE code = $1 FOR UPDATE', [code]);
     if (!card) {
       wrongCodes.add(key);
       throw new HttpError(404, 'That code is not a Tomato gift card. Check it and try again.');
     }
     if (card.redeemed_by) throw new HttpError(409, 'This gift card has already been used.');
-    if (await walletBalance(db, req.user.id) + card.amount > MAX_BALANCE) throw new HttpError(409, `A wallet can hold up to ₹${MAX_BALANCE}. Spend some first, then add this card.`);
+    if (!card.gold_days && await walletBalance(db, req.user.id) + card.amount > MAX_BALANCE) throw new HttpError(409, `A wallet can hold up to ₹${MAX_BALANCE}. Spend some first, then add this card.`);
     await db.query('UPDATE gift_cards SET redeemed_by = $1, redeemed_at = now() WHERE id = $2', [req.user.id, card.id]);
+    if (card.gold_days) {
+      // Added on top of any Gold they already have, so a gift is never lost.
+      await db.query('UPDATE users SET gold_until = greatest(coalesce(gold_until, now()), now()) + make_interval(days => $1) WHERE id = $2', [card.gold_days, req.user.id]);
+      return { amount: 0, gold_days: card.gold_days };
+    }
     await addEntry(db, req.user.id, card.amount, 'gift');
-    return card.amount;
+    return { amount: card.amount, gold_days: null };
   });
   notifyOwnPages(req.user.id);
-  res.json({ amount });
+  res.json(added);
 });

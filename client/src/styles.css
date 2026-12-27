@@ -986,3 +986,4 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .kitchen-notes { margin-block: 1rem; padding: .9rem 1rem; border-radius: 12px; background: var(--soft); }
 .kitchen-notes h2 { font-size: 1rem; margin: 0 0 .4rem; }
 .kitchen-notes ul { margin: 0; padding-left: 1.1rem; }
+.gift-gold-note { color: var(--muted); }

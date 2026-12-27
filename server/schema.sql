@@ -834,3 +834,8 @@ CREATE TABLE IF NOT EXISTS kitchen_notes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS kitchen_notes_order_idx ON kitchen_notes (order_id);
+
+-- A gift card that gives Tomato Gold for this many days, instead of wallet money. Its amount is what the sender paid.
+ALTER TABLE gift_cards ADD COLUMN IF NOT EXISTS gold_days INTEGER;
+ALTER TABLE gift_cards DROP CONSTRAINT IF EXISTS gift_cards_amount_check;
+ALTER TABLE gift_cards ADD CONSTRAINT gift_cards_amount_check CHECK ((amount BETWEEN 250 AND 5000) OR (gold_days IS NOT NULL AND amount > 0));
