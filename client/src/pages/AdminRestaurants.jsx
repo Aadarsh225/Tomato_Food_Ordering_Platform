@@ -7,6 +7,7 @@ import { Checkbox, HYGIENE_LABELS, closedText } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
 import { CITIES, cityName, hasPin } from '../geo.js';
 import { useAction, useLoad } from '../hooks.js';
+import ReviewReports from '../ReviewReports.jsx';
 import PhotoInput from '../PhotoInput.jsx';
 import PinPicker from '../PinPicker.jsx';
 
@@ -128,6 +129,7 @@ export default function AdminRestaurants() {
       {!restaurants && !error && <p role="status">Loading restaurants…</p>}
       {restaurants?.length === 0 && <p>Add your first restaurant, then build its menu.</p>}
       {flagged.size > 0 && <p className="warning-summary" role="status"><TriangleAlert size={16} aria-hidden /> {flagged.size === 1 ? '1 restaurant needs' : `${flagged.size} restaurants need`} a look, judged on their last 30 days of orders.</p>}
+      <ReviewReports />
       {restaurants?.length > 0 && (
         <div className="filters"><select aria-label="City" value={city} onChange={(e) => setCity(e.target.value)}>
           <option value="">All cities</option>

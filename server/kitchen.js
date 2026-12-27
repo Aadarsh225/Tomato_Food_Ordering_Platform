@@ -3,6 +3,7 @@ import { requireRole } from './auth.js';
 import { answerBooking, kitchenBookings } from './bookings.js';
 import { pool, query, transaction } from './db.js';
 import { readStampCard } from './stamps.js';
+import { reportReview, reportsOf } from './review-reports.js';
 import { DEAL, readDeal } from './deals.js';
 import { kitchenBills } from './dining-bills.js';
 import { offerToNearest } from './dispatch.js';
@@ -303,7 +304,16 @@ kitchenRoutes.post('/orders/:id/collected', async (req, res) => {
   res.status(204).end();
 });
 
-kitchenRoutes.get('/reviews', async (req, res) => res.json(await reviewsOf(req.restaurant.id, { withStarsOnly: true })));
+kitchenRoutes.get('/reviews', async (req, res) => {
+  const [reviews, reports] = await Promise.all([reviewsOf(req.restaurant.id, { withStarsOnly: true }), reportsOf(req.restaurant.id)]);
+  res.json(reviews.map((v) => ({ ...v, report: reports.get(v.id) ?? null })));
+});
+
+/** Asks Tomato to hide an unfair review. Owners only. */
+kitchenRoutes.post('/reviews/:id/report', async (req, res) => {
+  await reportReview(req.restaurant, req.params.id, req.body);
+  res.status(204).end();
+});
 
 /** Adds or changes the public reply to a review. An empty one removes it. */
 kitchenRoutes.put('/reviews/:id/reply', async (req, res) => {

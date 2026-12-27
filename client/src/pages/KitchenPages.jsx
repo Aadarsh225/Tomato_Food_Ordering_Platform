@@ -184,9 +184,34 @@ export function KitchenReviews() {
       {!reviews && !error && <p role="status">Loading reviews…</p>}
       {templates && <SavedReplies templates={templates} reload={reloadTemplates} />}
       {reviews?.length === 0 && <p>Reviews appear here once customers rate their orders.</p>}
-      <div className="menu"><ul>{reviews?.map((v) => <Review key={v.id} review={v} from="you"><Reply review={v} reload={reload} templates={templates} /></Review>)}</ul></div>
+      <div className="menu"><ul>{reviews?.map((v) => <Review key={v.id} review={v} from="you"><Reply review={v} reload={reload} templates={templates} /><ReportReview review={v} reload={reload} /></Review>)}</ul></div>
       {reviews?.length === 100 && <p>Showing the latest 100 reviews.</p>}
     </>
+  );
+}
+
+const REPORT_STATES = { open: 'You reported this review. Tomato will look at it.', kept: 'Tomato checked this review and kept it.' };
+
+/** Asks Tomato to hide a review that breaks the rules, such as one about another restaurant or with abuse. */
+function ReportReview({ review: v, reload }) {
+  const [open, setOpen] = useState(false);
+  const { busy, error, run } = useAction();
+  if (v.report) return <p className="report-state">{REPORT_STATES[v.report]}</p>;
+  if (!open) return <button className="link report-link" aria-label={`Report the review from ${v.customer}, order ${v.id}`} onClick={() => setOpen(true)}>Report to Tomato</button>;
+  const send = (event) => {
+    event.preventDefault();
+    const reason = new FormData(event.currentTarget).get('reason');
+    run(async () => { await api(`/kitchen/reviews/${v.id}/report`, { method: 'POST', body: { reason } }); await reload(); });
+  };
+  return (
+    <form className="edit-form report-form" onSubmit={send}>
+      <label className="field"><span>Why should Tomato hide it?</span>
+        <textarea name="reason" rows={2} minLength={10} maxLength={300} required placeholder="This customer never ordered pizza from us" />
+        <small>For reviews about another restaurant, abuse or personal details. A bad but honest review stays; reply to it instead.</small>
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="row"><button className="button secondary" disabled={busy}>Send report</button><button type="button" className="link" onClick={() => setOpen(false)}>Cancel</button></div>
+    </form>
   );
 }
 

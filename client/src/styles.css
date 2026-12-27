@@ -964,3 +964,11 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .stamps i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--leaf); }
 .stamps i.done { background: var(--leaf); }
 .stamps i.reward { border-color: var(--tomato); border-style: dashed; }
+.review-reports { margin-block: 1rem 2rem; }
+.review-reports summary { cursor: pointer; font-weight: 600; padding-block: .4rem; }
+.report-reason { display: flex; gap: .4rem; align-items: start; color: var(--warn); }
+.report-reason svg { flex: none; margin-top: .2rem; }
+.report-state { color: var(--muted); font-size: .9rem; }
+.report-link { font-size: .9rem; color: var(--muted); }
+.report-list { list-style: none; padding: 0; }
+.report-list > li { padding-block: 1rem; border-top: 1px solid var(--line); }

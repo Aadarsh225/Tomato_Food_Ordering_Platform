@@ -793,3 +793,14 @@ CREATE TABLE IF NOT EXISTS city_pauses (
 -- A restaurant's stamp card: every `stamp_every`th order from the same customer gets `stamp_reward` rupees off, paid by the restaurant.
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS stamp_every INTEGER CHECK (stamp_every BETWEEN 3 AND 10),
   ADD COLUMN IF NOT EXISTS stamp_reward INTEGER CHECK (stamp_reward BETWEEN 20 AND 500);
+
+-- An owner's request to hide one review, and the admin's answer: hidden or kept.
+CREATE TABLE IF NOT EXISTS review_reports (
+  order_id      INTEGER PRIMARY KEY REFERENCES reviews ON DELETE CASCADE,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  reason        TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'hidden', 'kept')),
+  decided_by    INTEGER REFERENCES users ON DELETE SET NULL,
+  decided_at    TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
