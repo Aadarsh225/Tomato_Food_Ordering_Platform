@@ -4,6 +4,7 @@ import { cityName, cityOf, distanceKm } from './geo.js';
 import { isId, readInt, text } from './input.js';
 import { MENU_COLUMNS, PARTS_READY, SERVED_NOW } from './menu.js';
 import { ETA, HOURS, LARGE_NOTICE, OPEN_NOW, PAUSED_UNTIL, isLateNight, openSlots, rideMinutes } from './schedule.js';
+import { STAMP_TEXT, stampsFor } from './stamps.js';
 import { walletBalance } from './wallet.js';
 
 // For trips up to NEARBY_KM. Each further kilometre, or part of one, adds PER_KM to both.
@@ -153,8 +154,11 @@ export async function priceCart(db, body, address, customerId = null) {
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const large = subtotal >= LARGE_ORDER_FROM || lines.reduce((count, line) => count + line.quantity, 0) >= LARGE_ORDER_ITEMS;
   if (large) restaurant.slots = openSlots(restaurant, Date.now(), LARGE_NOTICE);
-  // The restaurant's deal comes first; a coupon and Gold work on what is left.
-  const deal_discount = dealDiscount(deal, lines, subtotal, dishes);
+  // The restaurant's deal and stamp card come first; a coupon and Gold work on what is left. Both are paid by the restaurant.
+  const deal_off = dealDiscount(deal, lines, subtotal, dishes);
+  const stamps = customerId ? await stampsFor(db, restaurant.id, customerId) : null;
+  const stamp_discount = stamps?.due ? Math.min(stamps.reward, subtotal - deal_off) : 0;
+  const deal_discount = deal_off + stamp_discount;
   const coupon = await applyCoupon(db, text(body.couponCode).toUpperCase(), subtotal - deal_discount, restaurant.id);
   const { rows: [member] } = await db.query('SELECT 1 FROM users WHERE id = $1 AND gold_until > now()', [customerId]);
   const usualFee = pickup || subtotal >= FREE_DELIVERY_FROM ? 0 : deliveryFee(distance_km);
@@ -182,7 +186,7 @@ export async function priceCart(db, body, address, customerId = null) {
   const wallet_balance = customerId ? await walletBalance(db, customerId) : 0;
   const wallet_used = body.useWallet === true ? Math.min(wallet_balance, full) : 0;
   return {
-    pickup, large_order: large ? LARGE_ORDER_TEXT : null, restaurant, lines, unavailable, only_left, subtotal, deal, deal_discount, deal_text: deal_discount ? deal.text : null, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
+    pickup, large_order: large ? LARGE_ORDER_TEXT : null, restaurant, lines, unavailable, only_left, subtotal, deal, deal_discount, deal_text: [deal_off && deal.text, stamp_discount && STAMP_TEXT].filter(Boolean).join(' + ') || null, stamps, stamp_discount, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
     gold_saved: member ? goldSaving : 0, gold_could_save: member ? 0 : goldSaving, wallet_balance, wallet_used, total: full - wallet_used,
   };
 }

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireRole } from './auth.js';
 import { answerBooking, kitchenBookings } from './bookings.js';
 import { pool, query, transaction } from './db.js';
+import { readStampCard } from './stamps.js';
 import { DEAL, readDeal } from './deals.js';
 import { kitchenBills } from './dining-bills.js';
 import { offerToNearest } from './dispatch.js';
@@ -322,9 +323,10 @@ kitchenRoutes.put('/reviews/:id/reply', async (req, res) => {
 kitchenRoutes.get('/menu', async (req, res) => {
   const [menu, deal] = await Promise.all([
     query(`SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 ORDER BY id`, [req.restaurant.id]),
-    query(`SELECT ${DEAL}, ${SPECIAL_ID} AS special_id FROM restaurants r WHERE r.id = $1`, [req.restaurant.id]),
+    query(`SELECT ${DEAL}, ${SPECIAL_ID} AS special_id, r.stamp_every, r.stamp_reward FROM restaurants r WHERE r.id = $1`, [req.restaurant.id]),
   ]);
-  res.json({ ...req.restaurant, menu: menu.rows, deal: deal.rows[0].deal, special_id: deal.rows[0].special_id });
+  const { deal: offer, special_id, stamp_every, stamp_reward } = deal.rows[0];
+  res.json({ ...req.restaurant, menu: menu.rows, deal: offer, special_id, stamp_every, stamp_reward });
 });
 
 /** Makes one dish today's special, shown first on the menu until midnight, or clears it with { id: null }. Owners only. */
@@ -344,6 +346,13 @@ kitchenRoutes.put('/special', async (req, res) => {
 kitchenRoutes.put('/deal', async (req, res) => {
   const deal = await readDeal(pool, req.body, req.restaurant.id);
   await query('UPDATE restaurants SET deal_kind = $1, deal_amount = $2, deal_max = $3, deal_min = $4, deal_dish_id = $5, deal_from = $6, deal_until = $7 WHERE id = $8', [...deal, req.restaurant.id]);
+  notifyChange();
+  res.status(204).end();
+});
+
+/** The stamp card: every Nth order from a customer gets money off, from the owner's payout. Owners only. */
+kitchenRoutes.put('/stamps', async (req, res) => {
+  await query('UPDATE restaurants SET stamp_every = $1, stamp_reward = $2 WHERE id = $3', [...readStampCard(req.body), req.restaurant.id]);
   notifyChange();
   res.status(204).end();
 });

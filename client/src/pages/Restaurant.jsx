@@ -2,7 +2,7 @@ import { ArrowLeft, BadgePercent, Bell, BellOff, Clock, Leaf, MapPin, Search, Sh
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { DishBadges, DishNote, HYGIENE_LABELS, allergensIn, QuantityControl, VegMark, closedText, hoursText, servedText } from '../Bits.jsx';
+import { DishBadges, DishNote, HYGIENE_LABELS, allergensIn, QuantityControl, StampCard, VegMark, closedText, hoursText, servedText } from '../Bits.jsx';
 import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
 import { GroupNote, StartGroup } from './Group.jsx';
@@ -245,6 +245,7 @@ export default function Restaurant() {
             {r.hygiene_rating && <span><ShieldCheck size={15} aria-hidden /> Hygiene: {HYGIENE_LABELS[r.hygiene_rating]}</span>}
           </p>
           {r.deal && <p className="offer-line deal-line"><BadgePercent size={18} aria-hidden /><span><strong>{r.deal.text}</strong>, taken off at checkout, no code needed</span></p>}
+          {r.stamps && <StampCard stamps={r.stamps} />}
           {r.offer && <p className="offer-line">{r.offer.description}. Use code <strong>{r.offer.code}</strong></p>}
           {km > r.delivery_km && <p className="closed-note">Too far to deliver to your address. {r.name} delivers up to {r.delivery_km} km.</p>}
           {!r.is_open && <p className="closed-note">{closedText(r)}. {r.taking_orders ? 'You can order now and book a delivery for later.' : 'You can still look through the menu.'}</p>}

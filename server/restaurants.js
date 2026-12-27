@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { query } from './db.js';
+import { stampsFor } from './stamps.js';
 import { HttpError } from './errors.js';
 import { isId } from './input.js';
 import { DISH_TAGS, MENU_COLUMNS, PARTS_READY, SPECIAL_ID, STOCK_LEFT } from './menu.js';
@@ -187,7 +188,7 @@ restaurantRoutes.get('/:id', async (req, res) => {
   if (!isId(req.params.id)) throw new HttpError(404, 'Restaurant not found.');
   const { rows } = await query(`SELECT ${columns}, ${HAS_OPEN_ALERT('$2::int')} AS open_alert, ${SPECIAL_ID} AS special_id FROM restaurants r WHERE r.id = $1`, [req.params.id, req.user?.role === 'customer' ? req.user.id : null]);
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
-  const [menu, photos, similar, reviews] = await Promise.all([
+  const [menu, photos, similar, reviews, stamps] = await Promise.all([
     query(
       `SELECT ${MENU_COLUMNS}, ${dishRating},
          (SELECT coalesce(sum(oi.quantity), 0)::int FROM order_items oi JOIN orders o ON o.id = oi.order_id
@@ -209,6 +210,7 @@ restaurantRoutes.get('/:id', async (req, res) => {
       [req.params.id],
     ),
     reviewsOf(rows[0].id, { limit: 50 }),
+    stampsFor({ query }, rows[0].id, req.user?.role === 'customer' ? req.user.id : null),
   ]);
-  res.json({ ...rows[0], menu: menu.rows, reviews, photos: photos.rows.map((p) => p.photo), similar: similar.rows });
+  res.json({ ...rows[0], menu: menu.rows, reviews, photos: photos.rows.map((p) => p.photo), similar: similar.rows, stamps });
 });

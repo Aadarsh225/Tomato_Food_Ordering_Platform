@@ -104,3 +104,17 @@ export function DishNote({ tags = [], calories }) {
   const parts = [contains.length > 0 && `Contains ${contains.join(', ')}`, calories && `${calories} kcal`].filter(Boolean);
   return parts.length > 0 && <p className="dish-note">{parts.join(' · ')}</p>;
 }
+
+/** 3rd to 10th, for stamp cards, which run from every 3rd to every 10th order. */
+export const nth = (n) => `${n}${n === 3 ? 'rd' : 'th'}`;
+
+/** A customer's stamp card at a restaurant: dots for orders done, and when the reward comes. */
+export function StampCard({ stamps: s }) {
+  const left = s.every - 1 - s.have;
+  return (
+    <p className="offer-line stamp-line">
+      <span className="stamps" aria-hidden="true">{Array.from({ length: s.every }, (_, i) => <i key={i} className={i < s.have ? 'done' : i === s.every - 1 ? 'reward' : ''} />)}</span>
+      <span><strong>Stamp card:</strong> {s.due ? `your next order here gets ₹${s.reward} off` : s.have ? `${left} more ${left === 1 ? 'order' : 'orders'}, then ₹${s.reward} off` : `every ${nth(s.every)} order here gets ₹${s.reward} off`}</span>
+    </p>
+  );
+}

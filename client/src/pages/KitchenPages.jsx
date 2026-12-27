@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Field } from '../AuthForm.jsx';
-import { formatTime, statusLabels, todayInIndia } from '../Bits.jsx';
+import { formatTime, nth, statusLabels, todayInIndia } from '../Bits.jsx';
 import ChangePassword from '../ChangePassword.jsx';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
@@ -19,6 +19,7 @@ export function KitchenMenu() {
       {error && <p className="error" role="alert">{error}</p>}
       {!r && !error && <p role="status">Loading menu…</p>}
       {r && isOwner && <DealForm restaurant={r} reload={reload} />}
+      {r && isOwner && <StampForm restaurant={r} reload={reload} />}
       {r && <MenuEditor restaurant={r} base="/kitchen" addTo="/kitchen/items" comboTo="/kitchen/combos" importTo="/kitchen/menu/import" specialTo="/kitchen/special" reload={reload} canEdit={isOwner} />}
     </>
   );
@@ -77,6 +78,34 @@ function DealForm({ restaurant: r, reload }) {
       {error && <p className="error" role="alert">{error}</p>}
       {saved && <p role="status">{kind ? saved : 'Your deal has ended.'}</p>}
       <div className="row"><button className="button" disabled={busy}>{kind ? 'Save deal' : r.deal ? 'End deal' : 'Save'}</button></div>
+    </form>
+  );
+}
+
+/** The stamp card: every Nth order from the same customer gets money off, from the owner's payout. */
+function StampForm({ restaurant: r, reload }) {
+  const { busy, error, run } = useAction();
+  const [saved, setSaved] = useState('');
+  const save = (body, message) => run(async () => { await api('/kitchen/stamps', { method: 'PUT', body }); await reload(); setSaved(message); });
+  const submit = (event) => {
+    event.preventDefault();
+    const f = new FormData(event.currentTarget);
+    save({ every: Number(f.get('every')), reward: Number(f.get('reward')) }, 'Your stamp card is saved.');
+  };
+  return (
+    <form className="edit-form stamp-form" onSubmit={submit}>
+      <h2>Stamp card</h2>
+      <p>{r.stamp_every ? <>Every <strong>{nth(r.stamp_every)} order</strong> from the same customer gets <strong>₹{r.stamp_reward} off</strong>. </> : 'No stamp card yet. '}It brings customers back, and the reward comes off your payout.</p>
+      <div className="pair">
+        <Field label="Reward on every … order" name="every" type="number" min={3} max={10} defaultValue={r.stamp_every ?? 5} hint="From the 3rd to the 10th" />
+        <Field label="Reward (₹ off)" name="reward" type="number" min={20} max={500} defaultValue={r.stamp_reward ?? 100} />
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {saved && <p role="status">{saved}</p>}
+      <div className="row">
+        <button className="button" disabled={busy}>Save stamp card</button>
+        {r.stamp_every && <button type="button" className="link danger" disabled={busy} onClick={() => save({ every: null }, 'Your stamp card has ended.')}>End stamp card</button>}
+      </div>
     </form>
   );
 }

@@ -789,3 +789,7 @@ CREATE TABLE IF NOT EXISTS city_pauses (
   paused_by  INTEGER REFERENCES users ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- A restaurant's stamp card: every `stamp_every`th order from the same customer gets `stamp_reward` rupees off, paid by the restaurant.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS stamp_every INTEGER CHECK (stamp_every BETWEEN 3 AND 10),
+  ADD COLUMN IF NOT EXISTS stamp_reward INTEGER CHECK (stamp_reward BETWEEN 20 AND 500);
