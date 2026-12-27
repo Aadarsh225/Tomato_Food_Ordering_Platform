@@ -7,7 +7,7 @@ import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
 import { GroupNote, StartGroup } from './Group.jsx';
 import { useAuth } from '../auth.jsx';
-import { FavouriteButton, useFavourites } from '../Favourites.jsx';
+import { DishHeart, FavouriteButton, useFavouriteDishes, useFavourites } from '../Favourites.jsx';
 import { cityName, distanceKm, etaAt, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
@@ -60,7 +60,7 @@ function ChooseDish({ item, onAdd, onClose }) {
 }
 
 /** A dish with its Add button. `from` shows which restaurant it is from, as in dish search. */
-export function MenuItem({ item, restaurant, from }) {
+export function MenuItem({ item, restaurant, from, favouriteDishes }) {
   const { cart, add, quantityOf } = useCart();
   const [choosing, setChoosing] = useState(false);
   const key = lineKey({ id: item.id });
@@ -80,7 +80,7 @@ export function MenuItem({ item, restaurant, from }) {
           {restaurant.deal?.dish_id === item.id && <span className="free-tag">Free above ₹{restaurant.deal.min}</span>}
           <DishBadges tags={item.tags} />
         </p>
-        <h3>{item.name}</h3>
+        <div className="dish-name"><h3>{item.name}</h3>{favouriteDishes && <DishHeart favourites={favouriteDishes} dish={item} />}</div>
         {from}
         <p className="price">{item.sizes.length > 0 && 'From '}₹{item.price}{item.combo_of && <> <s>₹{item.combo_worth}</s> <span className="saving">{t('Save ₹{n}', { n: item.combo_worth - item.price })}</span></>}</p>
         {item.combo_of && <p className="combo-parts">{item.combo_parts}</p>}
@@ -200,6 +200,7 @@ export default function Restaurant() {
   const { cart, count } = useCart();
   const { place } = usePlace();
   const favourites = useFavourites();
+  const favouriteDishes = useFavouriteDishes();
   const [params] = useSearchParams();
   const tab = Object.hasOwn(TABS, params.get('tab')) ? params.get('tab') : 'menu';
 
@@ -281,6 +282,7 @@ export default function Restaurant() {
         </div>
       )}
       <MenuSections categories={categories} />
+      {favouriteDishes.error && <p className="error" role="alert">{favouriteDishes.error}</p>}
       <p className={words.length && dishes.length ? 'sr-only' : ''} role="status">
         {!r.menu.length ? 'This restaurant has not added its menu yet.'
           : words.length ? (dishes.length ? `${dishes.length} ${dishes.length === 1 ? 'dish' : 'dishes'} found` : `No ${vegOnly ? 'veg ' : ''}dishes match “${search.trim()}”.`)
@@ -289,7 +291,7 @@ export default function Restaurant() {
       {categories.map(({ name, items }, index) => (
         <section className={special && index === 0 ? 'menu special' : 'menu'} key={name}>
           <h2 id={`section-${index}`} tabIndex={-1}>{name}</h2>
-          <ul>{items.map((item) => <MenuItem key={item.id} item={item} restaurant={r} />)}</ul>
+          <ul>{items.map((item) => <MenuItem key={item.id} item={item} restaurant={r} favouriteDishes={favouriteDishes} />)}</ul>
         </section>
       ))}
       </>}

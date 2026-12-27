@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-All 100 days are complete. See the [README](README.md) to run the app.
+All 101 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -128,6 +128,7 @@ All 100 days are complete. See the [README](README.md) to run the app.
 | 98 | Agent breaks | An online agent without a delivery takes a 15 or 30 minute break; they are offered no orders until it ends or they end it, an order offered to them moves on, and admins see who is on a break |
 | 99 | Agent tips summary | An agent's weekly earnings are split into trip pay, tips, rush hour pay, rain and late night fees, and goal bonuses, with how many customers tipped and the average tip |
 | 100 | Saved review replies | A restaurant owner keeps up to 10 saved replies, with {name} for the customer's first name, and fills a reply to a review with one tap |
+| 101 | Favourite dishes | A customer hearts dishes on a menu, up to 50, and finds them on the home page under Your favourite dishes, with Add buttons |
 | Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included

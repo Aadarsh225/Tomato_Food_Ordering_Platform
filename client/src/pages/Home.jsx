@@ -2,7 +2,7 @@ import { History, List, Map as MapIcon, Search, TrendingUp } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { useFavourites } from '../Favourites.jsx';
+import { useFavouriteDishes, useFavourites } from '../Favourites.jsx';
 import { cityName, distanceKm, etaAt, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import HomeShelves, { Shelf } from '../HomeShelves.jsx';
@@ -167,6 +167,28 @@ function RestaurantMap({ restaurants, home, favourites }) {
 
 const DISH_FILTERS = [['tags', 'healthy', 'Healthy'], ['tags', 'spicy', 'Spicy'], ['without', 'nuts', 'No nuts'], ['without', 'dairy', 'No dairy'], ['without', 'gluten', 'No gluten']];
 
+/** Dishes the customer saved with the heart, to add to the cart again in one tap. */
+function FavouriteDishes() {
+  const favouriteDishes = useFavouriteDishes();
+  if (!favouriteDishes.dishes?.length) return null;
+  return (
+    <section className="favourite-dishes">
+      <h2>{t('Your favourite dishes')}</h2>
+      <ul className="menu dish-results">
+        {favouriteDishes.dishes.map((d) => (
+          <MenuItem
+            key={d.id}
+            item={d}
+            restaurant={{ id: d.restaurant_id, name: d.restaurant_name, taking_orders: d.taking_orders }}
+            from={<p className="from"><Link to={`/restaurants/${d.restaurant_id}?tab=menu`}>{d.restaurant_name}</Link>, {d.restaurant_area}{!d.is_open && ' · closed now'}</p>}
+            favouriteDishes={favouriteDishes}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Matching dishes from every restaurant, each with its Add button. */
 function DishResults({ q, veg, params, setFilter, city }) {
   const chosen = (key) => (params.get(key) ?? '').split(',').filter(Boolean);
@@ -305,6 +327,7 @@ export default function Home() {
       {!filtered && !showMap && (
         <>
           <QuickRate />
+          <FavouriteDishes />
           <SponsoredShelf restaurants={sponsored} favourites={favourites} />
           <HomeShelves />
           {restaurants && <PickShelves restaurants={shown} favourites={favourites} near={Boolean(places.place)} />}

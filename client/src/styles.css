@@ -942,3 +942,10 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .saved-replies summary { cursor: pointer; font-weight: 600; padding-block: .4rem; }
 .saved-picks { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
 .saved-picks .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The heart on a dish, and the home page's favourite dishes. */
+.dish-name { display: flex; align-items: center; gap: .5rem; }
+.dish-name h3 { margin-block: .2rem; }
+.favourite.dish-heart { width: 32px; height: 32px; }
+.favourite-dishes { margin-bottom: 2rem; }
+.favourite-dishes > ul { padding: 0; list-style: none; }

@@ -754,3 +754,11 @@ CREATE TABLE IF NOT EXISTS reply_templates (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS reply_templates_restaurant_idx ON reply_templates (restaurant_id);
+
+-- Dishes a customer saved, to add to the cart again in one tap.
+CREATE TABLE IF NOT EXISTS favourite_dishes (
+  user_id      INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  menu_item_id INTEGER NOT NULL REFERENCES menu_items ON DELETE CASCADE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, menu_item_id)
+);
