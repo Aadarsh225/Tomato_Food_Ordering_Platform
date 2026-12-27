@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-All 108 days are complete. See the [README](README.md) to run the app.
+All 109 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -136,6 +136,7 @@ All 108 days are complete. See the [README](README.md) to run the app.
 | 106 | Pause a city | Admins stop new deliveries in a city for 1 to 6 hours with a reason, such as heavy rain; customers there see it, and pickup and later bookings still work |
 | 107 | Stamp cards | A restaurant owner gives money off every 3rd to 10th order from the same customer; customers see their stamps on the restaurant page and the reward at checkout |
 | 108 | Report a review | A restaurant owner asks Tomato to hide an unfair review with a reason; an admin hides it or keeps it, and the owner is told |
+| 109 | Hide a restaurant | A customer hides a restaurant they are not interested in from their home page; it still shows when searched for, and can be shown again from its page or Account |
 | Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included

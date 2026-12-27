@@ -2,7 +2,7 @@ import { History, List, Map as MapIcon, Search, TrendingUp } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { useFavouriteDishes, useFavourites } from '../Favourites.jsx';
+import { useFavouriteDishes, useFavourites, useHiddenRestaurants } from '../Favourites.jsx';
 import { cityName, distanceKm, etaAt, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import HomeShelves, { Shelf } from '../HomeShelves.jsx';
@@ -273,6 +273,7 @@ export default function Home() {
   const showDishes = Boolean(q) && params.get('show') === 'dishes';
   const places = usePlace();
   const favourites = useFavourites();
+  const hidden = useHiddenRestaurants().ids;
   const onlyFavourites = params.has('favourites') && favourites.ids !== null;
   const filtered = [...params.keys()].some((key) => key !== 'view');
   // '', 'veg=1' or 'veg=egg'.
@@ -292,7 +293,8 @@ export default function Home() {
   const here = (restaurants ?? []).filter((r) => r.city === places.city);
   const cuisines = [...new Set([...here.flatMap(cuisinesOf), cuisine])].filter(Boolean).sort();
   const shown = (restaurants ?? [])
-    .filter((r) => r.city === places.city && (!cuisine || cuisinesOf(r).includes(cuisine)) && (!veg || r.pure_veg) && (!open || r.is_open) && (!onlyFavourites || favourites.ids.has(r.id)))
+    // Hidden restaurants stay out of the lists, but still show when searched for.
+    .filter((r) => r.city === places.city && (q || !hidden?.has(r.id)) && (!cuisine || cuisinesOf(r).includes(cuisine)) && (!veg || r.pure_veg) && (!open || r.is_open) && (!onlyFavourites || favourites.ids.has(r.id)))
     .map((r) => { const km = distanceKm(places.place, r); return { ...r, km, eta_minutes: etaAt(r, km) }; })
     .sort(Object.hasOwn(sorts, sort) ? sorts[sort] : () => 0);
   const topRated = shown.filter((r) => r.is_open && r.rating >= 4).sort(sorts.rating).slice(0, 8);
@@ -331,7 +333,7 @@ export default function Home() {
           <QuickRate />
           <FavouriteDishes />
           <SponsoredShelf restaurants={sponsored} favourites={favourites} />
-          <HomeShelves />
+          <HomeShelves hidden={hidden} />
           {restaurants && <PickShelves restaurants={shown} favourites={favourites} near={Boolean(places.place)} />}
           {restaurants && <CollectionsShelf restaurants={here} />}
           <Shelf title="Top rated" className="top-rated">{topRated.map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} />)}</Shelf>

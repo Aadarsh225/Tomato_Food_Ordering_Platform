@@ -28,6 +28,27 @@ favouriteRoutes.delete('/:id', async (req, res) => {
   res.status(204).end();
 });
 
+/** Restaurants the customer has hidden from their home page. They still show when searched for by name. */
+favouriteRoutes.get('/hidden', async (req, res) => {
+  const { rows } = await query(
+    'SELECT r.id, r.name, r.area FROM hidden_restaurants h JOIN restaurants r ON r.id = h.restaurant_id WHERE h.user_id = $1 ORDER BY h.created_at DESC',
+    [req.user.id],
+  );
+  res.json(rows);
+});
+
+favouriteRoutes.put('/hidden/:id', async (req, res) => {
+  const { rowCount } = isId(req.params.id) ? await query('SELECT 1 FROM restaurants WHERE id = $1', [req.params.id]) : { rowCount: 0 };
+  if (!rowCount) throw new HttpError(404, 'Restaurant not found.');
+  await query('INSERT INTO hidden_restaurants (user_id, restaurant_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [req.user.id, req.params.id]);
+  res.status(204).end();
+});
+
+favouriteRoutes.delete('/hidden/:id', async (req, res) => {
+  if (isId(req.params.id)) await query('DELETE FROM hidden_restaurants WHERE user_id = $1 AND restaurant_id = $2', [req.user.id, req.params.id]);
+  res.status(204).end();
+});
+
 export const MAX_FAVOURITE_DISHES = 50;
 
 /** The customer's favourite dishes, newest first, shaped like dish search results so they can be added to the cart. */

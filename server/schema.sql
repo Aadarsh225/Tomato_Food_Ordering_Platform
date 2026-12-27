@@ -804,3 +804,11 @@ CREATE TABLE IF NOT EXISTS review_reports (
   decided_at    TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Restaurants a customer chose to hide from their home page.
+CREATE TABLE IF NOT EXISTS hidden_restaurants (
+  user_id       INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, restaurant_id)
+);

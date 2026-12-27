@@ -31,8 +31,8 @@ function useExtra(path) {
   return list;
 }
 
-/** Offers, kinds of food and past orders. */
-export default function HomeShelves() {
+/** Offers, kinds of food and past orders. Offers from restaurants in `hidden`, the ids the customer hid, are left out. */
+export default function HomeShelves({ hidden }) {
   const { user } = useAuth();
   const banners = useExtra('/banners');
   const offers = useExtra('/orders/coupons');
@@ -60,7 +60,7 @@ export default function HomeShelves() {
       )}
       {user?.role === 'customer' && <RescueShelf />}
       <Shelf title="Offers for you" className="promos">
-        {offers.map((o) => (
+        {offers.filter((o) => !hidden?.has(o.restaurant_id)).map((o) => (
           <li key={o.code} className={o.restaurant_id ? '' : 'everywhere'}>
             <div>
               <h3>{o.percent_off}% off</h3>

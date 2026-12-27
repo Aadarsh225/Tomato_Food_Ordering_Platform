@@ -12,6 +12,7 @@ const PARTS = {
   open_alerts: 'SELECT r.name AS restaurant, a.created_at FROM open_alerts a JOIN restaurants r ON r.id = a.restaurant_id WHERE a.user_id = $1 ORDER BY a.created_at',
   favourites: 'SELECT r.name AS restaurant FROM favourites f JOIN restaurants r ON r.id = f.restaurant_id WHERE f.user_id = $1 ORDER BY r.name',
   favourite_dishes: 'SELECT m.name AS dish, r.name AS restaurant FROM favourite_dishes f JOIN menu_items m ON m.id = f.menu_item_id JOIN restaurants r ON r.id = m.restaurant_id WHERE f.user_id = $1 ORDER BY f.created_at',
+  hidden_restaurants: 'SELECT r.name AS restaurant FROM hidden_restaurants h JOIN restaurants r ON r.id = h.restaurant_id WHERE h.user_id = $1 ORDER BY h.created_at',
   orders: `SELECT o.id, o.created_at, r.name AS restaurant, o.status, o.pickup, o.address, o.area, o.directions, o.instructions, o.note, o.recipient_name, o.recipient_phone,
              o.payment_method, o.payment_status, o.subtotal, o.discount, o.delivery_fee, o.tax, o.tip, o.total, o.wallet_used, o.delivered_at, ${ITEMS}
            FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.customer_id = $1 ORDER BY o.id`,

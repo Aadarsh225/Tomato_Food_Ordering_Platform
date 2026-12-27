@@ -1,4 +1,4 @@
-import { Heart } from 'lucide-react';
+import { EyeOff, Heart } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 import { useAuth } from './auth.jsx';
@@ -65,5 +65,41 @@ export function DishHeart({ favourites: { ids, toggle }, dish }) {
     <button className="favourite dish-heart" aria-pressed={on} aria-label={`${dish.name} is a favourite dish`} title={on ? 'Remove from favourite dishes' : 'Add to favourite dishes'} onClick={() => toggle(dish.id)}>
       <Heart size={16} aria-hidden />
     </button>
+  );
+}
+
+/** Restaurants the customer hid from their home page. `ids` is null for everyone else and until loaded. */
+export function useHiddenRestaurants() {
+  const { user } = useAuth();
+  const [list, setList] = useState(null);
+  const isCustomer = user?.role === 'customer';
+  const load = useCallback(() => api('/favourites/hidden').then(setList).catch(() => {}), []);
+  useEffect(() => { setList(null); if (isCustomer) load(); }, [isCustomer, user?.id, load]);
+  const change = (id, hide) => api(`/favourites/hidden/${id}`, { method: hide ? 'PUT' : 'DELETE' }).then(load);
+  return { list, ids: list && new Set(list.map((r) => r.id)), hide: (id) => change(id, true), show: (id) => change(id, false) };
+}
+
+/** On a restaurant page: hide it from the home page, or show it again. */
+export function HideRestaurant({ hidden: { ids, hide, show }, restaurant: r }) {
+  if (!ids) return null;
+  return ids.has(r.id)
+    ? <p className="hidden-note"><EyeOff size={16} aria-hidden /> You hid {r.name} from your home page. <button className="link" onClick={() => show(r.id)}>Show it again</button></p>
+    : <button className="link hide-link" onClick={() => hide(r.id)}>Not for me? Hide from my home page</button>;
+}
+
+/** In Account: the hidden restaurants, each with a way back. */
+export function HiddenRestaurants() {
+  const hidden = useHiddenRestaurants();
+  if (!hidden.list?.length) return null;
+  return (
+    <section className="saved hidden-restaurants">
+      <h2>Hidden restaurants</h2>
+      <p>These don't show on your home page. They still come up when you search for them.</p>
+      <ul className="lines">
+        {hidden.list.map((r) => (
+          <li key={r.id}><span className="grow"><strong>{r.name}</strong>, {r.area}</span><button className="link" onClick={() => hidden.show(r.id)}>Show again</button></li>
+        ))}
+      </ul>
+    </section>
   );
 }

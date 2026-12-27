@@ -7,7 +7,7 @@ import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
 import { GroupNote, StartGroup } from './Group.jsx';
 import { useAuth } from '../auth.jsx';
-import { DishHeart, FavouriteButton, useFavouriteDishes, useFavourites } from '../Favourites.jsx';
+import { DishHeart, FavouriteButton, HideRestaurant, useFavouriteDishes, useFavourites, useHiddenRestaurants } from '../Favourites.jsx';
 import { cityName, distanceKm, etaAt, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
@@ -200,6 +200,7 @@ export default function Restaurant() {
   const { cart, count } = useCart();
   const { place } = usePlace();
   const favourites = useFavourites();
+  const hidden = useHiddenRestaurants();
   const favouriteDishes = useFavouriteDishes();
   const [params] = useSearchParams();
   const tab = Object.hasOwn(TABS, params.get('tab')) ? params.get('tab') : 'menu';
@@ -250,6 +251,7 @@ export default function Restaurant() {
           {km > r.delivery_km && <p className="closed-note">Too far to deliver to your address. {r.name} delivers up to {r.delivery_km} km.</p>}
           {!r.is_open && <p className="closed-note">{closedText(r)}. {r.taking_orders ? 'You can order now and book a delivery for later.' : 'You can still look through the menu.'}</p>}
           {!r.is_open && <OpenAlert restaurant={r} />}
+          <HideRestaurant hidden={hidden} restaurant={r} />
         </div>
         <img src={r.image} alt="" width="640" height="480" />
       </section>

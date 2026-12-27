@@ -7,6 +7,7 @@ import YourData from '../YourData.jsx';
 import Allergies from '../Allergies.jsx';
 import LunchPlans from '../LunchPlans.jsx';
 import YourYear from '../YourYear.jsx';
+import { HiddenRestaurants } from '../Favourites.jsx';
 
 export default function Account() {
   const { user } = useAuth();
@@ -26,6 +27,7 @@ export default function Account() {
       </section>
       {user.role === 'customer' && <LunchPlans />}
       {user.role === 'customer' && <Allergies />}
+      {user.role === 'customer' && <HiddenRestaurants />}
       <ChangePassword />
       {user.role === 'customer' && <YourData />}
     </>
