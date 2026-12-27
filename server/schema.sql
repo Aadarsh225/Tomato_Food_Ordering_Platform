@@ -780,3 +780,12 @@ CREATE TABLE IF NOT EXISTS announcements (
   sent_by    INTEGER REFERENCES users ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Deliveries in a whole city stopped for a while by an admin, such as for heavy rain. Over once `until` has passed.
+CREATE TABLE IF NOT EXISTS city_pauses (
+  city       TEXT PRIMARY KEY,
+  reason     TEXT NOT NULL,
+  until      TIMESTAMPTZ NOT NULL,
+  paused_by  INTEGER REFERENCES users ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

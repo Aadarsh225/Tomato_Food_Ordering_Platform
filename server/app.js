@@ -3,6 +3,7 @@ import express from 'express';
 import { addressRoutes } from './addresses.js';
 import { adminRoutes } from './admin.js';
 import { bannerRoutes } from './admin-reports.js';
+import { cityPauseRoutes } from './city-pauses.js';
 import { sharedTrackingRoutes } from './tracking.js';
 import { agentRoutes } from './agent.js';
 import { agentDocumentRoutes } from './documents.js';
@@ -104,6 +105,7 @@ export function createApp({ mountFrontend = () => {}, isDev = false } = {}) {
   app.use('/api/notifications', inboxRoutes);
   app.use('/api/account', myDataRoutes);
   app.use('/api/banners', bannerRoutes);
+  app.use('/api/city-pauses', cityPauseRoutes);
   app.use('/api/track', sharedTrackingRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 

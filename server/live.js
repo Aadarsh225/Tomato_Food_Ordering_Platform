@@ -47,6 +47,8 @@ export function notifyUser(userId, note) {
     [userId, note.title, note.body ?? '', note.url ?? '/'],
   )).catch((err) => console.error('Could not save a notification:', err.message)).then(send);
 }
+/** Resolves once every notification sent so far is saved; for tests. */
+export const notificationsSaved = () => saving;
 /** Tells one person's own pages to reload. */
 export const notifyOwnPages = (userId) => io?.to(userRoom(userId)).emit('changed');
 export const notifyAccount = (userId) => io?.to(userRoom(userId)).emit('account');

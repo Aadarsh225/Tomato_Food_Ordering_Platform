@@ -7,6 +7,7 @@ import { cityName, distanceKm, etaAt, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import HomeShelves, { Shelf } from '../HomeShelves.jsx';
 import { PlaceSelect, usePlace } from '../place.jsx';
+import { PauseNotice } from '../CityPauses.jsx';
 import RestaurantCard from '../RestaurantCard.jsx';
 import { CollectionsShelf } from './Collections.jsx';
 import { MenuItem } from './Restaurant.jsx';
@@ -302,6 +303,7 @@ export default function Home() {
     <>
       <Heading>{t('What are you hungry for?')}</Heading>
       <PlaceSelect place={places} />
+      <PauseNotice city={places.city} />
       <div className="search-row">
         <SearchBox q={q} veg={vegMode} onSearch={(value) => setFilter('q', value)} />
         <VegModeSwitch />

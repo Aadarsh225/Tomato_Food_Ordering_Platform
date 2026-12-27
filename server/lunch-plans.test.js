@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { browser, pool } from './test-app.js';
+import { notificationsSaved } from './live.js';
 import { placeLunches } from './lunch-plans.js';
 
 const asha = browser(), ravi = browser();
@@ -12,7 +13,7 @@ const at = (days, time) => new Date(Date.parse(`${tomorrow}T${time}:00+05:30`) +
 const isoDay = (date) => ((new Date(date.getTime() + 5.5 * 3600_000).getUTCDay() + 6) % 7) + 1;
 
 const lunchOrders = async () => (await pool.query("SELECT id, scheduled_for, payment_status, wallet_used, total FROM orders WHERE customer_id = $1 AND gateway = 'wallet' ORDER BY id", [ashaId])).rows;
-const notes = async () => (await pool.query('SELECT title, body, url FROM notifications WHERE user_id = $1 ORDER BY id', [ashaId])).rows;
+const notes = async () => (await notificationsSaved(), await pool.query('SELECT title, body, url FROM notifications WHERE user_id = $1 ORDER BY id', [ashaId])).rows;
 const plan = async () => (await asha('GET', '/lunch-plans')).data.plans[0];
 
 before(async () => {

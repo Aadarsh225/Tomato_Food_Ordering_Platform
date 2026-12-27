@@ -125,6 +125,7 @@ export async function priceCart(db, body, address, customerId = null) {
   // The times this customer can book, from the same time the order is checked against, so the two always agree.
   restaurant.slots = openSlots(restaurant);
   const [from, to] = [cityOf({ lat, lng }), cityOf(address)];
+  restaurant.city = from;
   if (from && to && from !== to) {
     throw new HttpError(409, `${restaurant.name} is in ${cityName(from)}, and this address is in ${cityName(to)}. Choose a restaurant in ${cityName(to)}.`);
   }

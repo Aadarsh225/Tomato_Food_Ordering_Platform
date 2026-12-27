@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { browser, pool } from './test-app.js';
+import { notificationsSaved } from './live.js';
 
 const admin = browser(), agent = browser(), sleepy = browser(), customer = browser();
 const person = (name, email) => ({ name, email, phone: '9876543210', password: 'password1' });
@@ -20,7 +21,7 @@ before(async () => {
 
 /** The notification titles each of these people has, once the saving queue has caught up. */
 async function inbox(...names) {
-  await new Promise((done) => setTimeout(done, 150));
+  await notificationsSaved();
   const { rows } = await pool.query('SELECT user_id, title, body, url FROM notifications WHERE user_id = ANY($1) ORDER BY id', [names.map((n) => ids[n])]);
   return Object.fromEntries(names.map((n) => [n, rows.filter((r) => r.user_id === ids[n]).map((r) => `${r.title} | ${r.body} | ${r.url}`)]));
 }

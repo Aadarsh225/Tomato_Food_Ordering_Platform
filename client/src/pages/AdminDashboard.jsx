@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import DailyChart, { dayLabel, rupees } from '../DailyChart.jsx';
+import { AdminCityPauses } from '../CityPauses.jsx';
 import Heading from '../Heading.jsx';
 import { api } from '../api.js';
 import { useAction, useLoad } from '../hooks.js';
@@ -37,6 +38,7 @@ export default function AdminDashboard() {
         </div>
       )}
       {rain.error && <p className="error" role="alert">{rain.error}</p>}
+      <AdminCityPauses />
       <div className="filters" role="group" aria-label="Period">
         {[7, 30].map((n) => <button key={n} className="chip" aria-pressed={days === n} onClick={() => setDays(n)}>Last {n} days</button>)}
       </div>

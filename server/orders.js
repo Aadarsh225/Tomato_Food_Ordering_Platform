@@ -7,6 +7,7 @@ import { HttpError } from './errors.js';
 import { isId, readInt, text } from './input.js';
 import { linkGroupOrder, tellGroupItWasOrdered } from './groups.js';
 import { notifyChange, notifyUser } from './live.js';
+import { refusePausedCity } from './city-pauses.js';
 import { receiveCustomerPhoto } from './menu.js';
 import { COD_REFUSAL_LIMIT, ITEMS, LATE_CREDIT, addEvent, cancelOrder, lockOrder, removeRanOut } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
@@ -130,6 +131,7 @@ export async function placeOrder(customerId, body = {}, now = Date.now()) {
 
     if (bill.large_order && !req.body.scheduledFor) throw new HttpError(409, bill.large_order);
     const { scheduledFor, startsAt } = readSlot(req.body.scheduledFor, bill.restaurant, now, bill.large_order ? LARGE_NOTICE : undefined);
+    if (!pickup) await refusePausedCity(db, bill.restaurant, scheduledFor);
 
     // Paid online, the order waits for the payment before the restaurant sees it.
     const isCovered = bill.total === 0;
