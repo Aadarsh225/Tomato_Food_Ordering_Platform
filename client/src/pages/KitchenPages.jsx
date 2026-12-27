@@ -75,8 +75,11 @@ function DealForm({ restaurant: r, reload }) {
   );
 }
 
-function Reply({ review: v, reload }) {
+const firstName = (name) => name.trim().split(/\s+/)[0];
+
+function Reply({ review: v, reload, templates }) {
   const [open, setOpen] = useState(false);
+  const [text, setText] = useState(v.reply ?? '');
   const { busy, error, run } = useAction();
   const send = (reply) => run(async () => {
     await api(`/kitchen/reviews/${v.id}/reply`, { method: 'PUT', body: { reply } });
@@ -93,23 +96,60 @@ function Reply({ review: v, reload }) {
     );
   }
   return (
-    <form className="reply-form" onSubmit={(e) => { e.preventDefault(); send(new FormData(e.currentTarget).get('reply')); }}>
-      <label className="field"><span>Your reply to {v.customer}</span><textarea name="reply" rows="2" required autoFocus maxLength={500} defaultValue={v.reply ?? ''} /><small>Anyone can see it.</small></label>
+    <form className="reply-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+      {templates?.length > 0 && (
+        <div className="saved-picks" aria-label="Use a saved reply">
+          {templates.map((r) => <button type="button" key={r.id} className="chip" onClick={() => setText(r.text.replaceAll('{name}', firstName(v.customer)))}>{r.text.length > 40 ? `${r.text.slice(0, 40)}…` : r.text}</button>)}
+        </div>
+      )}
+      <label className="field"><span>Your reply to {v.customer}</span><textarea name="reply" rows="2" required autoFocus maxLength={500} value={text} onChange={(e) => setText(e.target.value)} /><small>Anyone can see it.</small></label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row"><button className="button" disabled={busy}>Save reply</button><button type="button" className="link" onClick={() => setOpen(false)}>Cancel</button></div>
     </form>
   );
 }
 
+/** Replies the owner keeps, to answer common reviews in one tap. */
+function SavedReplies({ templates, reload }) {
+  const { busy, error, run } = useAction();
+  const add = (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    run(async () => {
+      await api('/kitchen/reply-templates', { method: 'POST', body: { text: new FormData(form).get('text') } });
+      form.reset();
+      await reload();
+    });
+  };
+  const remove = (id) => run(async () => { await api(`/kitchen/reply-templates/${id}`, { method: 'DELETE' }); await reload(); });
+  return (
+    <details className="saved-replies">
+      <summary>Saved replies ({templates.length})</summary>
+      <ul className="lines">
+        {templates.map((r) => <li key={r.id}><span className="grow">{r.text}</span><button className="link danger" disabled={busy} aria-label={`Delete saved reply: ${r.text}`} onClick={() => remove(r.id)}>Delete</button></li>)}
+      </ul>
+      {templates.length < 10 && (
+        <form className="reply-form" onSubmit={add}>
+          <label className="field"><span>A new saved reply</span><textarea name="text" rows="2" required minLength={3} maxLength={500} /><small>Write {'{name}'} for the customer's first name. Up to 10.</small></label>
+          <button className="button secondary" disabled={busy}>Add saved reply</button>
+        </form>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </details>
+  );
+}
+
 export function KitchenReviews() {
   const { data: reviews, error, reload } = useLoad('/kitchen/reviews');
+  const { data: templates, reload: reloadTemplates } = useLoad('/kitchen/reply-templates');
   return (
     <>
       <Heading>Reviews</Heading>
       {error && <p className="error" role="alert">{error}</p>}
       {!reviews && !error && <p role="status">Loading reviews…</p>}
+      {templates && <SavedReplies templates={templates} reload={reloadTemplates} />}
       {reviews?.length === 0 && <p>Reviews appear here once customers rate their orders.</p>}
-      <div className="menu"><ul>{reviews?.map((v) => <Review key={v.id} review={v} from="you"><Reply review={v} reload={reload} /></Review>)}</ul></div>
+      <div className="menu"><ul>{reviews?.map((v) => <Review key={v.id} review={v} from="you"><Reply review={v} reload={reload} templates={templates} /></Review>)}</ul></div>
       {reviews?.length === 100 && <p>Showing the latest 100 reviews.</p>}
     </>
   );

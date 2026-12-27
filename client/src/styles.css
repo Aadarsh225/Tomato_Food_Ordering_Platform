@@ -936,3 +936,9 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 /* An agent's week, split by where the money came from. */
 .earning-parts .lines li { padding-block: .5rem; }
 .earning-parts p { color: var(--muted); }
+
+/* Saved replies to reviews. */
+.saved-replies { margin-block: 1rem; }
+.saved-replies summary { cursor: pointer; font-weight: 600; padding-block: .4rem; }
+.saved-picks { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+.saved-picks .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

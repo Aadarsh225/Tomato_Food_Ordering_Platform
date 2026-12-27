@@ -745,3 +745,12 @@ CREATE INDEX IF NOT EXISTS price_changes_restaurant_idx ON price_changes (restau
 
 -- An online agent on a short break is offered no orders until this time.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS break_until TIMESTAMPTZ;
+
+-- Replies a restaurant owner keeps for answering reviews. {name} stands for the customer's first name.
+CREATE TABLE IF NOT EXISTS reply_templates (
+  id            SERIAL PRIMARY KEY,
+  restaurant_id INTEGER NOT NULL REFERENCES restaurants ON DELETE CASCADE,
+  text          TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS reply_templates_restaurant_idx ON reply_templates (restaurant_id);

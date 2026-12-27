@@ -17,6 +17,7 @@ import { paidWeeks } from './paid-weeks.js';
 import { SPONSOR_FEES, kitchenSponsorRoutes } from './sponsored.js';
 import { kitchenStaffRoutes, staffMayUse } from './kitchen-staff.js';
 import { kitchenComplaintRoutes } from './complaints.js';
+import { replyTemplateRoutes } from './reply-templates.js';
 import { importMenu } from './menu-import.js';
 import { kitchenActivityRoutes, recordKitchenActivity } from './kitchen-activity.js';
 
@@ -39,6 +40,7 @@ kitchenRoutes.use('/sponsored', kitchenSponsorRoutes);
 kitchenRoutes.use('/staff', kitchenStaffRoutes);
 kitchenRoutes.use('/activity', kitchenActivityRoutes);
 kitchenRoutes.use('/complaints', kitchenComplaintRoutes);
+kitchenRoutes.use('/reply-templates', replyTemplateRoutes);
 kitchenRoutes.use(recordKitchenActivity);
 
 // The kitchen sees the customer's first name, never their phone number or address.
