@@ -15,7 +15,7 @@ export const LARGE_NOTICE = 2 * 60 * MINUTE;
 /** Keeps a slot valid while the customer finishes the checkout page. */
 const GRACE = 10 * MINUTE;
 
-const isTime = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+export const isTime = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 /** Opening and closing times as HH:MM, for saving. Both missing means open all day. */
 export function readHours(body) {
   const { opens_at = '00:00', closes_at = '00:00' } = body ?? {};

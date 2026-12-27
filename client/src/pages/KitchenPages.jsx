@@ -37,16 +37,16 @@ function DealForm({ restaurant: r, reload }) {
     const num = (name) => (f.get(name) === null ? undefined : Number(f.get(name)));
     setSaved(false);
     run(async () => {
-      await api('/kitchen/deal', { method: 'PUT', body: { kind: kind || null, amount: num('amount'), max: num('max'), min: num('min'), dishId: num('dishId') } });
+      await api('/kitchen/deal', { method: 'PUT', body: { kind: kind || null, amount: num('amount'), max: num('max'), min: num('min'), dishId: num('dishId'), from: f.get('from') || null, until: f.get('until') || null } });
       await reload();
-      setSaved(true);
+      setSaved(f.get('from') ? 'Your deal is saved. It comes off in its hours.' : 'Your deal is live.');
     });
   };
   const d = r.deal ?? {};
   return (
     <form className="edit-form deal-form" onSubmit={save}>
       <h2>Your deal</h2>
-      <p>{r.deal ? <>Customers see <strong>{r.deal.text}</strong>. </> : 'No deal is running. '}It is taken off without a code, and comes off your payout.</p>
+      <p>{r.deal ? <>Customers see <strong>{r.deal.text}</strong>{r.deal.from && (r.deal.live ? ', and it is on now' : ', and it is not on now')}. </> : 'No deal is running. '}It is taken off without a code, and comes off your payout.</p>
       <label className="field"><span>Kind of deal</span>
         <select value={kind} onChange={(e) => setKind(e.target.value)}>
           {Object.entries(DEAL_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -68,8 +68,14 @@ function DealForm({ restaurant: r, reload }) {
         )}
         {kind && <Field label="On orders above (₹)" name="min" type="number" min={0} max={2000} required defaultValue={d.kind === kind ? d.min : 299} />}
       </div>
+      {kind && (
+        <div className="pair">
+          <Field label="Only from" name="from" type="time" required={false} defaultValue={d.from ?? ''} hint="For your quiet hours. Leave both empty for all day" />
+          <Field label="Until" name="until" type="time" required={false} defaultValue={d.until ?? ''} />
+        </div>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
-      {saved && <p role="status">{kind ? 'Your deal is live.' : 'Your deal has ended.'}</p>}
+      {saved && <p role="status">{kind ? saved : 'Your deal has ended.'}</p>}
       <div className="row"><button className="button" disabled={busy}>{kind ? 'Save deal' : r.deal ? 'End deal' : 'Save'}</button></div>
     </form>
   );

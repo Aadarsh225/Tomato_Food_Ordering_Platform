@@ -343,7 +343,7 @@ kitchenRoutes.put('/special', async (req, res) => {
 
 kitchenRoutes.put('/deal', async (req, res) => {
   const deal = await readDeal(pool, req.body, req.restaurant.id);
-  await query('UPDATE restaurants SET deal_kind = $1, deal_amount = $2, deal_max = $3, deal_min = $4, deal_dish_id = $5 WHERE id = $6', [...deal, req.restaurant.id]);
+  await query('UPDATE restaurants SET deal_kind = $1, deal_amount = $2, deal_max = $3, deal_min = $4, deal_dish_id = $5, deal_from = $6, deal_until = $7 WHERE id = $8', [...deal, req.restaurant.id]);
   notifyChange();
   res.status(204).end();
 });

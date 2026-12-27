@@ -48,12 +48,13 @@ function Coupons({ bill }) {
 function DealHint({ bill, cart }) {
   const { deal } = bill;
   if (!deal || bill.deal_discount) return null;
+  if (!deal.live) return <p className="deal-hint">{deal.text}: not on now. It comes off orders placed in those hours.</p>;
   const free = deal.kind === 'free_dish';
   const freeInCart = free && cart.items.some((item) => item.id === deal.dish_id);
   if (free && !freeInCart) return <p className="deal-hint">Add {deal.dish} to your cart: it is free on orders above ₹{deal.min}.</p>;
   // A free dish counts on its own, so the rest of the food has to reach the minimum.
   const short = deal.min - bill.subtotal + (free ? bill.lines.find((line) => line.id === deal.dish_id)?.price ?? 0 : 0);
-  return short > 0 && <p className="deal-hint">Add ₹{short} more to get {free ? `${deal.dish} free` : deal.text.replace(/ above ₹\d+$/, '')}.</p>;
+  return short > 0 && <p className="deal-hint">Add ₹{short} more to get {free ? `${deal.dish} free` : deal.text.replace(/ above ₹\d+/, '').replace(/, [^,]*$/, (hours) => (deal.from ? '' : hours))}.</p>;
 }
 
 /** Dishes that go with the cart, from menu sections it does not have yet. */

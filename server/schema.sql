@@ -762,3 +762,7 @@ CREATE TABLE IF NOT EXISTS favourite_dishes (
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, menu_item_id)
 );
+
+-- A deal can run only in a restaurant's quiet hours, in India time. Both NULL means all day.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_from TIME;
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_until TIME;
