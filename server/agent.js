@@ -11,6 +11,7 @@ import { isId, text } from './input.js';
 import { todaysIncentives } from './incentives.js';
 import { bookShift, cancelShift, onShift, shiftNow, shiftsFor } from './shifts.js';
 import { notifyAccount, notifyChange, notifyUser } from './live.js';
+import { kitchenPeople } from './notify.js';
 import { ACTIVE, COD_REFUSAL_LIMIT, ITEMS, MAX_CODE_ATTEMPTS, OFFERABLE, addEvent, cancelOrder, completeDelivery, lockAgent, lockOrder } from './order-actions.js';
 import { agentEarning } from './pricing.js';
 import { askForHelp, cancelHelp, openAlert } from './alerts.js';
@@ -37,7 +38,7 @@ agentRoutes.get('/', async (req, res) => {
   const [agent, delivery, history, earnings, incentives] = await Promise.all([
     query(`SELECT is_online, lat, lng, CASE WHEN break_until > now() THEN break_until END AS break_until, ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash, ${onShift('users.id', '$2')} AS on_shift FROM users WHERE id = $1`, [me, shift?.key ?? null]),
     query(
-      `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by,
+      `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by, o.agent_arrived_at,
          o.code_attempts >= $3 AS code_locked, o.waiting_since + make_interval(mins => $4) AS can_return_at, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          c.name AS customer_name, c.phone AS customer_phone, ${ITEMS}, ${unreadBy('agent')}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
@@ -263,6 +264,22 @@ async function lockMyDelivery(db, orderId, agentId, status, message) {
   if (order.status !== status) throw new HttpError(409, message);
   return order;
 }
+
+/** The agent is at the restaurant: the kitchen is told once, and the wait until pickup is counted. */
+agentRoutes.post('/orders/:id/arrived', async (req, res) => {
+  const order = await transaction(async (db) => {
+    const found = await lockOrder(db, req.params.id);
+    if (found.agent_id !== req.user.id) throw new HttpError(404, 'This is not your delivery. It may have been given to someone else.');
+    if (!['confirmed', 'preparing', 'ready'].includes(found.status)) throw new HttpError(409, 'You can only say you are at the restaurant before picking up.');
+    if (!found.agent_arrived_at) await db.query('UPDATE orders SET agent_arrived_at = now() WHERE id = $1', [found.id]);
+    return found;
+  });
+  if (!order.agent_arrived_at) {
+    for (const id of await kitchenPeople(order.restaurant_id)) notifyUser(id, { title: `${req.user.name} is here for order #${order.id}`, body: 'The delivery agent is waiting at the counter.', url: '/kitchen' });
+  }
+  notifyChange(order.customer_id);
+  res.status(204).end();
+});
 
 agentRoutes.post('/orders/:id/pickup', async (req, res) => {
   const customerId = await transaction(async (db) => {

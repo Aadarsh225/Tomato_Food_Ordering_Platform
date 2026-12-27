@@ -51,7 +51,7 @@ kitchenRoutes.get('/', async (req, res) => {
     query(
       `SELECT o.id, o.status, o.note, o.subtotal, o.created_at, o.ready_by, o.scheduled_for, o.starts_at, o.pickup, o.no_cutlery,
          CASE WHEN o.pickup AND o.payment_status <> 'paid' THEN o.total END AS collect, coalesce(o.starts_at <= now(), TRUE) AS is_due, split_part(c.name, ' ', 1) AS customer_name,
-         a.name AS agent_name, a.phone AS agent_phone, ${ITEMS}
+         a.name AS agent_name, a.phone AS agent_phone, o.agent_arrived_at, ${ITEMS}
        FROM orders o JOIN users c ON c.id = o.customer_id LEFT JOIN users a ON a.id = o.agent_id
        WHERE o.restaurant_id = $1 AND o.status = ANY($2) ORDER BY coalesce(o.starts_at, o.created_at), o.id`,
       [req.restaurant.id, KITCHEN],

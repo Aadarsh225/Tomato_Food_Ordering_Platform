@@ -978,3 +978,5 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .help-ratings { margin-block: .5rem 1rem; }
 .help-ratings summary { cursor: pointer; font-weight: 600; padding-block: .4rem; }
 .rated-help { color: var(--muted); }
+.agent-waiting { font-weight: 600; color: var(--warn); }
+.arrived-note { color: var(--muted); }

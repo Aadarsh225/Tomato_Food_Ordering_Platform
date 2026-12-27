@@ -819,3 +819,8 @@ ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS closed_by INTEGER REFERENC
   ADD COLUMN IF NOT EXISTS help_rating INTEGER CHECK (help_rating BETWEEN 1 AND 5),
   ADD COLUMN IF NOT EXISTS help_comment TEXT,
   ADD COLUMN IF NOT EXISTS rated_at TIMESTAMPTZ;
+
+-- When the delivery agent said they were at the restaurant, so the kitchen knows they are waiting and slow handovers show up.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS agent_arrived_at TIMESTAMPTZ;
+ALTER TABLE restaurant_warning_dismissals DROP CONSTRAINT IF EXISTS restaurant_warning_dismissals_kind_check;
+ALTER TABLE restaurant_warning_dismissals ADD CONSTRAINT restaurant_warning_dismissals_kind_check CHECK (kind IN ('rejected', 'ran_out', 'complaints', 'agents_waited'));

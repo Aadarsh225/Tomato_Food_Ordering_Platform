@@ -157,6 +157,9 @@ export default function Delivery({ delivery: d, busy, act }) {
       <Chat key={`chat ${d.id}`} orderId={d.id} name={d.customer_name} unread={d.unread} />
       {d.tracking && <Guide key={d.id} delivery={d} />}
       {['confirmed', 'preparing'].includes(d.status) && <p role="status">The kitchen is still working on this order. {d.ready_by ? `The food should be ready around ${clock(d.ready_by)}.` : 'You can pick it up once it is ready.'}</p>}
+      {!pickedUp && (d.agent_arrived_at
+        ? <p className="arrived-note">You told the kitchen you are here at {clock(d.agent_arrived_at)}.</p>
+        : <button className="button secondary" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/arrived`)}>I'm at the restaurant</button>)}
       {d.status === 'ready' && <button className="button" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/pickup`)}>I have picked it up</button>}
       {pickedUp && <p className="collect">{paymentText(d)}</p>}
       {pickedUp && leaveAtDoor(d) && <DoorPhoto delivery={d} busy={busy} act={act} />}

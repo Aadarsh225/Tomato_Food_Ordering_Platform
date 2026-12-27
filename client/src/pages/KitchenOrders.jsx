@@ -116,6 +116,7 @@ function Order({ order: o, reasons, now, reload, onPrint }) {
       {error && <p className="error" role="alert">{error}</p>}
       {isNew && <NewOrderActions order={o} reasons={reasons} busy={busy} act={act} />}
       {!isNew && !o.pickup && <p>{o.agent_name ? `${o.agent_name} will collect this order.` : 'Finding a delivery agent.'}</p>}
+      {o.agent_arrived_at && o.status !== 'picked_up' && <p className="agent-waiting">{o.agent_name} is waiting at the counter, since {clock(o.agent_arrived_at)}.</p>}
       {o.pickup && o.status === 'ready' && (
         <form className="row actions" onSubmit={(e) => { e.preventDefault(); act('collected', { code: new FormData(e.currentTarget).get('code') }); }}>
           <input name="code" required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} aria-label={`Pickup code for order ${o.id}`} placeholder="Customer's code" />
