@@ -95,6 +95,7 @@ export function startDispatch() {
     try { await checkPapers(goOffline); } catch (err) { console.error('Could not check agents\' documents:', err.message); }
     try { await tellOpenAlerts(); } catch (err) { console.error('Could not tell customers a restaurant opened:', err.message); }
     try { await remindToRate(); } catch (err) { console.error('Could not send rating reminders:', err.message); }
+    try { await (await import('./day-summary.js')).sendDaySummary(); } catch (err) { console.error('Could not send the day summary:', err.message); }
     try { await sendNotifications(); } catch (err) { console.error('Could not send notifications:', err.message); }
     setTimeout(check, CHECK_EVERY_MS).unref();
   };

@@ -766,3 +766,6 @@ CREATE TABLE IF NOT EXISTS favourite_dishes (
 -- A deal can run only in a restaurant's quiet hours, in India time. Both NULL means all day.
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_from TIME;
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_until TIME;
+
+-- The last India day admins were told about, so each day's summary goes out once.
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS day_summary_for DATE NOT NULL DEFAULT ((now() AT TIME ZONE 'Asia/Kolkata')::date - 1);

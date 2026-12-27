@@ -949,3 +949,6 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .favourite.dish-heart { width: 32px; height: 32px; }
 .favourite-dishes { margin-bottom: 2rem; }
 .favourite-dishes > ul { padding: 0; list-style: none; }
+
+/* Notifications wrap, though the header's own links stay on one line. */
+.topbar .inbox-panel a { white-space: normal; overflow-wrap: anywhere; }
