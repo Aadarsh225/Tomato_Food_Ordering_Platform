@@ -10,6 +10,7 @@ const ACTIONS = [
   [/^\/orders\/(\d+)\/items\/\d+\/ran-out$/, (m) => `Told the customer a dish ran out in order #${m[1]}`],
   [/^\/orders\/(\d+)\/ready$/, (m) => `Marked order #${m[1]} ready`],
   [/^\/orders\/(\d+)\/collected$/, (m) => `Handed over takeaway order #${m[1]}`],
+  [/^\/orders\/(\d+)\/notes$/, (m, body) => `Sent a note about order #${m[1]}: ${body.text}`],
   [/^\/bookings\/(\d+)\/(confirm|decline)$/, (m) => `${m[2] === 'confirm' ? 'Confirmed' : 'Declined'} table booking #${m[1]}`],
   [/^\/items\/(\d+)$/, (m, body) => `Marked {dish} ${body.is_available ? 'available' : 'sold out'}`],
   [/^\/busy$/, (m, body) => (body.minutes ? `Set busy: ${body.minutes} extra minutes for an hour` : 'Back to the normal delivery time')],

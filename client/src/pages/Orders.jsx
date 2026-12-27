@@ -290,6 +290,12 @@ export function OrderDetails() {
               <ReviewBody review={o.review} from={o.restaurant_name} />
             </div>
           )}
+          {o.kitchen_notes.length > 0 && (
+            <div className="kitchen-notes">
+              <h2>From {o.restaurant_name}</h2>
+              <ul>{o.kitchen_notes.map((n) => <li key={n.at}>{n.text} <small>{clock(n.at)}</small></li>)}</ul>
+            </div>
+          )}
           <dl className="details">
             <dt>Order</dt><dd>#{o.id}, {formatTime(o.created_at)}</dd>
             {o.scheduled_for && <><dt>Booked for</dt><dd>{formatSlot(o.scheduled_for)}</dd></>}

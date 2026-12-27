@@ -112,6 +112,17 @@ function Order({ order: o, reasons, now, reload, onPrint }) {
       </ul>
       {o.no_cutlery && <p className="note">No cutlery, please</p>}
       {o.note && <p className="note">Note: {o.note}</p>}
+      {o.kitchen_notes.map((n) => <p key={n.at} className="sent-note">You told {o.customer_name}: {n.text}</p>)}
+      {o.kitchen_notes.length < 3 && (
+        // The key closes and clears the form once a note is sent.
+        <details key={o.kitchen_notes.length} className="note-form">
+          <summary>Send {o.customer_name} a note</summary>
+          <form className="row actions" onSubmit={(e) => { e.preventDefault(); act('notes', { text: new FormData(e.currentTarget).get('text') }); }}>
+            <input name="text" required minLength={3} maxLength={200} aria-label={`Note to ${o.customer_name} about order ${o.id}`} placeholder="Out of Coke, sending Sprite instead" />
+            <button className="button secondary" disabled={busy}>Send</button>
+          </form>
+        </details>
+      )}
       {!isNew && <button className="link" aria-label={`Print ticket for order ${o.id}`} onClick={() => onPrint(o.id)}>Print ticket</button>}
       {error && <p className="error" role="alert">{error}</p>}
       {isNew && <NewOrderActions order={o} reasons={reasons} busy={busy} act={act} />}

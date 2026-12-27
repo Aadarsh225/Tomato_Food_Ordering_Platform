@@ -980,3 +980,9 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .rated-help { color: var(--muted); }
 .agent-waiting { font-weight: 600; color: var(--warn); }
 .arrived-note { color: var(--muted); }
+.sent-note { color: var(--muted); font-size: .9rem; }
+.note-form summary { cursor: pointer; font-size: .9rem; padding-block: .3rem; }
+.note-form input { flex: 1; min-width: 0; padding: .5rem .7rem; border: 1px solid var(--edge); border-radius: 10px; }
+.kitchen-notes { margin-block: 1rem; padding: .9rem 1rem; border-radius: 12px; background: var(--soft); }
+.kitchen-notes h2 { font-size: 1rem; margin: 0 0 .4rem; }
+.kitchen-notes ul { margin: 0; padding-left: 1.1rem; }

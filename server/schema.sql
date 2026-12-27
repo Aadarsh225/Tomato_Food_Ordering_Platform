@@ -824,3 +824,13 @@ ALTER TABLE support_requests ADD COLUMN IF NOT EXISTS closed_by INTEGER REFERENC
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS agent_arrived_at TIMESTAMPTZ;
 ALTER TABLE restaurant_warning_dismissals DROP CONSTRAINT IF EXISTS restaurant_warning_dismissals_kind_check;
 ALTER TABLE restaurant_warning_dismissals ADD CONSTRAINT restaurant_warning_dismissals_kind_check CHECK (kind IN ('rejected', 'ran_out', 'complaints', 'agents_waited'));
+
+-- Short notes a restaurant sends a customer about an order on its way, such as a swapped drink.
+CREATE TABLE IF NOT EXISTS kitchen_notes (
+  id         SERIAL PRIMARY KEY,
+  order_id   INTEGER NOT NULL REFERENCES orders ON DELETE CASCADE,
+  text       TEXT NOT NULL,
+  sent_by    INTEGER REFERENCES users ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS kitchen_notes_order_idx ON kitchen_notes (order_id);

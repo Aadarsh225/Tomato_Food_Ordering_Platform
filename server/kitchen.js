@@ -11,7 +11,7 @@ import { HttpError } from './errors.js';
 import { isId, readInt, readText, text } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
 import { MENU_COLUMNS, SPECIAL_ID, addCombo, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
-import { ITEMS, KITCHEN_MESSAGES, MAX_CODE_ATTEMPTS, REJECT_REASONS, addEvent, cancelOrder, completeDelivery, lockOrder, requireDue } from './order-actions.js';
+import { ITEMS, KITCHEN_MESSAGES, KITCHEN_NOTES, MAX_CODE_ATTEMPTS, REJECT_REASONS, addEvent, cancelOrder, completeDelivery, lockOrder, requireDue } from './order-actions.js';
 import { COMMISSION_PERCENT } from './pricing.js';
 import { reviewsOf } from './reviews.js';
 import { HOURS, OPEN_NOW, PAUSED_UNTIL, readHours } from './schedule.js';
@@ -51,7 +51,7 @@ kitchenRoutes.get('/', async (req, res) => {
     query(
       `SELECT o.id, o.status, o.note, o.subtotal, o.created_at, o.ready_by, o.scheduled_for, o.starts_at, o.pickup, o.no_cutlery,
          CASE WHEN o.pickup AND o.payment_status <> 'paid' THEN o.total END AS collect, coalesce(o.starts_at <= now(), TRUE) AS is_due, split_part(c.name, ' ', 1) AS customer_name,
-         a.name AS agent_name, a.phone AS agent_phone, o.agent_arrived_at, ${ITEMS}
+         a.name AS agent_name, a.phone AS agent_phone, o.agent_arrived_at, ${KITCHEN_NOTES}, ${ITEMS}
        FROM orders o JOIN users c ON c.id = o.customer_id LEFT JOIN users a ON a.id = o.agent_id
        WHERE o.restaurant_id = $1 AND o.status = ANY($2) ORDER BY coalesce(o.starts_at, o.created_at), o.id`,
       [req.restaurant.id, KITCHEN],
@@ -224,6 +224,19 @@ async function changeOrder(req, res, stages, change) {
   res.status(204).end();
   return customerId;
 }
+
+export const MAX_KITCHEN_NOTES = 3;
+
+/** A short note to the customer while the order is on its way, up to 3 an order. Staff may send them too. */
+kitchenRoutes.post('/orders/:id/notes', async (req, res) => {
+  const text = readText(req.body?.text, 'a note', 3, 200);
+  const customerId = await changeOrder(req, res, ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'], async (db, order) => {
+    const { rows: [{ sent }] } = await db.query('SELECT count(*)::int AS sent FROM kitchen_notes WHERE order_id = $1', [order.id]);
+    if (sent >= MAX_KITCHEN_NOTES) throw new HttpError(409, `You can send up to ${MAX_KITCHEN_NOTES} notes about an order. Call the customer if you need to say more.`);
+    await db.query('INSERT INTO kitchen_notes (order_id, text, sent_by) VALUES ($1, $2, $3)', [order.id, text, req.user.id]);
+  });
+  notifyUser(customerId, { title: `A note from ${req.restaurant.name} about order #${req.params.id}`, body: text, url: `/orders/${req.params.id}` });
+});
 
 /** Starts cooking. An admin may already have confirmed the order. */
 kitchenRoutes.post('/orders/:id/accept', async (req, res) => {

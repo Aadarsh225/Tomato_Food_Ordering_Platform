@@ -9,7 +9,7 @@ import { linkGroupOrder, tellGroupItWasOrdered } from './groups.js';
 import { notifyChange, notifyUser } from './live.js';
 import { refusePausedCity } from './city-pauses.js';
 import { receiveCustomerPhoto } from './menu.js';
-import { COD_REFUSAL_LIMIT, ITEMS, LATE_CREDIT, addEvent, cancelOrder, lockOrder, removeRanOut } from './order-actions.js';
+import { COD_REFUSAL_LIMIT, ITEMS, KITCHEN_NOTES, LATE_CREDIT, addEvent, cancelOrder, lockOrder, removeRanOut } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
 import { MAX_TIP, availableDishes, priceCart, priceItem, readItems } from './pricing.js';
 import { orderToRate, requireRateable, saveReview } from './reviews.js';
@@ -175,7 +175,7 @@ const orderSelect = `
     a.name AS agent_name, a.vehicle AS agent_vehicle, CASE WHEN o.status NOT IN ('delivered', 'cancelled') THEN a.phone END AS agent_phone, o.delivered_at,
     CASE WHEN o.status = 'delivered' THEN o.door_photo END AS door_photo,
     o.status = 'picked_up' AND EXISTS (SELECT 1 FROM orders f WHERE f.id = o.trip_after AND f.status = 'picked_up') AS stop_before, o.trip_extra_km,
-    ${ITEMS}, ${unreadBy('customer')},
+    ${ITEMS}, ${unreadBy('customer')}, ${KITCHEN_NOTES},
     (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment, 'photos', v.photos, 'reply', v.reply)
      FROM reviews v WHERE v.order_id = o.id) AS review
   FROM orders o JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users a ON a.id = o.agent_id
