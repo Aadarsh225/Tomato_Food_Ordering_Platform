@@ -12,6 +12,7 @@ import { DOCUMENT_SUMMARY, adminDocumentRoutes, requirePapers } from './document
 import { adminLogRoutes, logAdminChanges } from './admin-log.js';
 import { requireRole } from './auth.js';
 import { supportMayUse, teamRoutes } from './team.js';
+import { adminAnnouncementRoutes } from './announcements.js';
 import { query, transaction } from './db.js';
 import { HttpError } from './errors.js';
 import { adminApplicationRoutes } from './partners.js';
@@ -36,6 +37,7 @@ adminRoutes.use('/reports', adminReportRoutes);
 adminRoutes.use('/payouts', adminPayoutRoutes);
 adminRoutes.use('/sponsored', adminSponsorRoutes);
 adminRoutes.use('/banners', adminBannerRoutes);
+adminRoutes.use('/announcements', adminAnnouncementRoutes);
 adminRoutes.use('/support', adminSupportRoutes);
 adminRoutes.use('/applications', adminApplicationRoutes);
 adminRoutes.use('/restaurants/:id/login', restaurantLoginRoutes);

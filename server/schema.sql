@@ -769,3 +769,14 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS deal_until TIME;
 
 -- The last India day admins were told about, so each day's summary goes out once.
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS day_summary_for DATE NOT NULL DEFAULT ((now() AT TIME ZONE 'Asia/Kolkata')::date - 1);
+
+-- Messages an admin sends to every active delivery agent or every restaurant login, through the notification bell.
+CREATE TABLE IF NOT EXISTS announcements (
+  id         SERIAL PRIMARY KEY,
+  audience   TEXT NOT NULL CHECK (audience IN ('agents', 'restaurants')),
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  recipients INTEGER NOT NULL,
+  sent_by    INTEGER REFERENCES users ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
