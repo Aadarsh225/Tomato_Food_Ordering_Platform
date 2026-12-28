@@ -13,6 +13,13 @@ export async function tellAdmins(note) {
   for (const admin of rows) notifyUser(admin.id, note);
 }
 
+/** Tells the customers who saved a dish that it got cheaper. Call after saveDish, with what it returned. */
+export function tellPriceDrop(drop) {
+  for (const id of drop?.fans ?? []) {
+    notifyUser(id, { title: `${drop.name} is now ₹${drop.now}`, body: `It was ₹${drop.was} at ${drop.restaurant}. You saved it as a favourite dish.`, url: `/restaurants/${drop.restaurantId}` });
+  }
+}
+
 /** The owner and active staff of a restaurant, to tell about orders and bookings. */
 export async function kitchenPeople(restaurantId) {
   const { rows } = await query(

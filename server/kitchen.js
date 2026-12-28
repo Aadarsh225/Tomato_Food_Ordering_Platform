@@ -11,6 +11,7 @@ import { HttpError } from './errors.js';
 import { isId, readInt, readText, text } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
 import { MENU_COLUMNS, SPECIAL_ID, addCombo, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
+import { tellPriceDrop } from './notify.js';
 import { ITEMS, KITCHEN_MESSAGES, KITCHEN_NOTES, MAX_CODE_ATTEMPTS, REJECT_REASONS, addEvent, cancelOrder, completeDelivery, lockOrder, requireDue } from './order-actions.js';
 import { COMMISSION_PERCENT } from './pricing.js';
 import { reviewsOf } from './reviews.js';
@@ -387,7 +388,7 @@ kitchenRoutes.post('/menu/import', async (req, res) => res.json(await importMenu
 kitchenRoutes.post('/combos', async (req, res) => res.status(201).json(await addCombo(req.restaurant.id, req.body)));
 
 kitchenRoutes.put('/items/:id', async (req, res) => {
-  await saveDish(req.params.id, req.body, req.restaurant.id);
+  tellPriceDrop(await saveDish(req.params.id, req.body, req.restaurant.id));
   res.status(204).end();
 });
 

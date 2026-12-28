@@ -2,6 +2,7 @@ import { EyeOff, Heart } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 import { useAuth } from './auth.jsx';
+import { useLiveReload } from './live.jsx';
 
 /** The customer's favourite restaurants. `ids` is null for everyone else and until loaded. */
 export function useFavourites() {
@@ -48,6 +49,8 @@ export function useFavouriteDishes() {
     setDishes(null);
     if (isCustomer) load();
   }, [isCustomer, user?.id, load]);
+  // A price cut on a saved dish comes as a note, so the shelf shows the new price.
+  useLiveReload(() => { if (isCustomer) load(); });
 
   async function toggle(id) {
     setError('');

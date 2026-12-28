@@ -5,6 +5,7 @@ import { readPin } from './geo.js';
 import { isId, readInt, readText } from './input.js';
 import { readHours } from './schedule.js';
 import { importMenu } from './menu-import.js';
+import { tellPriceDrop } from './notify.js';
 import { addDish, flag, isPhoto, lockRestaurant, priceChanges, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { reviewsOf } from './reviews.js';
 
@@ -100,7 +101,7 @@ adminCatalogRoutes.post('/restaurants/:id/items', async (req, res) => res.status
 adminCatalogRoutes.post('/restaurants/:id/menu/import', async (req, res) => res.json(await importMenu(req.params.id, req.body?.csv, req.body?.save === true)));
 
 adminCatalogRoutes.put('/items/:id', async (req, res) => {
-  await saveDish(req.params.id, req.body);
+  tellPriceDrop(await saveDish(req.params.id, req.body));
   res.status(204).end();
 });
 

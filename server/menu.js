@@ -59,7 +59,7 @@ export const flag = (value, label) => {
 
 /** Locks a restaurant so its pure-veg setting and menu cannot disagree after simultaneous edits. */
 export async function lockRestaurant(db, id) {
-  const { rows } = await db.query('SELECT id, pure_veg FROM restaurants WHERE id = $1 FOR UPDATE', [id]);
+  const { rows } = await db.query('SELECT id, name, pure_veg FROM restaurants WHERE id = $1 FOR UPDATE', [id]);
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
   return rows[0];
 }
@@ -184,6 +184,7 @@ export const addDish = (restaurantId, body) => transaction(async (db) => {
   return rows[0];
 });
 
+/** Saves a dish. Returns a price cut its fans should hear about, for tellPriceDrop, or null. */
 export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
   if (!isId(id)) throw dishNotFound();
   const { rows: [item] } = await db.query('SELECT restaurant_id, combo_of FROM menu_items WHERE id = $1', [id]);
@@ -198,9 +199,17 @@ export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
     [...values, id],
   );
   await saveSpice(db, id, body);
-  if (values[3] !== oldPrice) {
-    await db.query('INSERT INTO price_changes (menu_item_id, restaurant_id, old_price, new_price) VALUES ($1, $2, $3, $4)', [id, item.restaurant_id, oldPrice, values[3]]);
-  }
+  if (values[3] === oldPrice) return null;
+  // Read before this change is logged: only the first cut in a day is told, so a price going up and down does not spam.
+  const { rowCount: cutToday } = await db.query("SELECT 1 FROM price_changes WHERE menu_item_id = $1 AND new_price < old_price AND changed_at > now() - interval '1 day'", [id]);
+  await db.query('INSERT INTO price_changes (menu_item_id, restaurant_id, old_price, new_price) VALUES ($1, $2, $3, $4)', [id, item.restaurant_id, oldPrice, values[3]]);
+  if (values[3] > oldPrice || cutToday) return null;
+  const { rows: fans } = await db.query(
+    `SELECT f.user_id FROM favourite_dishes f JOIN users u ON u.id = f.user_id
+     WHERE f.menu_item_id = $1 AND u.status = 'active' AND NOT EXISTS (SELECT 1 FROM hidden_restaurants h WHERE h.user_id = f.user_id AND h.restaurant_id = $2)`,
+    [id, item.restaurant_id],
+  );
+  return { fans: fans.map((f) => f.user_id), name: values[1], restaurantId: item.restaurant_id, restaurant: restaurant.name, was: oldPrice, now: values[3] };
 });
 
 /** A restaurant's latest price changes, newest first. */

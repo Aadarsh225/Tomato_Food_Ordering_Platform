@@ -951,7 +951,7 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .favourite-dishes > ul { padding: 0; list-style: none; }
 
 /* Notifications wrap, though the header's own links stay on one line. */
-.topbar .inbox-panel a { white-space: normal; overflow-wrap: anywhere; }
+.topbar nav .inbox-panel li a { white-space: normal; overflow-wrap: anywhere; }
 .your-year { max-width: 620px; margin-top: 2rem; }
 .your-year .stats { margin-bottom: 1rem; }
 .pause-notice { display: flex; gap: .7rem; align-items: start; margin-block: 1rem; padding: .9rem 1rem; border-radius: 12px; background: var(--soft); }

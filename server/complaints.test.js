@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { before, test } from 'node:test';
 import { browser, pool } from './test-app.js';
+import { notificationsSaved } from './live.js';
 
 const admin = browser(), customer = browser(), owner = browser(), staff = browser(), otherOwner = browser();
 let customerId, restaurantId;
@@ -39,6 +40,7 @@ test('the restaurant sees complaints about its dishes and answers them for suppo
   const late = await delivered();
   assert.equal((await customer('POST', `/support/${late.orderId}`, { problem: 'late', details: 'It came an hour late.' })).status, 204);
 
+  await notificationsSaved();
   const inbox = (await owner('GET', '/notifications')).data.items;
   assert.deepEqual(inbox.filter((n) => n.url === '/kitchen/complaints').map((n) => n.title), [`A customer reported a problem with order #${orderId}`], 'only the complaint about dishes');
 
