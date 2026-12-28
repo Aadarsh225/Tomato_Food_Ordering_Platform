@@ -183,6 +183,9 @@ export default function Delivery({ delivery: d, busy, act }) {
           </div>
         )
         : <p><button className="link" disabled={busy} onClick={() => act(`/agent/orders/${d.id}/not-answering`)}>Customer not answering</button></p>)}
+      {pickedUp && (d.pin_reported_at
+        ? <p className="arrived-note">You told {receiver.name.split(' ')[0]} the map pin is wrong.</p>
+        : <p><button className="link" disabled={busy} onClick={() => confirm(`Tell ${d.customer_name.split(' ')[0]} the map pin is in the wrong place?`) && act(`/agent/orders/${d.id}/wrong-pin`)}>Map pin is wrong</button></p>)}
       {pickedUp && d.payment_method === 'cod' && d.payment_status !== 'paid' && (
         <p><button className="link danger" disabled={busy}
           onClick={() => confirm(`Did ${receiver.name.split(' ')[0]} refuse to take or pay for the order? It will be cancelled.`) && act(`/agent/orders/${d.id}/refused`)}>Customer refused the order</button></p>

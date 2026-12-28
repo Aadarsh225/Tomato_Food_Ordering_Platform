@@ -42,7 +42,7 @@ export default function Addresses({ selectedId, preferredId, onSelect, onPinMove
   const savePin = (address) => run(async () => {
     if (!pin) throw new Error('Move the map to put the pin on your building.');
     await api(`/addresses/${address.id}/pin`, { method: 'PUT', body: pin });
-    setAddresses((list) => list.map((a) => (a.id === address.id ? { ...a, ...pin } : a)));
+    setAddresses((list) => list.map((a) => (a.id === address.id ? { ...a, ...pin, pin_reported_at: null } : a)));
     setMovingId(null);
     onPinMoved?.();
   });
@@ -74,7 +74,7 @@ export default function Addresses({ selectedId, preferredId, onSelect, onPinMove
           <li key={a.id} className={movingId === a.id ? 'moving' : undefined}>
             <label>
               {onSelect && <input type="radio" name="address" checked={selectedId === a.id} onChange={() => onSelect(a.id)} />}
-              <span><strong>{a.label}</strong><br />{a.line}, {a.area}{a.directions && <><br /><small>{a.directions}</small></>}{!hasPin(a) && <><br /><small>Not on the map yet</small></>}</span>
+              <span><strong>{a.label}</strong><br />{a.line}, {a.area}{a.directions && <><br /><small>{a.directions}</small></>}{!hasPin(a) && <><br /><small>Not on the map yet</small></>}{a.pin_reported_at && <><br /><small className="pin-warning">A delivery agent could not find you at this pin. Move it to your building.</small></>}</span>
             </label>
             {movingId !== a.id && <button className="link" aria-label={`${hasPin(a) ? 'Move' : 'Add'} pin for ${a.label} address, ${a.line}`} onClick={() => openPin(a)}>{hasPin(a) ? 'Move pin' : 'Add pin'}</button>}
             <button className="link" disabled={busy} aria-label={`Directions to ${a.label} address, ${a.line}`} onClick={() => editDirections(a)}>Directions</button>

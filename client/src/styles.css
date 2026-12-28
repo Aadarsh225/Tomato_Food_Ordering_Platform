@@ -987,3 +987,6 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .kitchen-notes h2 { font-size: 1rem; margin: 0 0 .4rem; }
 .kitchen-notes ul { margin: 0; padding-left: 1.1rem; }
 .gift-gold-note { color: var(--muted); }
+
+/* Day 116: wrong map pin */
+.options li .pin-warning { color: var(--danger); font-weight: 600; }

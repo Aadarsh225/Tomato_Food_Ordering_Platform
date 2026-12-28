@@ -843,3 +843,7 @@ ALTER TABLE gift_cards ADD CONSTRAINT gift_cards_amount_check CHECK ((amount BET
 -- Spice level: on a dish that allows it, the customer chooses mild, medium or hot. Null means as the kitchen makes it.
 ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS spice_levels BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE order_items ADD COLUMN IF NOT EXISTS spice TEXT CHECK (spice IN ('Mild', 'Medium', 'Hot'));
+
+-- Wrong map pin: the agent says the customer's pin is in the wrong place. The saved address keeps the warning until its pin moves.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pin_reported_at TIMESTAMPTZ;
+ALTER TABLE addresses ADD COLUMN IF NOT EXISTS pin_reported_at TIMESTAMPTZ;

@@ -38,7 +38,7 @@ agentRoutes.get('/', async (req, res) => {
   const [agent, delivery, history, earnings, incentives] = await Promise.all([
     query(`SELECT is_online, lat, lng, CASE WHEN break_until > now() THEN break_until END AS break_until, ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash, ${onShift('users.id', '$2')} AS on_shift FROM users WHERE id = $1`, [me, shift?.key ?? null]),
     query(
-      `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by, o.agent_arrived_at,
+      `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by, o.agent_arrived_at, o.pin_reported_at,
          o.code_attempts >= $3 AS code_locked, o.waiting_since + make_interval(mins => $4) AS can_return_at, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          c.name AS customer_name, c.phone AS customer_phone, ${ITEMS}, ${unreadBy('agent')}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
@@ -277,6 +277,29 @@ agentRoutes.post('/orders/:id/arrived', async (req, res) => {
   if (!order.agent_arrived_at) {
     for (const id of await kitchenPeople(order.restaurant_id)) notifyUser(id, { title: `${req.user.name} is here for order #${order.id}`, body: 'The delivery agent is waiting at the counter.', url: '/kitchen' });
   }
+  notifyChange(order.customer_id);
+  res.status(204).end();
+});
+
+/** The customer is told, and their saved address with this pin is flagged so they fix it for next time. */
+agentRoutes.post('/orders/:id/wrong-pin', async (req, res) => {
+  const order = await transaction(async (db) => {
+    const found = await lockOrder(db, req.params.id);
+    if (found.agent_id !== req.user.id) throw new HttpError(404, 'This is not your delivery. It may have been given to someone else.');
+    if (found.status !== 'picked_up') throw new HttpError(409, 'You can say the pin is wrong once you are on the way to the customer.');
+    if (found.pin_reported_at) throw new HttpError(409, 'You already told the customer.');
+    await db.query('UPDATE orders SET pin_reported_at = now() WHERE id = $1', [found.id]);
+    await db.query(
+      'UPDATE addresses SET pin_reported_at = now() WHERE user_id = $1 AND line = $2 AND area = $3 AND lat = $4 AND lng = $5',
+      [found.customer_id, found.address, found.area, found.lat, found.lng],
+    );
+    return found;
+  });
+  notifyUser(order.customer_id, {
+    title: 'Your delivery agent could not find you',
+    body: `${req.user.name} says the map pin for ${order.address} is in the wrong place. Call or chat with them, and move the pin in Account for next time.`,
+    url: '/account',
+  });
   notifyChange(order.customer_id);
   res.status(204).end();
 });

@@ -17,7 +17,7 @@ export const addressRoutes = Router();
 addressRoutes.use(requireRole('customer'));
 
 addressRoutes.get('/', async (req, res) => {
-  const { rows } = await query('SELECT id, label, line, area, directions, lat, lng FROM addresses WHERE user_id = $1 ORDER BY id', [req.user.id]);
+  const { rows } = await query('SELECT id, label, line, area, directions, lat, lng, pin_reported_at FROM addresses WHERE user_id = $1 ORDER BY id', [req.user.id]);
   res.json(rows);
 });
 
@@ -44,7 +44,7 @@ addressRoutes.post('/', async (req, res) => {
 addressRoutes.put('/:id/pin', async (req, res) => {
   const pin = readPin(req.body);
   const { rowCount } = isId(req.params.id)
-    ? await query('UPDATE addresses SET lat = $1, lng = $2 WHERE id = $3 AND user_id = $4', [...pin, req.params.id, req.user.id])
+    ? await query('UPDATE addresses SET lat = $1, lng = $2, pin_reported_at = NULL WHERE id = $3 AND user_id = $4', [...pin, req.params.id, req.user.id])
     : { rowCount: 0 };
   if (!rowCount) throw new HttpError(404, 'Address not found.');
   res.status(204).end();
