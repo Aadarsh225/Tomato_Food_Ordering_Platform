@@ -42,7 +42,7 @@ async function priceMembers(db, group) {
   return members.map((m) => {
     const lines = m.items.map((item) => {
       const line = priceItem(dishes.get(item.id), item);
-      return line ? { ...line, quantity: item.quantity } : { id: item.id, quantity: item.quantity, size: item.size, addons: item.addons, unavailable: true };
+      return line ? { ...line, quantity: item.quantity } : { id: item.id, quantity: item.quantity, size: item.size, addons: item.addons, spice: item.spice, unavailable: true };
     });
     return { ...m, lines, subtotal: lines.reduce((sum, l) => sum + (l.price ?? 0) * l.quantity, 0) };
   });

@@ -155,8 +155,8 @@ export async function placeOrder(customerId, body = {}, now = Date.now()) {
 
     for (const line of bill.lines) {
       await db.query(
-        'INSERT INTO order_items (order_id, menu_item_id, name, price, quantity, is_veg, size, addons, note, is_egg) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
-        [order.id, line.id, line.name, line.price, line.quantity, line.is_veg, line.size, line.addons, line.note, line.is_egg],
+        'INSERT INTO order_items (order_id, menu_item_id, name, price, quantity, is_veg, size, addons, note, is_egg, spice) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+        [order.id, line.id, line.name, line.price, line.quantity, line.is_veg, line.size, line.addons, line.note, line.is_egg, line.spice],
       );
     }
     if (bill.wallet_used) await addEntry(db, req.user.id, -bill.wallet_used, 'order', order.id);
@@ -220,14 +220,16 @@ orderRoutes.get('/:id/again', async (req, res) => {
     ? await query('SELECT r.id, r.name FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.id = $1 AND o.customer_id = $2', [req.params.id, req.user.id])
     : { rows: [] };
   if (!order) throw new HttpError(404, 'Order not found.');
-  const { rows: ordered } = await query('SELECT menu_item_id, name, size, addons, quantity, note, price FROM order_items WHERE order_id = $1 ORDER BY id', [req.params.id]);
+  const { rows: ordered } = await query('SELECT menu_item_id, name, size, addons, quantity, note, price, spice FROM order_items WHERE order_id = $1 ORDER BY id', [req.params.id]);
   const dishes = await availableDishes(pool, order.id, ordered.map((item) => item.menu_item_id).filter(Boolean));
   const items = [];
   const missing = [];
   // What costs more than it did then, so the customer is not surprised at checkout.
   const dearer = [];
   for (const past of ordered) {
-    const item = priceItem(dishes.get(past.menu_item_id), past);
+    const dish = dishes.get(past.menu_item_id);
+    // A spice level the kitchen no longer offers is dropped rather than losing the dish.
+    const item = priceItem(dish, { ...past, spice: dish?.spice_levels ? past.spice : null });
     if (item) items.push({ ...item, quantity: past.quantity });
     else missing.push(past.name);
     if (item && item.price > past.price) dearer.push({ name: past.name, was: past.price, now: item.price });

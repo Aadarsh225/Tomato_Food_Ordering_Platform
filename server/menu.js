@@ -93,7 +93,7 @@ export const MENU_COLUMNS = `id, category, name, description, price, image, ${CO
   (SELECT string_agg(p.name, ' + ' ORDER BY array_position(menu_items.combo_of, p.id)) ${PARTS}) AS combo_parts,
   (SELECT sum(p.price)::int ${PARTS}) AS combo_worth, ${PARTS_READY} AS parts_ready,
   to_char(served_from, 'HH24:MI') AS served_from, to_char(served_until, 'HH24:MI') AS served_until, ${SERVED_NOW} AS served_now,
-  daily_stock, ${STOCK_LEFT} AS stock_left`;
+  daily_stock, ${STOCK_LEFT} AS stock_left, spice_levels`;
 
 /** Tags a restaurant can give a dish. The last three say what it contains. */
 export const DISH_TAGS = ['spicy', 'healthy', 'nuts', 'dairy', 'gluten'];
@@ -147,6 +147,9 @@ export function readItem(body, restaurant) {
   ];
 }
 
+/** Whether customers choose how spicy. Kept apart from readItem, whose values the menu import also inserts. */
+const saveSpice = (db, id, body) => db.query('UPDATE menu_items SET spice_levels = $1 WHERE id = $2', [body.spice_levels === undefined ? false : flag(body.spice_levels, 'spice'), id]);
+
 const dishNotFound = () => new HttpError(404, 'Dish not found.');
 
 /** A combo: 2 to 4 different dishes of the restaurant, at one price below what they cost on their own. */
@@ -177,6 +180,7 @@ export const addDish = (restaurantId, body) => transaction(async (db) => {
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
     [...readItem(body, restaurant), restaurant.id],
   );
+  await saveSpice(db, rows[0].id, body);
   return rows[0];
 });
 
@@ -193,6 +197,7 @@ export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
        is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10, tags = $11, calories = $12, served_from = $13, served_until = $14, daily_stock = $15, is_egg = $16 WHERE id = $17`,
     [...values, id],
   );
+  await saveSpice(db, id, body);
   if (values[3] !== oldPrice) {
     await db.query('INSERT INTO price_changes (menu_item_id, restaurant_id, old_price, new_price) VALUES ($1, $2, $3, $4)', [id, item.restaurant_id, oldPrice, values[3]]);
   }

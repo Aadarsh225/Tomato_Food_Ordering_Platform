@@ -839,3 +839,7 @@ CREATE INDEX IF NOT EXISTS kitchen_notes_order_idx ON kitchen_notes (order_id);
 ALTER TABLE gift_cards ADD COLUMN IF NOT EXISTS gold_days INTEGER;
 ALTER TABLE gift_cards DROP CONSTRAINT IF EXISTS gift_cards_amount_check;
 ALTER TABLE gift_cards ADD CONSTRAINT gift_cards_amount_check CHECK ((amount BETWEEN 250 AND 5000) OR (gold_days IS NOT NULL AND amount > 0));
+
+-- Spice level: on a dish that allows it, the customer chooses mild, medium or hot. Null means as the kitchen makes it.
+ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS spice_levels BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS spice TEXT CHECK (spice IN ('Mild', 'Medium', 'Hot'));

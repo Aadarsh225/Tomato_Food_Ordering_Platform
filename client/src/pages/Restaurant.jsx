@@ -21,17 +21,18 @@ const TABS = { overview: 'Overview', menu: 'Menu', reviews: 'Reviews', photos: '
 /** "Ordered 25+ times" for a dish ordered at least 10 times in the last 30 days. */
 const orderedText = (n) => { const step = [500, 100, 50, 25, 10].find((s) => n >= s); return step && `Ordered ${step}+ times in the last 30 days`; };
 
-/** Asks for a size and add-ons before a dish goes into the cart. */
+/** Asks for a size, how spicy and add-ons before a dish goes into the cart. */
 function ChooseDish({ item, onAdd, onClose }) {
   const dialog = useRef(null);
   const [size, setSize] = useState(item.sizes[0] ?? null);
   const [addons, setAddons] = useState([]);
+  const [spice, setSpice] = useState(item.spice_levels ? 'Medium' : null);
   useEffect(() => { dialog.current.showModal(); }, []);
   const toggle = (addon) => setAddons(addons.includes(addon) ? addons.filter((a) => a !== addon) : [...addons, addon]);
   const price = (size?.price ?? item.price) + addons.reduce((sum, a) => sum + a.price, 0);
   const submit = (event) => {
     event.preventDefault();
-    onAdd({ ...item, price, size: size?.name ?? null, addons: addons.map((a) => a.name) });
+    onAdd({ ...item, price, size: size?.name ?? null, addons: addons.map((a) => a.name), spice });
     onClose();
   };
   return (
@@ -42,6 +43,12 @@ function ChooseDish({ item, onAdd, onClose }) {
           <fieldset>
             <legend>Size</legend>
             {item.sizes.map((s) => <label key={s.name}><input type="radio" name="size" checked={s === size} onChange={() => setSize(s)} /><span className="grow">{s.name}</span>₹{s.price}</label>)}
+          </fieldset>
+        )}
+        {item.spice_levels && (
+          <fieldset>
+            <legend>How spicy?</legend>
+            {['Mild', 'Medium', 'Hot'].map((s) => <label key={s}><input type="radio" name="spice" checked={s === spice} onChange={() => setSpice(s)} /><span className="grow">{s}</span></label>)}
           </fieldset>
         )}
         {item.addons.length > 0 && (
@@ -64,7 +71,7 @@ export function MenuItem({ item, restaurant, from, favouriteDishes }) {
   const { cart, add, quantityOf } = useCart();
   const [choosing, setChoosing] = useState(false);
   const key = lineKey({ id: item.id });
-  const hasChoices = item.sizes.length > 0 || item.addons.length > 0;
+  const hasChoices = item.sizes.length > 0 || item.addons.length > 0 || item.spice_levels;
   const inCart = cart.items.reduce((sum, line) => sum + (line.id === item.id ? line.quantity : 0), 0);
   // Outside its hours, a restaurant still takes orders booked for later.
   // stock_left is null when the dish has no daily limit.

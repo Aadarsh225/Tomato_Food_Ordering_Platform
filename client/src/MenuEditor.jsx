@@ -35,7 +35,7 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
     const options = (what) => f.getAll(`${what}_name`).map((name, i) => ({ name, price: Number(f.getAll(`${what}_price`)[i]) }));
     run(() => onSave({
       name: f.get('name'), category: f.get('category'), description: f.get('description'), price: Number(f.get('price')), image: f.get('image') || null,
-      is_veg: pureVeg || f.get('diet') === 'veg', is_egg: !pureVeg && f.get('diet') === 'egg', is_bestseller: f.has('is_bestseller'), is_available: f.has('is_available'),
+      is_veg: pureVeg || f.get('diet') === 'veg', is_egg: !pureVeg && f.get('diet') === 'egg', is_bestseller: f.has('is_bestseller'), is_available: f.has('is_available'), spice_levels: f.has('spice_levels'),
       sizes: options('size'), addons: options('addon'), tags: f.getAll('tags'), calories: f.get('calories') ? Number(f.get('calories')) : null,
       served_from: f.get('served_from'), served_until: f.get('served_until'), daily_stock: f.get('daily_stock') ? Number(f.get('daily_stock')) : null,
     }));
@@ -72,6 +72,7 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
       </div>
       <Field label="Daily stock (optional)" name="daily_stock" type="number" min={1} max={10000} required={false} defaultValue={item?.daily_stock ?? ''} hint="How many you can make each day. The dish sells out by itself when they are gone, and starts again tomorrow." />
       <Checkbox label="Bestseller" name="is_bestseller" defaultChecked={item?.is_bestseller} />
+      <Checkbox label="Customers choose how spicy" name="spice_levels" defaultChecked={item?.spice_levels} />
       <Checkbox label="Available to order" name="is_available" defaultChecked={item?.is_available ?? true} />
       <PhotoInput uploadTo={uploadTo} initial={item?.image} onBusy={setUploading} />
       {error && <p className="error" role="alert">{error}</p>}
@@ -122,7 +123,7 @@ export default function MenuEditor({ restaurant: r, base, addTo, comboTo, import
               : (
                 <li key={item.id}>
                   {item.image ? <img src={item.image} alt="" width="640" height="480" loading="lazy" /> : <span className="no-photo">No photo</span>}
-                  <span className="grow">{item.id === r.special_id && <><strong className="special-tag">Today's special</strong><br /></>}<VegMark isVeg={item.is_veg} isEgg={item.is_egg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.combo_parts, item.combo_of && `worth ₹${item.combo_worth}`, item.combo_of && !item.parts_ready && 'hidden from customers while a dish in it is sold out, not served now, or has a daily stock', item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
+                  <span className="grow">{item.id === r.special_id && <><strong className="special-tag">Today's special</strong><br /></>}<VegMark isVeg={item.is_veg} isEgg={item.is_egg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.combo_parts, item.combo_of && `worth ₹${item.combo_worth}`, item.combo_of && !item.parts_ready && 'hidden from customers while a dish in it is sold out, not served now, or has a daily stock', item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', item.spice_levels && 'Mild / Medium / Hot', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
                   <span className="item-actions">
                     {canEdit && !item.combo_of && <button className="link" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item.id)}>Edit</button>}
                     {canEdit && specialTo && (item.id === r.special_id

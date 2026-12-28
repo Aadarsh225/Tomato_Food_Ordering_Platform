@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-All 113 days are complete. See the [README](README.md) to run the app.
+All 114 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -141,6 +141,7 @@ All 113 days are complete. See the [README](README.md) to run the app.
 | 111 | Agents waiting at the counter | The agent taps "I'm at the restaurant", the kitchen is told and sees since when they are waiting, and restaurants where agents often wait 10 minutes or more get a warning |
 | 112 | A note from the kitchen | While an order is on its way, the restaurant sends the customer up to 3 short notes, such as a swapped drink; the customer is told and sees them on the order |
 | 113 | Gift Tomato Gold | A gift card can carry 90 days of Tomato Gold instead of money; redeeming it extends the friend's Gold |
+| 114 | Spice level | On dishes the owner marks, the customer chooses mild, medium or hot; the kitchen, the order and Order again keep it |
 | Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included

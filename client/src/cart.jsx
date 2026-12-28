@@ -8,8 +8,8 @@ export const MAX_DISH_NOTE = 80;
 const emptyCart = { restaurantId: null, restaurantName: '', items: [], couponCode: '', groupToken: null };
 
 /** Tells cart lines apart: the same dish with other choices is a separate line. */
-export const lineKey = ({ id, size = null, addons = [] }) => JSON.stringify([id, size, [...addons].sort()]);
-export const choicesText = ({ size, addons = [] }) => [size, ...addons].filter(Boolean).join(', ');
+export const lineKey = ({ id, size = null, addons = [], spice = null }) => JSON.stringify([id, size, [...addons].sort(), spice]);
+export const choicesText = ({ size, addons = [], spice }) => [size, spice, ...addons].filter(Boolean).join(', ');
 
 const CartContext = createContext(null);
 export const useCart = () => use(CartContext);
@@ -52,8 +52,8 @@ export function CartProvider({ children }) {
   }
 
   /** Adds one of a dish. `price` includes its choices. */
-  function add(restaurant, { id, name, price, is_veg, is_egg = false, size = null, addons = [] }) {
-    const item = { id, name, price, is_veg, is_egg, size, addons, quantity: 1 };
+  function add(restaurant, { id, name, price, is_veg, is_egg = false, size = null, addons = [], spice = null }) {
+    const item = { id, name, price, is_veg, is_egg, size, addons, spice, quantity: 1 };
     const key = lineKey(item);
     const fresh = { ...emptyCart, restaurantId: restaurant.id, restaurantName: restaurant.name, items: [item] };
     if (!cart.items.length) setCart(fresh);
@@ -78,7 +78,7 @@ export function CartProvider({ children }) {
 
 export const toOrder = (cart) => ({
   restaurantId: cart.restaurantId,
-  items: cart.items.map(({ id, size, addons, quantity, note }) => ({ id, size, addons, quantity, note: note?.trim() || null })),
+  items: cart.items.map(({ id, size, addons, quantity, note, spice = null }) => ({ id, size, addons, quantity, note: note?.trim() || null, spice })),
   couponCode: cart.couponCode,
   groupToken: cart.groupToken ?? undefined,
 });
