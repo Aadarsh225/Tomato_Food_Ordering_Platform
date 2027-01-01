@@ -850,3 +850,6 @@ ALTER TABLE addresses ADD COLUMN IF NOT EXISTS pin_reported_at TIMESTAMPTZ;
 
 -- Monthly food budget: what the customer means to spend on Tomato each month, in India time. Null means none.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_budget INTEGER CHECK (monthly_budget BETWEEN 500 AND 100000);
+
+-- Agent compliments: with a 4 or 5 star delivery rating, the customer can say what went well.
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS agent_compliments TEXT[] NOT NULL DEFAULT '{}';

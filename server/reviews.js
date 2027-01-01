@@ -40,6 +40,9 @@ export async function requireRateable(order) {
   if (rowCount) throw new HttpError(409, 'You have already rated this order.');
 }
 
+/** What a customer can praise a delivery for, with a 4 or 5 star delivery rating. */
+export const COMPLIMENTS = ['polite', 'on_time', 'careful', 'extra_mile'];
+
 const isStars = (value) => Number.isInteger(value) && value >= 1 && value <= 5;
 
 export async function saveReview(db, order, body) {
@@ -48,14 +51,17 @@ export async function saveReview(db, order, body) {
   const comment = text(body?.comment);
   if (!isStars(rating)) throw new HttpError(400, 'Rate the food from 1 to 5 stars.');
   if (stars !== null && (!order.agent_id || !isStars(stars))) throw new HttpError(400, 'Rate the delivery from 1 to 5 stars.');
+  const { compliments = [] } = body;
+  if (!Array.isArray(compliments) || !compliments.every((c) => COMPLIMENTS.includes(c)) || new Set(compliments).size !== compliments.length) throw new HttpError(400, 'Choose the compliments again.');
+  if (compliments.length && !(stars >= 4)) throw new HttpError(400, 'Compliments go with a delivery rating of 4 or 5 stars.');
   if (comment.length > 500) throw new HttpError(400, 'Keep your review under 500 characters.');
   const photos = readPhotos(body.photos);
   if (!Array.isArray(dishes) || !dishes.every((d) => Number.isInteger(d?.id) && isStars(d.rating))) throw new HttpError(400, 'Rate each dish from 1 to 5 stars.');
   if (order.status !== 'delivered') throw new HttpError(409, 'You can rate an order after it is delivered.');
   const { rowCount } = await db.query(
-    `INSERT INTO reviews (order_id, restaurant_id, rating, agent_rating, comment, photos)
-     VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
-    [order.id, order.restaurant_id, rating, stars, comment, photos],
+    `INSERT INTO reviews (order_id, restaurant_id, rating, agent_rating, comment, photos, agent_compliments)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
+    [order.id, order.restaurant_id, rating, stars, comment, photos, COMPLIMENTS.filter((c) => compliments.includes(c))],
   );
   if (!rowCount) throw new HttpError(409, 'You have already rated this order.');
   // A dish that was not in the order, or has since left the menu, is ignored.
