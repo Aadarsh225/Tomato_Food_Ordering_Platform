@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../api.js';
-import { CallLink, clock, formatHour, formatSlot, hoursText, todayInIndia } from '../Bits.jsx';
+import { CallLink, clock, formatHour, formatSlot, hoursText, nth, todayInIndia } from '../Bits.jsx';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad, useNow } from '../hooks.js';
 
@@ -91,6 +91,7 @@ function Order({ order: o, reasons, now, reload, onPrint }) {
   return (
     <li className="job">
       <div className="job-head"><h3>#{o.id} for {o.customer_name}</h3><strong>₹{o.subtotal}</strong></div>
+      <p className={o.past_orders ? 'regular' : 'first-order'}>{o.past_orders ? `${nth(o.past_orders + 1)} order from ${o.customer_name}` : `${o.customer_name}'s first order from you`}</p>
       {o.pickup && <p className="booked">Takeaway: {o.customer_name} collects it here{o.collect ? `, and pays ₹${o.collect} at the counter` : ', already paid'}</p>}
       {o.scheduled_for && <p className="booked">Deliver at {formatSlot(o.scheduled_for)}</p>}
       {!o.is_due && <p>You can start it from {formatSlot(o.starts_at)}.</p>}
