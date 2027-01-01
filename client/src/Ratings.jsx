@@ -132,6 +132,7 @@ export function ReviewForm({ order, onSaved }) {
   const [photos, setPhotos] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [dishStars, setDishStars] = useState({});
+  const [photoDish, setPhotoDish] = useState({});
   // The same dish in two sizes is rated once. Dishes no longer on the menu have no ID.
   const dishes = [...new Map(order.items.filter((i) => i.dish_id).map((i) => [i.dish_id, i.dish]))];
   const [busy, setBusy] = useState(false);
@@ -142,7 +143,8 @@ export function ReviewForm({ order, onSaved }) {
     setBusy(true);
     setError('');
     try {
-      await api(`/orders/${order.id}/review`, { method: 'POST', body: { rating, agentRating: agentRating || null, compliments: agentRating >= 4 ? compliments : [], comment, photos, dishes: Object.entries(dishStars).map(([id, stars]) => ({ id: Number(id), rating: stars })) } });
+      await api(`/orders/${order.id}/review`, { method: 'POST', body: { rating, agentRating: agentRating || null, compliments: agentRating >= 4 ? compliments : [], comment, photos, dishes: Object.entries(dishStars).map(([id, stars]) => ({ id: Number(id), rating: stars })),
+        dishPhotos: photos.filter((p) => photoDish[p]).map((p) => ({ photo: p, id: Number(photoDish[p]) })) } });
       await onSaved();
     } catch (err) {
       setError(err.message);
@@ -173,6 +175,25 @@ export function ReviewForm({ order, onSaved }) {
         <small>Shown on the restaurant’s page with your first name.</small>
       </label>
       <PhotoPicker note="Anyone can see them." uploadTo={`/orders/${order.id}/photos`} photos={photos} setPhotos={setPhotos} onBusy={setUploading} />
+      {photos.length > 0 && dishes.length > 0 && (
+        <>
+        <p id="photo-dishes-note">Which dish is in each photo? (optional) It will show with that dish on the menu.</p>
+        <ul className="photo-dishes" aria-describedby="photo-dishes-note">
+          {photos.map((src, i) => (
+            <li key={src}>
+              <img src={src} alt="" width="48" height="48" />
+              <label className="field">
+                <span>Photo {i + 1} shows</span>
+                <select value={photoDish[src] ?? ''} onChange={(e) => setPhotoDish({ ...photoDish, [src]: e.target.value })}>
+                  <option value="">Not one dish</option>
+                  {dishes.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            </li>
+          ))}
+        </ul>
+        </>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button" disabled={busy || uploading || !rating}>Send rating</button>
     </form>

@@ -1030,3 +1030,7 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .pickup-rating { margin: .8rem 0; }
 .pickup-rating summary { cursor: pointer; font-weight: 600; }
 .pickup-rating .filters { margin: .4rem 0 .6rem; }
+.photo-dishes { list-style: none; padding: 0; margin: .5rem 0; }
+.photo-dishes li { display: flex; gap: .7rem; align-items: center; }
+.photo-dishes img { border-radius: 8px; object-fit: cover; flex: none; }
+.photo-dishes .field { flex: 1; min-width: 0; }
