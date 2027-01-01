@@ -78,7 +78,8 @@ export function Wallet() {
               </li>
             ))}
           </ul>
-          {w.entries.length === 50 && <p>Showing the latest 50.</p>}
+          {w.entries.length === 50 && <p>Showing the latest 50. The statement has them all.</p>}
+          {w.entries.length > 0 && <p><a href="/api/wallet/statement" download>Download statement</a> <small>(a spreadsheet file with every entry and your balance after each)</small></p>}
         </section>
       </div>
       {paying && <DemoPay amount={amount} what="Added to your Tomato wallet" onPay={add} onClose={() => setPaying(false)} />}
