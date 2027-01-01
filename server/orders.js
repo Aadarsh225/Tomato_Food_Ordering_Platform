@@ -266,11 +266,17 @@ orderRoutes.post('/:id/payment/confirm', async (req, res) => {
   res.status(204).end();
 });
 
+/** Why a customer may say they cancelled. Optional. */
+export const CANCEL_WHY = ['changed_mind', 'mistake', 'too_long', 'wrong_details'];
+
 orderRoutes.post('/:id/cancel', async (req, res) => {
+  const why = req.body?.why ?? null;
+  if (why !== null && !CANCEL_WHY.includes(why)) throw new HttpError(400, 'Choose a reason from the list.');
   await transaction(async (db) => {
     const order = await lockMyOrder(db, req);
     if (!['awaiting_payment', 'placed'].includes(order.status)) throw new HttpError(409, 'This order has been confirmed, so it can no longer be cancelled here.');
     await cancelOrder(db, order.id, 'Cancelled by the customer');
+    await db.query('UPDATE orders SET cancel_why = $1 WHERE id = $2', [why, order.id]);
   });
   notifyChange(req.user.id);
   res.status(204).end();

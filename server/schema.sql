@@ -894,3 +894,6 @@ CREATE INDEX IF NOT EXISTS dish_alerts_item ON dish_alerts (menu_item_id);
 
 -- Auto-accept: the owner lets every order be accepted at once, cooked in this many minutes. Null means the kitchen accepts each one.
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS auto_accept_minutes INTEGER CHECK (auto_accept_minutes BETWEEN 5 AND 90);
+
+-- Why a customer cancelled, if they said: changed_mind, mistake, too_long or wrong_details.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_why TEXT CHECK (cancel_why IN ('changed_mind', 'mistake', 'too_long', 'wrong_details'));
