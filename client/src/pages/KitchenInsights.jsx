@@ -11,14 +11,14 @@ function ratingTrend({ now, before }, days) {
   return `, ${now > before ? 'up' : 'down'} from ${before.toFixed(1)} the ${days} days before`;
 }
 
-/** How the restaurant is doing: sales by day, best dishes, busiest hours, ratings and returning customers. */
+/** How the restaurant is doing: sales by day, best dishes, busiest hours, ratings, pickups and returning customers. */
 export default function KitchenInsights() {
   const [days, setDays] = useState(7);
   const { data, error } = useLoad(`/kitchen/insights?days=${days}`);
   const sales = data?.daily.reduce((sum, d) => sum + d.sales, 0);
   const orders = data?.daily.reduce((sum, d) => sum + d.orders, 0);
   const busiest = data?.hours[0]?.orders;
-  const { ratings, customers } = data ?? {};
+  const { ratings, customers, pickup } = data ?? {};
   return (
     <>
       <Heading>Insights</Heading>
@@ -76,6 +76,16 @@ export default function KitchenInsights() {
                 : <>
                     <p>Lowest first. Customers see a dish's rating on the menu once 3 people have rated it.</p>
                     <ul className="lines">{data.dish_ratings.map((d) => <li key={d.id}><span className="grow">{d.name}<br /><small>{d.count} {d.count === 1 ? 'rating' : 'ratings'}</small></span><span className={d.rating < 3 ? 'amount danger' : 'amount'}>{d.rating.toFixed(1)} ★</span></li>)}</ul>
+                  </>}
+            </section>
+            <section>
+              <h2>Pickups</h2>
+              {pickup.count === 0
+                ? <p>No delivery agent rated a pickup in this period.</p>
+                : <>
+                    <p className="insight">Agents rated how ready and well packed your orders were {pickup.rating.toFixed(1)} ★, from {pickup.count} {pickup.count === 1 ? 'pickup' : 'pickups'}.</p>
+                    {pickup.kept_waiting > 0 && <p className="insight">Kept an agent waiting: {pickup.kept_waiting} {pickup.kept_waiting === 1 ? 'time' : 'times'}.</p>}
+                    {pickup.poor_packing > 0 && <p className="insight">Poorly packed: {pickup.poor_packing} {pickup.poor_packing === 1 ? 'time' : 'times'}.</p>}
                   </>}
             </section>
             <section>
