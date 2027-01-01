@@ -10,6 +10,7 @@ import { notifyOwnPages } from './live.js';
 import { razorpayIsSetUp } from './payments.js';
 import { GOLD } from './pricing.js';
 import { INVITE_REWARD, addEntry, lockCustomer, walletBalance } from './wallet.js';
+import { toCsv } from './csv.js';
 
 const MAX_BALANCE = 10_000;
 // A membership can be renewed only near its end, so a repeated click cannot charge twice.
@@ -34,6 +35,28 @@ walletRoutes.get('/', async (req, res) => {
     gold: { ...GOLD, until: user.gold_until, can_join: user.can_join, saved: saved.saved },
     invite: { code: user.invite_code, reward: INVITE_REWARD, ...invites },
   });
+});
+
+// The same words as the Wallet page uses for each kind of entry.
+const ENTRY_TEXT = {
+  added: 'Money added', order: 'Paid for an order', refund: 'Refund', support: 'Refund from support', gold: 'Tomato Gold',
+  welcome: 'Welcome reward', invite: 'A friend you invited ordered', gift_sent: 'Gift card you sent', gift: 'Gift card added', tip: 'Tip after delivery',
+  dining: 'Dining bill paid', late: 'Late delivery credit', split_sent: 'Your share of a group order', split: 'A friend paid their group order share',
+};
+const STATEMENT_COLUMNS = [['date', 'Date (India time)'], ['what', 'What'], ['order_id', 'Order'], ['amount', 'Amount (Rs)'], ['balance', 'Balance after (Rs)']];
+
+/** Every wallet entry, oldest first, with the balance after each, as a spreadsheet file. */
+walletRoutes.get('/statement', async (req, res) => {
+  const { rows } = await query(
+    `SELECT to_char(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI') AS date, kind, order_id, amount,
+            sum(amount) OVER (ORDER BY id)::int AS balance
+       FROM wallet_entries WHERE user_id = $1 ORDER BY id`,
+    [req.user.id],
+  );
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', 'attachment; filename="tomato-wallet-statement.csv"');
+  // The mark at the start makes Excel read the file as UTF-8.
+  res.send(`\uFEFF${toCsv(STATEMENT_COLUMNS, rows.map((r) => ({ ...r, what: ENTRY_TEXT[r.kind] ?? r.kind })))}\r\n`);
 });
 
 // shortcut: only demo payments can add money or buy Gold, add a Razorpay order here before going live.
