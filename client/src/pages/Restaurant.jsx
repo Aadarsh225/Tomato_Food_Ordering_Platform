@@ -96,6 +96,12 @@ export function MenuItem({ item, restaurant, from, favouriteDishes }) {
         {orderedText(item.ordered_recently) && <p className="ordered">{orderedText(item.ordered_recently)}</p>}
         <p>{item.description}</p>
         <DishNote tags={item.tags} calories={item.calories} />
+        {item.customer_photos?.length > 0 && (
+          <details className="dish-photos">
+            <summary>{t('Customer photos ({n})', { n: item.customer_photos.length })}</summary>
+            <ul>{item.customer_photos.map((src, i) => <li key={src}><a href={src} target="_blank" rel="noreferrer"><img src={src} alt={`${item.name}, customer photo ${i + 1}`} width="72" height="72" loading="lazy" /></a></li>)}</ul>
+          </details>
+        )}
         {avoid.length > 0 && <p className="allergy-warning"><TriangleAlert size={16} aria-hidden /> {t('Contains {list}, which you are allergic to', { list: avoid.map((a) => t(a)).join(', ') })}</p>}
         {!item.is_available && <strong>Sold out</strong>}
         {item.is_available && gone && <strong>{t('Sold out for today')}</strong>}
