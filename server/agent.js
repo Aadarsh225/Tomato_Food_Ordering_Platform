@@ -38,7 +38,7 @@ agentRoutes.get('/', async (req, res) => {
   const [agent, delivery, history, earnings, incentives] = await Promise.all([
     query(`SELECT is_online, lat, lng, CASE WHEN break_until > now() THEN break_until END AS break_until, ${agentRating('users.id')} AS rating, ${cashInHand('users.id')} AS cash, ${onShift('users.id', '$2')} AS on_shift FROM users WHERE id = $1`, [me, shift?.key ?? null]),
     query(
-      `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by, o.agent_arrived_at, o.pin_reported_at,
+      `SELECT o.id, o.status, o.address, o.area, o.directions, o.instructions, o.recipient_name, o.recipient_phone, o.lat, o.lng, o.note, o.payment_method, o.payment_status, o.total, o.agent_earning, o.tip, o.scheduled_for, o.distance_km, o.ready_by, o.agent_arrived_at, o.pin_reported_at, o.pickup_rating,
          o.code_attempts >= $3 AS code_locked, o.waiting_since + make_interval(mins => $4) AS can_return_at, r.name AS restaurant_name, r.area AS restaurant_area, r.lat AS restaurant_lat, r.lng AS restaurant_lng,
          c.name AS customer_name, c.phone AS customer_phone, ${ITEMS}, ${unreadBy('agent')}
        FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
@@ -311,6 +311,24 @@ agentRoutes.post('/orders/:id/wrong-pin', async (req, res) => {
     url: '/account',
   });
   notifyChange(order.customer_id);
+  res.status(204).end();
+});
+
+const PICKUP_PROBLEMS = ['kept_waiting', 'poor_packing'];
+
+/** How ready and well packed the order was, so the restaurant sees how agents find their counter. */
+agentRoutes.post('/orders/:id/pickup-rating', async (req, res) => {
+  const { rating, problems = [] } = req.body ?? {};
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HttpError(400, 'Choose from 1 to 5 stars.');
+  if (!Array.isArray(problems) || problems.some((p) => !PICKUP_PROBLEMS.includes(p))) throw new HttpError(400, 'Choose problems from the list.');
+  if (problems.length && rating > 3) throw new HttpError(400, 'Problems go with 3 stars or fewer.');
+  await transaction(async (db) => {
+    const found = await lockOrder(db, req.params.id);
+    if (found.agent_id !== req.user.id) throw new HttpError(404, 'This is not your delivery. It may have been given to someone else.');
+    if (!['picked_up', 'delivered'].includes(found.status)) throw new HttpError(409, 'Rate the pickup once you have the food.');
+    if (found.pickup_rating) throw new HttpError(409, 'You already rated this pickup.');
+    await db.query('UPDATE orders SET pickup_rating = $1, pickup_problems = $2 WHERE id = $3', [rating, [...new Set(problems)], found.id]);
+  });
   res.status(204).end();
 });
 

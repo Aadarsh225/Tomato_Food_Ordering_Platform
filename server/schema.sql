@@ -869,3 +869,7 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS faqs JSONB NOT NULL DEFAULT '[]
 
 -- Minimum order: the smallest food total a restaurant delivers, set by its owner. Takeaway has none. Null means none.
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS min_order INTEGER CHECK (min_order BETWEEN 50 AND 1000);
+
+-- Pickup rating: after picking up, the agent rates how ready and well packed the order was, from 1 to 5, with problems for low ratings.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_rating SMALLINT CHECK (pickup_rating BETWEEN 1 AND 5);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_problems TEXT[] NOT NULL DEFAULT '{}';
