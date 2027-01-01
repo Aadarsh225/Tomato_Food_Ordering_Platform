@@ -35,3 +35,11 @@ test('a customer compliments a delivery they rated 4 or 5 stars', async () => {
   assert.deepEqual(agent_compliments, ['polite', 'extra_mile'], 'kept in a fixed order');
   assert.equal((await review({ agentRating: 4 })).status, 204, 'compliments are optional');
 });
+
+test('the agent sees how often they were praised in the last 90 days', async () => {
+  await review({ agentRating: 5, compliments: ['polite', 'on_time'] });
+  const { id } = await review({ agentRating: 5, compliments: ['on_time'] });
+  await pool.query("UPDATE reviews SET created_at = now() - interval '91 days' WHERE order_id = $1", [id]);
+  assert.deepEqual((await agent('GET', '/agent/compliments')).data, [{ kind: 'polite', count: 2 }, { kind: 'extra_mile', count: 1 }, { kind: 'on_time', count: 1 }]);
+  assert.equal((await customer('GET', '/agent/compliments')).status, 403);
+});

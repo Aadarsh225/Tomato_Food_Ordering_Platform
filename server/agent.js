@@ -100,6 +100,16 @@ agentRoutes.post('/cash/deposit', async (req, res) => {
   res.json({ amount });
 });
 
+/** How often customers praised the agent for each thing in the last 90 days, most first. */
+agentRoutes.get('/compliments', async (req, res) => {
+  const { rows } = await query(
+    `SELECT c AS kind, count(*)::int AS count FROM reviews v JOIN orders o ON o.id = v.order_id, unnest(v.agent_compliments) c
+      WHERE o.agent_id = $1 AND v.created_at > now() - interval '90 days' GROUP BY c ORDER BY count(*) DESC, c`,
+    [req.user.id],
+  );
+  res.json(rows);
+});
+
 agentRoutes.get('/shifts', async (req, res) => res.json(await shiftsFor(req.user.id)));
 agentRoutes.post('/shifts', async (req, res) => { await bookShift(req.user.id, req.body); res.status(204).end(); });
 agentRoutes.delete('/shifts', async (req, res) => { await cancelShift(req.user.id, req.body); res.status(204).end(); });
