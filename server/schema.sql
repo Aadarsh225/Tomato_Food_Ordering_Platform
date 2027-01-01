@@ -891,3 +891,6 @@ CREATE TABLE IF NOT EXISTS dish_alerts (
   PRIMARY KEY (user_id, menu_item_id)
 );
 CREATE INDEX IF NOT EXISTS dish_alerts_item ON dish_alerts (menu_item_id);
+
+-- Auto-accept: the owner lets every order be accepted at once, cooked in this many minutes. Null means the kitchen accepts each one.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS auto_accept_minutes INTEGER CHECK (auto_accept_minutes BETWEEN 5 AND 90);

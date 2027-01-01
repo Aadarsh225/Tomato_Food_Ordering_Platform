@@ -3,7 +3,7 @@ import { query, transaction } from './db.js';
 import { citySql, distanceKm } from './geo.js';
 import { notifyChange } from './live.js';
 import { sendNotifications, tellOrdersDue } from './notify.js';
-import { KITCHEN_MESSAGES, OFFERABLE, addEvent } from './order-actions.js';
+import { KITCHEN_MESSAGES, OFFERABLE, addEvent, lockOrder } from './order-actions.js';
 import { remindToRate } from './reviews.js';
 import { tellOpenAlerts } from './open-alerts.js';
 import { checkPapers } from './documents.js';
@@ -19,6 +19,25 @@ export async function acceptOrder(db, order, minutes) {
     await offerToNearest(db, order.id);
   }
   await addEvent(db, order.id, 'preparing', KITCHEN_MESSAGES.preparing);
+}
+
+/** Accepts orders that can be started, for restaurants that accept every order, with their usual cooking time. */
+export async function autoAcceptOrders() {
+  const { rows } = await query(
+    `SELECT o.id FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+     WHERE o.status = 'placed' AND r.auto_accept_minutes IS NOT NULL AND (o.starts_at IS NULL OR o.starts_at <= now()) ORDER BY o.id`,
+  );
+  for (const { id } of rows) {
+    const customerId = await transaction(async (db) => {
+      const order = await lockOrder(db, id);
+      const { rows: [{ minutes }] } = await db.query('SELECT auto_accept_minutes AS minutes FROM restaurants WHERE id = $1', [order.restaurant_id]);
+      if (order.status !== 'placed' || !minutes) return null;
+      await acceptOrder(db, order, minutes);
+      return order.customer_id;
+    });
+    if (customerId) notifyChange(customerId);
+  }
+  return rows.length;
 }
 
 export const OFFER_SECONDS = 45;
@@ -99,6 +118,7 @@ export function startDispatch() {
   const check = async () => {
     try { await passOnExpiredOffers(); } catch (err) { console.error('Could not pass on expired offers:', err.message); }
     try { await announceDueOrders(); } catch (err) { console.error('Could not check booked orders:', err.message); }
+    try { await autoAcceptOrders(); } catch (err) { console.error('Could not accept orders automatically:', err.message); }
     // Loaded here, not imported at the top: lunch plans need orders.js, which needs auth.js, which needs this file.
     try { await (await import('./lunch-plans.js')).placeLunches(); } catch (err) { console.error('Could not place lunch orders:', err.message); }
     try { await learnNow(); } catch (err) { console.error('Could not work out delivery times:', err.message); }
