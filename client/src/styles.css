@@ -1027,3 +1027,6 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .faqs details { padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .faqs summary { cursor: pointer; font-weight: 600; }
 .faqs details p { margin: .4rem 0 0; color: var(--muted); }
+.pickup-rating { margin: .8rem 0; }
+.pickup-rating summary { cursor: pointer; font-weight: 600; }
+.pickup-rating .filters { margin: .4rem 0 .6rem; }

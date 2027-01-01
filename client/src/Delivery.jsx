@@ -4,7 +4,7 @@ import { useNow } from './hooks.js';
 import { api } from './api.js';
 import Chat from './Chat.jsx';
 import { uploadPhoto } from './PhotoInput.jsx';
-import { cleanPhoto } from './Ratings.jsx';
+import { cleanPhoto, StarInput } from './Ratings.jsx';
 import { CallLink, clock, formatSlot, instructionsText, leaveAtDoor, paymentText } from './Bits.jsx';
 import { formatKm, hasPin, progressAlong, rideMinutesPerKm } from './geo.js';
 import { useAuth } from './auth.jsx';
@@ -130,6 +130,28 @@ function DoorPhoto({ delivery: d, busy, act }) {
   );
 }
 
+const PICKUP_PROBLEMS = { kept_waiting: 'Kept me waiting', poor_packing: 'Poorly packed' };
+
+/** Optional: how ready and well packed the order was. The restaurant sees the average in its insights. */
+function PickupRating({ d, busy, act }) {
+  const [rating, setRating] = useState(0);
+  const [problems, setProblems] = useState([]);
+  const toggle = (p) => setProblems((list) => (list.includes(p) ? list.filter((x) => x !== p) : [...list, p]));
+  if (d.pickup_rating) return <p className="arrived-note">You rated the pickup {d.pickup_rating} of 5.</p>;
+  return (
+    <details className="pickup-rating">
+      <summary>Rate the pickup from {d.restaurant_name} (optional)</summary>
+      <StarInput legend="Was the food ready and well packed?" name={`pickup-${d.id}`} value={rating} onChange={setRating} />
+      {rating > 0 && rating <= 3 && (
+        <div className="filters" role="group" aria-label="What went wrong?">
+          {Object.entries(PICKUP_PROBLEMS).map(([p, label]) => <button key={p} type="button" className="chip" aria-pressed={problems.includes(p)} onClick={() => toggle(p)}>{label}</button>)}
+        </div>
+      )}
+      <button className="button secondary" disabled={busy || !rating} onClick={() => act(`/agent/orders/${d.id}/pickup-rating`, { rating, problems: rating <= 3 ? problems : [] })}>Send rating</button>
+    </details>
+  );
+}
+
 export default function Delivery({ delivery: d, busy, act }) {
   const now = useNow();
   const pickedUp = d.status === 'picked_up';
@@ -186,6 +208,7 @@ export default function Delivery({ delivery: d, busy, act }) {
       {pickedUp && (d.pin_reported_at
         ? <p className="arrived-note">You told {receiver.name.split(' ')[0]} the map pin is wrong.</p>
         : <p><button className="link" disabled={busy} onClick={() => confirm(`Tell ${d.customer_name.split(' ')[0]} the map pin is in the wrong place?`) && act(`/agent/orders/${d.id}/wrong-pin`)}>Map pin is wrong</button></p>)}
+      {pickedUp && <PickupRating d={d} busy={busy} act={act} />}
       {pickedUp && d.payment_method === 'cod' && d.payment_status !== 'paid' && (
         <p><button className="link danger" disabled={busy}
           onClick={() => confirm(`Did ${receiver.name.split(' ')[0]} refuse to take or pay for the order? It will be cancelled.`) && act(`/agent/orders/${d.id}/refused`)}>Customer refused the order</button></p>
