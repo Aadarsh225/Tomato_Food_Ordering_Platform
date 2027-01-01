@@ -1018,3 +1018,9 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .note-list li { margin-bottom: .4rem; overflow-wrap: anywhere; }
 .note-list form { display: grid; gap: .4rem; }
 .note-list textarea { width: 100%; font: inherit; }
+
+/* Day 123: restaurant questions and answers */
+.faq-form fieldset { display: grid; gap: .4rem; margin: 0 0 1rem; padding: .8rem; border: 1px solid var(--line); border-radius: 12px; }
+.faq-form legend { padding: 0 .3rem; font-weight: 600; }
+.faq-form fieldset .link { justify-self: start; }
+.faq-form > .link { justify-self: start; align-self: flex-start; }

@@ -20,6 +20,7 @@ export function KitchenMenu() {
       {!r && !error && <p role="status">Loading menu…</p>}
       {r && isOwner && <DealForm restaurant={r} reload={reload} />}
       {r && isOwner && <StampForm restaurant={r} reload={reload} />}
+      {r && isOwner && <FaqForm key={JSON.stringify(r.faqs)} restaurant={r} reload={reload} />}
       {r && <MenuEditor restaurant={r} base="/kitchen" addTo="/kitchen/items" comboTo="/kitchen/combos" importTo="/kitchen/menu/import" specialTo="/kitchen/special" reload={reload} canEdit={isOwner} />}
     </>
   );
@@ -106,6 +107,33 @@ function StampForm({ restaurant: r, reload }) {
         <button className="button" disabled={busy}>Save stamp card</button>
         {r.stamp_every && <button type="button" className="link danger" disabled={busy} onClick={() => save({ every: null }, 'Your stamp card has ended.')}>End stamp card</button>}
       </div>
+    </form>
+  );
+}
+
+/** Questions customers often ask, answered once by the owner and shown on the restaurant page. */
+function FaqForm({ restaurant: r, reload }) {
+  const { busy, error, run } = useAction();
+  const [faqs, setFaqs] = useState(r.faqs);
+  const [saved, setSaved] = useState('');
+  const edit = (i, part, value) => { setSaved(''); setFaqs(faqs.map((f, j) => (j === i ? { ...f, [part]: value } : f))); };
+  const submit = (event) => { event.preventDefault(); run(async () => { await api('/kitchen/faqs', { method: 'PUT', body: { faqs } }); setSaved('Your questions and answers are saved.'); await reload(); }); };
+  return (
+    <form className="edit-form faq-form" onSubmit={submit}>
+      <h2>Questions and answers</h2>
+      <p>Answer what customers often ask, such as parking or whether you use onion and garlic. They show on your restaurant page.</p>
+      {faqs.map((f, i) => (
+        <fieldset key={i}>
+          <legend>Question {i + 1}</legend>
+          <Field label="Question" name={`q${i}`} value={f.q} onChange={(e) => edit(i, 'q', e.target.value)} minLength={5} maxLength={120} />
+          <Field label="Answer" name={`a${i}`} value={f.a} onChange={(e) => edit(i, 'a', e.target.value)} minLength={2} maxLength={300} />
+          <button type="button" className="link danger" onClick={() => { setSaved(''); setFaqs(faqs.filter((_, j) => j !== i)); }}>Remove question {i + 1}</button>
+        </fieldset>
+      ))}
+      {faqs.length < 8 && <button type="button" className="link" onClick={() => setFaqs([...faqs, { q: '', a: '' }])}>Add a question</button>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {saved && <p role="status">{saved}</p>}
+      <div className="row"><button className="button" disabled={busy}>Save questions</button></div>
     </form>
   );
 }
