@@ -46,8 +46,12 @@ const findOrders = async (ids) => {
   return new Map(rows.map((order) => [order.id, order]));
 };
 
+/** A booked order can be started: the kitchen starts it, and the customer knows it is coming. */
 export async function tellOrdersDue(ids) {
-  for (const order of (await findOrders(ids)).values()) await tellKitchen(order, `Time to start order #${order.id}`, `${order.restaurant_name}${bookedFor(order.scheduled_for)}`);
+  for (const order of (await findOrders(ids)).values()) {
+    await tellKitchen(order, `Time to start order #${order.id}`, `${order.restaurant_name}${bookedFor(order.scheduled_for)}`);
+    notifyUser(order.customer_id, { title: 'Your booked order is starting', body: `${order.restaurant_name}${bookedFor(order.scheduled_for)}`, url: `/orders/${order.id}` });
+  }
 }
 
 /** Tells people about order changes and delivery offers they have not been told about yet. Each is claimed once, even after a restart. */

@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { before, test } from 'node:test';
 import { browser, pool } from './test-app.js';
 import { announceDueOrders } from './dispatch.js';
+import { notificationsSaved } from './live.js';
 import { openSlots, readSlot } from './schedule.js';
 import { addSampleOptions } from './seed.js';
 
@@ -150,6 +151,11 @@ test('a booked order waits until its time', async () => {
   await pool.query('UPDATE orders SET starts_at = now() WHERE id = $1', [id]);
   assert.equal(await announceDueOrders(), true);
   assert.equal(await announceDueOrders(), false, 'announced once');
+  await notificationsSaved();
+  const { rows: told } = await pool.query("SELECT n.body, n.url FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.email = 'c@example.com' AND n.title = 'Your booked order is starting'");
+  assert.equal(told.length, 1, 'the customer is told once');
+  assert.match(told[0].body, /^Forno Rosso, booked for \w{3}, \d{1,2}:\d{2} [ap]m$/);
+  assert.equal(told[0].url, `/orders/${id}`);
   assert.equal((await mine()).is_due, true);
   assert.equal((await kitchen('POST', `/kitchen/orders/${id}/accept`, { minutes: 20 })).status, 204);
 });
