@@ -7,6 +7,7 @@ import { IS_LATE } from './order-actions.js';
 import { notifyChange } from './live.js';
 import { isPhoto } from './menu.js';
 import { SPONSOR_FEES } from './sponsored.js';
+import { toCsv } from './csv.js';
 
 const MAX_DAYS = 366;
 const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
@@ -21,15 +22,6 @@ function readRange(from, to) {
   return [from, to];
 }
 
-/** A cell for a spreadsheet. Text starting like a formula gets a quote first, so a name such as =SUM(...) is never run. */
-function cell(value) {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'number') return String(value);
-  let s = value instanceof Date ? value.toISOString() : String(value);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-export const toCsv = (columns, rows) => [columns.map(([, label]) => cell(label)).join(','), ...rows.map((row) => columns.map(([key]) => cell(row[key])).join(','))].join('\r\n');
 
 const INDIA_TIME = (column) => `to_char(${column} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI')`;
 const INDIA_DAY = (column) => `(${column} AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1::date AND $2::date`;

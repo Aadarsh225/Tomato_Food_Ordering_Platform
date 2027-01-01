@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { before, test } from 'node:test';
 import { browser, pool } from './test-app.js';
-import { toCsv } from './admin-reports.js';
+import { toCsv } from './csv.js';
 
 const admin = browser(), customer = browser(), guest = browser();
 let orderId, restaurantName;
