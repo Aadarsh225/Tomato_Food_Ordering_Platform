@@ -5,8 +5,8 @@ import { readPin } from './geo.js';
 import { isId, readInt, readText } from './input.js';
 import { readHours } from './schedule.js';
 import { importMenu } from './menu-import.js';
-import { tellPriceDrop } from './notify.js';
-import { addDish, flag, isPhoto, lockRestaurant, priceChanges, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
+import { tellBackInStock, tellPriceDrop } from './notify.js';
+import { addDish, backInStock, flag, isPhoto, lockRestaurant, priceChanges, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { reviewsOf } from './reviews.js';
 
 // Mounted inside the admin routes, which already require the admin role.
@@ -102,11 +102,13 @@ adminCatalogRoutes.post('/restaurants/:id/menu/import', async (req, res) => res.
 
 adminCatalogRoutes.put('/items/:id', async (req, res) => {
   tellPriceDrop(await saveDish(req.params.id, req.body));
+  tellBackInStock(await backInStock(req.params.id));
   res.status(204).end();
 });
 
 adminCatalogRoutes.patch('/items/:id', async (req, res) => {
   await setDishAvailable(req.params.id, req.body?.is_available);
+  tellBackInStock(await backInStock(req.params.id));
   res.status(204).end();
 });
 

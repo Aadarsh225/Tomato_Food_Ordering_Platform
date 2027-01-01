@@ -14,6 +14,11 @@ export async function tellAdmins(note) {
 }
 
 /** Tells the customers who saved a dish that it got cheaper. Call after saveDish, with what it returned. */
+/** Tells customers who asked that a sold-out dish is back. */
+export function tellBackInStock(back) {
+  for (const id of back?.users ?? []) notifyUser(id, { title: `${back.name} is back`, body: `You can order it again from ${back.restaurant}.`, url: `/restaurants/${back.restaurantId}` });
+}
+
 export function tellPriceDrop(drop) {
   for (const id of drop?.fans ?? []) {
     notifyUser(id, { title: `${drop.name} is now ₹${drop.now}`, body: `It was ₹${drop.was} at ${drop.restaurant}. You saved it as a favourite dish.`, url: `/restaurants/${drop.restaurantId}` });

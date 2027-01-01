@@ -80,6 +80,25 @@ favouriteRoutes.put('/dishes/:id', async (req, res) => {
   res.status(204).end();
 });
 
+/** A customer asks to hear when a sold-out dish is back. Only for a dish that is sold out now. */
+favouriteRoutes.put('/alerts/:id', async (req, res) => {
+  const { rows: [dish] } = isId(req.params.id) ? await query('SELECT is_available FROM menu_items WHERE id = $1', [req.params.id]) : { rows: [] };
+  if (!dish) throw new HttpError(404, 'Dish not found.');
+  if (dish.is_available) throw new HttpError(409, 'This dish is not sold out.');
+  await query('INSERT INTO dish_alerts (user_id, menu_item_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [req.user.id, req.params.id]);
+  res.status(204).end();
+});
+
+favouriteRoutes.delete('/alerts/:id', async (req, res) => {
+  if (isId(req.params.id)) await query('DELETE FROM dish_alerts WHERE user_id = $1 AND menu_item_id = $2', [req.user.id, req.params.id]);
+  res.status(204).end();
+});
+
+favouriteRoutes.get('/alerts', async (req, res) => {
+  const { rows } = await query('SELECT menu_item_id FROM dish_alerts WHERE user_id = $1', [req.user.id]);
+  res.json(rows.map((r) => r.menu_item_id));
+});
+
 favouriteRoutes.delete('/dishes/:id', async (req, res) => {
   if (isId(req.params.id)) await query('DELETE FROM favourite_dishes WHERE user_id = $1 AND menu_item_id = $2', [req.user.id, req.params.id]);
   res.status(204).end();

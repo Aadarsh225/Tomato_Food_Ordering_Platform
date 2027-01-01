@@ -232,6 +232,18 @@ export async function setDishAvailable(id, isAvailable, onlyIn = null) {
   if (!rowCount) throw dishNotFound();
 }
 
+/** If the dish can be ordered again, uses up its back-in-stock alerts and returns them for tellBackInStock, or null. */
+export async function backInStock(id) {
+  const { rows } = await query(
+    `DELETE FROM dish_alerts a USING menu_items m, restaurants r, users u
+     WHERE a.menu_item_id = $1 AND m.id = a.menu_item_id AND m.is_available AND r.id = m.restaurant_id AND u.id = a.user_id
+     RETURNING a.user_id, u.status, m.name, r.id AS restaurant_id, r.name AS restaurant`,
+    [id],
+  );
+  if (!rows.length) return null;
+  return { users: rows.filter((r) => r.status === 'active').map((r) => r.user_id), name: rows[0].name, restaurantId: rows[0].restaurant_id, restaurant: rows[0].restaurant };
+}
+
 export async function removeDish(id, onlyIn = null) {
   const { rowCount } = isId(id) ? await query(`DELETE FROM menu_items WHERE id = $1 AND ${IN_RESTAURANT}`, [id, onlyIn]) : { rowCount: 0 };
   if (!rowCount) throw dishNotFound();

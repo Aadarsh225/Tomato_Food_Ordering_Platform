@@ -10,8 +10,8 @@ import { offerToNearest } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, readInt, readText, text } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
-import { MENU_COLUMNS, SPECIAL_ID, addCombo, addDish, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
-import { tellPriceDrop } from './notify.js';
+import { MENU_COLUMNS, SPECIAL_ID, addCombo, addDish, backInStock, flag, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
+import { tellBackInStock, tellPriceDrop } from './notify.js';
 import { ITEMS, KITCHEN_MESSAGES, KITCHEN_NOTES, MAX_CODE_ATTEMPTS, REJECT_REASONS, addEvent, cancelOrder, completeDelivery, lockOrder, requireDue } from './order-actions.js';
 import { COMMISSION_PERCENT } from './pricing.js';
 import { reviewsOf } from './reviews.js';
@@ -423,11 +423,13 @@ kitchenRoutes.post('/combos', async (req, res) => res.status(201).json(await add
 
 kitchenRoutes.put('/items/:id', async (req, res) => {
   tellPriceDrop(await saveDish(req.params.id, req.body, req.restaurant.id));
+  tellBackInStock(await backInStock(req.params.id));
   res.status(204).end();
 });
 
 kitchenRoutes.patch('/items/:id', async (req, res) => {
   await setDishAvailable(req.params.id, req.body?.is_available, req.restaurant.id);
+  tellBackInStock(await backInStock(req.params.id));
   res.status(204).end();
 });
 

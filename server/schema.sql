@@ -882,3 +882,12 @@ CREATE TABLE IF NOT EXISTS dish_photos (
   PRIMARY KEY (order_id, photo)
 );
 CREATE INDEX IF NOT EXISTS dish_photos_item ON dish_photos (menu_item_id);
+
+-- Back-in-stock alerts: a customer asks to be told when a sold-out dish can be ordered again. Each is used once.
+CREATE TABLE IF NOT EXISTS dish_alerts (
+  user_id      INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  menu_item_id INTEGER NOT NULL REFERENCES menu_items ON DELETE CASCADE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, menu_item_id)
+);
+CREATE INDEX IF NOT EXISTS dish_alerts_item ON dish_alerts (menu_item_id);
