@@ -57,6 +57,10 @@ export async function saveReview(db, order, body) {
   if (comment.length > 500) throw new HttpError(400, 'Keep your review under 500 characters.');
   const photos = readPhotos(body.photos);
   if (!Array.isArray(dishes) || !dishes.every((d) => Number.isInteger(d?.id) && isStars(d.rating))) throw new HttpError(400, 'Rate each dish from 1 to 5 stars.');
+  const { dishPhotos = [] } = body;
+  if (!Array.isArray(dishPhotos) || !dishPhotos.every((d) => Number.isInteger(d?.id) && photos.includes(d.photo)) || new Set(dishPhotos.map((d) => d.photo)).size !== dishPhotos.length) {
+    throw new HttpError(400, 'Choose one dish for each photo.');
+  }
   if (order.status !== 'delivered') throw new HttpError(409, 'You can rate an order after it is delivered.');
   const { rowCount } = await db.query(
     `INSERT INTO reviews (order_id, restaurant_id, rating, agent_rating, comment, photos, agent_compliments)
@@ -72,7 +76,15 @@ export async function saveReview(db, order, body) {
       [id, order.id, dishStars],
     );
   }
+  for (const { id, photo } of dishPhotos) {
+    await db.query('INSERT INTO dish_photos (order_id, photo, menu_item_id) SELECT $2, $3, menu_item_id FROM order_items WHERE menu_item_id = $1 AND order_id = $2 LIMIT 1', [id, order.id, photo]);
+  }
 }
+
+/** Photos customers took of a dish, newest first, for a query on menu_items. Hidden reviews' photos are left out. */
+export const dishPhotos = `
+  ARRAY(SELECT p.photo FROM dish_photos p JOIN reviews v ON v.order_id = p.order_id
+    WHERE p.menu_item_id = menu_items.id AND NOT v.is_hidden ORDER BY v.created_at DESC, p.photo LIMIT 4) AS customer_photos`;
 
 export const REMIND_AFTER_MINUTES = 30;
 /** Orders delivered within this many days and not rated are offered on the home page. */

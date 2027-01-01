@@ -6,7 +6,7 @@ import { isId } from './input.js';
 import { DISH_TAGS, MENU_COLUMNS, PARTS_READY, SPECIAL_ID, STOCK_LEFT } from './menu.js';
 import { DEAL } from './deals.js';
 import { citySql } from './geo.js';
-import { dishRating, restaurantRating, reviewsOf } from './reviews.js';
+import { dishPhotos, dishRating, restaurantRating, reviewsOf } from './reviews.js';
 import { ETA, HOURS, OPEN_NOW, PAUSED_UNTIL } from './schedule.js';
 import { SPONSORED } from './sponsored.js';
 import { HAS_OPEN_ALERT } from './open-alerts.js';
@@ -190,7 +190,7 @@ restaurantRoutes.get('/:id', async (req, res) => {
   if (!rows[0]) throw new HttpError(404, 'Restaurant not found.');
   const [menu, photos, similar, reviews, stamps] = await Promise.all([
     query(
-      `SELECT ${MENU_COLUMNS}, ${dishRating},
+      `SELECT ${MENU_COLUMNS}, ${dishRating}, ${dishPhotos},
          (SELECT coalesce(sum(oi.quantity), 0)::int FROM order_items oi JOIN orders o ON o.id = oi.order_id
           WHERE oi.menu_item_id = menu_items.id AND o.status NOT IN ('cancelled', 'awaiting_payment') AND o.created_at > now() - interval '30 days') AS ordered_recently
        -- Combos come first, and only while every dish in them can be ordered.

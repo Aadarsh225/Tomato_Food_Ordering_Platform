@@ -123,17 +123,22 @@ test('a review can have dish ratings and photos, be answered, and be hidden', as
   assert.equal((await upload(id, 'stranger')).status, 404);
   assert.equal((await upload(id, 'customer', Buffer.from('<svg/>'))).status, 400);
   const { path } = await (await upload(id)).json();
+  const { path: path2 } = await (await upload(id)).json();
 
   const review = (body) => customer('POST', `/orders/${id}/review`, { rating: 5, ...body }).then((r) => r.status);
   for (const bad of [{ photos: ['/images/pizza.jpg'] }, { photos: ['https://example.com/a.png'] }, { photos: [path, path, path, path] }, { photos: 'x' }, { dishes: [{ id: dish, rating: 6 }] }, { dishes: [null] }, { dishes: 'x' }]) {
     assert.equal(await review(bad), 400, JSON.stringify(bad));
   }
   const other = (await seen()).menu[1].id;
-  assert.equal(await review({ photos: [path], dishes: [{ id: dish, rating: 4 }, { id: other, rating: 1 }] }), 204);
+  for (const bad of [{ dishPhotos: 'x' }, { photos: [path], dishPhotos: [{ id: dish, photo: path2 }] }, { photos: [path], dishPhotos: [{ id: dish, photo: path }, { id: other, photo: path }] }, { photos: [path], dishPhotos: [{ id: '1', photo: path }] }]) {
+    assert.equal(await review(bad), 400, JSON.stringify(bad));
+  }
+  assert.equal(await review({ photos: [path, path2], dishes: [{ id: dish, rating: 4 }, { id: other, rating: 1 }], dishPhotos: [{ id: dish, photo: path }, { id: other, photo: path2 }] }), 204);
   assert.equal((await upload(id)).status, 409, 'already rated');
   const page = await seen();
   assert.deepEqual([page.menu[0].rating, page.menu[0].rating_count, page.menu[1].rating_count], [null, 1, 0], 'only ordered dishes are rated, and one rating is not shown yet');
-  assert.deepEqual([page.reviews[0].id, page.reviews[0].photos, page.reviews[0].comment], [id, [path], '']);
+  assert.deepEqual([page.reviews[0].id, page.reviews[0].photos, page.reviews[0].comment], [id, [path, path2], '']);
+  assert.deepEqual([page.menu[0].customer_photos, page.menu[1].customer_photos], [[path], []], 'a photo goes only with a dish that was ordered');
 
   const owners = {};
   for (const [name, at] of [['mine', restaurantId], ['theirs', (await seen()).id === 1 ? 2 : 1]]) {
@@ -157,6 +162,7 @@ test('a review can have dish ratings and photos, be answered, and be hidden', as
   const after = await seen();
   assert.ok(!after.reviews.some((r) => r.id === id));
   assert.equal(after.rating_count, 3, 'the stars still count');
+  assert.deepEqual(after.menu[0].customer_photos, [], 'photos of a hidden review are not shown');
   assert.equal(await reply('mine', 'Again'), 404);
   assert.equal((await admin('GET', `/admin/restaurants/${restaurantId}/reviews`)).data.find((r) => r.id === id).is_hidden, true);
 });

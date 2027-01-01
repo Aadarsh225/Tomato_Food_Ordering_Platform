@@ -873,3 +873,12 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS min_order INTEGER CHECK (min_or
 -- Pickup rating: after picking up, the agent rates how ready and well packed the order was, from 1 to 5, with problems for low ratings.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_rating SMALLINT CHECK (pickup_rating BETWEEN 1 AND 5);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_problems TEXT[] NOT NULL DEFAULT '{}';
+
+-- Customer dish photos: a review photo the customer says shows a dish from the order, shown with that dish on the menu.
+CREATE TABLE IF NOT EXISTS dish_photos (
+  order_id     INTEGER NOT NULL REFERENCES reviews ON DELETE CASCADE,
+  photo        TEXT NOT NULL,
+  menu_item_id INTEGER NOT NULL REFERENCES menu_items ON DELETE CASCADE,
+  PRIMARY KEY (order_id, photo)
+);
+CREATE INDEX IF NOT EXISTS dish_photos_item ON dish_photos (menu_item_id);
