@@ -1009,3 +1009,12 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .compliments { flex-wrap: wrap; margin: -.3rem 0 1rem; }
 .compliments p { flex-basis: 100%; margin: 0; font-weight: 600; }
 .agent-compliments { margin: .2rem 0 1rem; color: var(--star); }
+
+/* Day 122: notes about a customer */
+.customer-notes { margin-top: .4rem; }
+.customer-notes summary { cursor: pointer; font-weight: 600; }
+.note-list { margin-top: .4rem; }
+.note-list ul { margin: 0 0 .5rem; padding-left: 1rem; }
+.note-list li { margin-bottom: .4rem; overflow-wrap: anywhere; }
+.note-list form { display: grid; gap: .4rem; }
+.note-list textarea { width: 100%; font: inherit; }

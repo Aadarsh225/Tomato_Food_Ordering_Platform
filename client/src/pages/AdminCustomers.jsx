@@ -3,7 +3,48 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Heading from '../Heading.jsx';
 import { useAction, useLoad } from '../hooks.js';
+import { formatTime } from '../Bits.jsx';
 import { RiskNote } from './Support.jsx';
+
+/** Private notes about a customer, loaded when opened. Only the author or an admin can delete one. */
+function CustomerNotes({ customer: c, onChange }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="customer-notes" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Notes ({c.notes})</summary>
+      {open && <NoteList customer={c} onChange={onChange} />}
+    </details>
+  );
+}
+
+function NoteList({ customer: c, onChange }) {
+  const { user } = useAuth();
+  const { data: notes, error, reload } = useLoad(`/admin/customers/${c.id}/notes`);
+  const { busy, error: actionError, run } = useAction();
+  const [draft, setDraft] = useState('');
+  const changed = async () => { await reload(); await onChange(); };
+  const add = (e) => { e.preventDefault(); run(async () => { await api(`/admin/customers/${c.id}/notes`, { method: 'POST', body: { text: draft } }); setDraft(''); await changed(); }); };
+  const remove = (n) => confirm('Delete this note?') && run(async () => { await api(`/admin/customers/${c.id}/notes/${n.id}`, { method: 'DELETE' }); await changed(); });
+  return (
+    <div className="note-list">
+      {notes?.length === 0 && <p><small>No notes yet. Only admins and support see them.</small></p>}
+      {notes?.length > 0 && (
+        <ul>
+          {notes.map((n) => (
+            <li key={n.id}>{n.text}<br /><small>{n.author}, {formatTime(n.created_at)}</small>
+              {(user.role === 'admin' || n.author_id === user.id) && <> <button className="link danger" disabled={busy} aria-label={`Delete note: ${n.text}`} onClick={() => remove(n)}>Delete</button></>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={add}>
+        <textarea aria-label={`Note about ${c.name}`} required minLength={3} maxLength={300} rows={2} value={draft} placeholder="For example, prefers calls in Hindi" onChange={(e) => setDraft(e.target.value)} />
+        <button className="button secondary" disabled={busy}>Add note</button>
+      </form>
+      {(error || actionError) && <p className="error" role="alert">{error || actionError}</p>}
+    </div>
+  );
+}
 
 export default function AdminCustomers() {
   const [text, setText] = useState('');
@@ -65,6 +106,7 @@ export default function AdminCustomers() {
                     : <button className="link" disabled={action.busy} aria-label={`Unblock ${c.name}`} onClick={() => setStatus(c, 'active')}>Unblock</button>}
                     {c.cash_off && <><br /><button className="link" disabled={action.busy} aria-label={`Allow cash on delivery for ${c.name}`} onClick={() => allowCash(c)}>Allow cash again</button></>}
                     {isAdmin && c.risk.flagged && <><br /><button className="link" disabled={action.busy} aria-label={`Clear refund flag for ${c.name}`} onClick={() => clearFlag(c)}>Clear flag</button></>}
+                    <CustomerNotes customer={c} onChange={reload} />
                   </td>
                 </tr>
               ))}
