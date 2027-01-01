@@ -1037,3 +1037,4 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .dish-photos summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
 .dish-photos ul { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: .4rem 0; }
 .dish-photos img { display: block; border-radius: 8px; object-fit: cover; }
+.dish .dish-alert { text-align: left; padding-left: 0; padding-right: 0; }

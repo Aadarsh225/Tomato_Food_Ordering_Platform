@@ -60,6 +60,27 @@ export function useFavouriteDishes() {
   return { dishes, ids: dishes && new Set(dishes.map((d) => d.id)), error, toggle };
 }
 
+/** Sold-out dishes the customer asked to hear about. `ids` is null for everyone else and until loaded. */
+export function useDishAlerts() {
+  const { user } = useAuth();
+  const [list, setList] = useState(null);
+  const [error, setError] = useState('');
+  const isCustomer = user?.role === 'customer';
+  const load = useCallback(() => api('/favourites/alerts').then(setList).catch(() => {}), []);
+  useEffect(() => {
+    setList(null);
+    if (isCustomer) load();
+  }, [isCustomer, user?.id, load]);
+  useLiveReload(() => { if (isCustomer) load(); });
+
+  async function toggle(id) {
+    setError('');
+    try { await api(`/favourites/alerts/${id}`, { method: list.includes(id) ? 'DELETE' : 'PUT' }); } catch (err) { setError(err.message); }
+    await load();
+  }
+  return { ids: list && new Set(list), error, toggle };
+}
+
 /** The heart on a dish, for customers. */
 export function DishHeart({ favourites: { ids, toggle }, dish }) {
   if (!ids) return null;

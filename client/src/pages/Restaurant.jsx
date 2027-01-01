@@ -7,7 +7,7 @@ import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
 import { GroupNote, StartGroup } from './Group.jsx';
 import { useAuth } from '../auth.jsx';
-import { DishHeart, FavouriteButton, HideRestaurant, useFavouriteDishes, useFavourites, useHiddenRestaurants } from '../Favourites.jsx';
+import { DishHeart, FavouriteButton, HideRestaurant, useDishAlerts, useFavouriteDishes, useFavourites, useHiddenRestaurants } from '../Favourites.jsx';
 import { cityName, distanceKm, etaAt, formatKm, hasPin } from '../geo.js';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
@@ -68,7 +68,7 @@ function ChooseDish({ item, onAdd, onClose }) {
 }
 
 /** A dish with its Add button. `from` shows which restaurant it is from, as in dish search. */
-export function MenuItem({ item, restaurant, from, favouriteDishes }) {
+export function MenuItem({ item, restaurant, from, favouriteDishes, alerts }) {
   const { cart, add, quantityOf } = useCart();
   const [choosing, setChoosing] = useState(false);
   const key = lineKey({ id: item.id });
@@ -104,6 +104,11 @@ export function MenuItem({ item, restaurant, from, favouriteDishes }) {
         )}
         {avoid.length > 0 && <p className="allergy-warning"><TriangleAlert size={16} aria-hidden /> {t('Contains {list}, which you are allergic to', { list: avoid.map((a) => t(a)).join(', ') })}</p>}
         {!item.is_available && <strong>Sold out</strong>}
+        {!item.is_available && alerts?.ids && (
+          <p><button className="link dish-alert" aria-pressed={alerts.ids.has(item.id)} onClick={() => alerts.toggle(item.id)}>
+            {alerts.ids.has(item.id) ? t('We will tell you when it is back. Cancel') : t('Tell me when it is back')}
+          </button></p>
+        )}
         {item.is_available && gone && <strong>{t('Sold out for today')}</strong>}
         {canOrder && item.stock_left <= 5 && item.stock_left !== null && <p className="ordered">{t('Only {n} left today', { n: item.stock_left })}</p>}
         {item.is_available && item.served_from !== item.served_until && <p className={item.served_now ? 'ordered' : ''}>{item.served_now ? servedText(item) : <strong>{servedText(item)}</strong>}</p>}
@@ -223,6 +228,7 @@ export default function Restaurant() {
   const favourites = useFavourites();
   const hidden = useHiddenRestaurants();
   const favouriteDishes = useFavouriteDishes();
+  const alerts = useDishAlerts();
   const [params] = useSearchParams();
   const tab = Object.hasOwn(TABS, params.get('tab')) ? params.get('tab') : 'menu';
 
@@ -307,6 +313,7 @@ export default function Restaurant() {
       )}
       <MenuSections categories={categories} />
       {favouriteDishes.error && <p className="error" role="alert">{favouriteDishes.error}</p>}
+      {alerts.error && <p className="error" role="alert">{alerts.error}</p>}
       <p className={words.length && dishes.length ? 'sr-only' : ''} role="status">
         {!r.menu.length ? 'This restaurant has not added its menu yet.'
           : words.length ? (dishes.length ? `${dishes.length} ${dishes.length === 1 ? 'dish' : 'dishes'} found` : `No ${vegOnly ? 'veg ' : ''}dishes match “${search.trim()}”.`)
@@ -315,7 +322,7 @@ export default function Restaurant() {
       {categories.map(({ name, items }, index) => (
         <section className={special && index === 0 ? 'menu special' : 'menu'} key={name}>
           <h2 id={`section-${index}`} tabIndex={-1}>{name}</h2>
-          <ul>{items.map((item) => <MenuItem key={item.id} item={item} restaurant={r} favouriteDishes={favouriteDishes} />)}</ul>
+          <ul>{items.map((item) => <MenuItem key={item.id} item={item} restaurant={r} favouriteDishes={favouriteDishes} alerts={alerts} />)}</ul>
         </section>
       ))}
       </>}
