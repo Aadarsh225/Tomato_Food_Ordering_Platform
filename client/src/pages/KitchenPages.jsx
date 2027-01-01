@@ -20,6 +20,7 @@ export function KitchenMenu() {
       {!r && !error && <p role="status">Loading menu…</p>}
       {r && isOwner && <DealForm restaurant={r} reload={reload} />}
       {r && isOwner && <StampForm restaurant={r} reload={reload} />}
+      {r && isOwner && <MinOrderForm restaurant={r} reload={reload} />}
       {r && isOwner && <FaqForm restaurant={r} reload={reload} />}
       {r && <MenuEditor restaurant={r} base="/kitchen" addTo="/kitchen/items" comboTo="/kitchen/combos" importTo="/kitchen/menu/import" specialTo="/kitchen/special" reload={reload} canEdit={isOwner} />}
     </>
@@ -106,6 +107,27 @@ function StampForm({ restaurant: r, reload }) {
       <div className="row">
         <button className="button" disabled={busy}>Save stamp card</button>
         {r.stamp_every && <button type="button" className="link danger" disabled={busy} onClick={() => save({ every: null }, 'Your stamp card has ended.')}>End stamp card</button>}
+      </div>
+    </form>
+  );
+}
+
+/** The smallest food total the restaurant delivers. Takeaway orders have no minimum. */
+function MinOrderForm({ restaurant: r, reload }) {
+  const { busy, error, run } = useAction();
+  const [saved, setSaved] = useState('');
+  const save = (amount, message) => run(async () => { await api('/kitchen/min-order', { method: 'PUT', body: { amount } }); await reload(); setSaved(message); });
+  const submit = (event) => { event.preventDefault(); save(Number(new FormData(event.currentTarget).get('amount')), 'Your minimum order is saved.'); };
+  return (
+    <form className="edit-form" onSubmit={submit}>
+      <h2>Minimum order</h2>
+      <p>{r.min_order ? <>You deliver orders with food worth <strong>₹{r.min_order}</strong> or more. </> : 'You deliver orders of any size. '}Takeaway orders have no minimum.</p>
+      <Field label="Deliver orders from (₹)" name="amount" type="number" min={50} max={1000} defaultValue={r.min_order ?? 200} hint="From ₹50 to ₹1,000 of food" />
+      {error && <p className="error" role="alert">{error}</p>}
+      {saved && <p role="status">{saved}</p>}
+      <div className="row">
+        <button className="button" disabled={busy}>Save minimum order</button>
+        {r.min_order && <button type="button" className="link danger" disabled={busy} onClick={() => save(null, 'You now deliver orders of any size.')}>Remove minimum</button>}
       </div>
     </form>
   );
