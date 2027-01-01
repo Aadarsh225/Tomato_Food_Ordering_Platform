@@ -3,13 +3,23 @@ import { query, transaction } from './db.js';
 import { citySql, distanceKm } from './geo.js';
 import { notifyChange } from './live.js';
 import { sendNotifications, tellOrdersDue } from './notify.js';
-import { OFFERABLE } from './order-actions.js';
+import { KITCHEN_MESSAGES, OFFERABLE, addEvent } from './order-actions.js';
 import { remindToRate } from './reviews.js';
 import { tellOpenAlerts } from './open-alerts.js';
 import { checkPapers } from './documents.js';
 import { learnNow } from './learned-eta.js';
 import { onShift, shiftNow } from './shifts.js';
 import { vehicleFits } from './schedule.js';
+
+/** The kitchen accepts a locked order and starts cooking, ready in the given minutes. A new order is offered to an agent. */
+export async function acceptOrder(db, order, minutes) {
+  await db.query("UPDATE orders SET status = 'preparing', ready_by = now() + make_interval(mins => $1) WHERE id = $2", [minutes, order.id]);
+  if (order.status === 'placed') {
+    await addEvent(db, order.id, 'confirmed', KITCHEN_MESSAGES.confirmed);
+    await offerToNearest(db, order.id);
+  }
+  await addEvent(db, order.id, 'preparing', KITCHEN_MESSAGES.preparing);
+}
 
 export const OFFER_SECONDS = 45;
 const CHECK_EVERY_MS = 2000;

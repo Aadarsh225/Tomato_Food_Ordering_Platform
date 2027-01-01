@@ -6,7 +6,7 @@ import { readStampCard } from './stamps.js';
 import { reportReview, reportsOf } from './review-reports.js';
 import { DEAL, readDeal } from './deals.js';
 import { kitchenBills } from './dining-bills.js';
-import { offerToNearest } from './dispatch.js';
+import { acceptOrder } from './dispatch.js';
 import { HttpError } from './errors.js';
 import { isId, readInt, readText, text } from './input.js';
 import { notifyChange, notifyUser } from './live.js';
@@ -252,12 +252,7 @@ kitchenRoutes.post('/orders/:id/accept', async (req, res) => {
   const minutes = readInt(req.body?.minutes, 'The cooking time', 5, 90);
   await changeOrder(req, res, ['placed', 'confirmed'], async (db, order) => {
     requireDue(order);
-    await db.query("UPDATE orders SET status = 'preparing', ready_by = now() + make_interval(mins => $1) WHERE id = $2", [minutes, order.id]);
-    if (order.status === 'placed') {
-      await addEvent(db, order.id, 'confirmed', KITCHEN_MESSAGES.confirmed);
-      await offerToNearest(db, order.id);
-    }
-    await addEvent(db, order.id, 'preparing', KITCHEN_MESSAGES.preparing);
+    await acceptOrder(db, order, minutes);
   });
 });
 
