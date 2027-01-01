@@ -120,9 +120,14 @@ export function StarInput({ legend, name, value, onChange }) {
   );
 }
 
+/** What a customer can praise a delivery for, in the order the server keeps them. */
+export const COMPLIMENTS = { polite: 'Polite', on_time: 'On time', careful: 'Handled food with care', extra_mile: 'Went the extra mile' };
+
 export function ReviewForm({ order, onSaved }) {
   const [rating, setRating] = useState(0);
   const [agentRating, setAgentRating] = useState(0);
+  const [compliments, setCompliments] = useState([]);
+  const praise = (c) => setCompliments((list) => (list.includes(c) ? list.filter((x) => x !== c) : [...list, c]));
   const [comment, setComment] = useState('');
   const [photos, setPhotos] = useState([]);
   const [uploading, setUploading] = useState(false);
@@ -137,7 +142,7 @@ export function ReviewForm({ order, onSaved }) {
     setBusy(true);
     setError('');
     try {
-      await api(`/orders/${order.id}/review`, { method: 'POST', body: { rating, agentRating: agentRating || null, comment, photos, dishes: Object.entries(dishStars).map(([id, stars]) => ({ id: Number(id), rating: stars })) } });
+      await api(`/orders/${order.id}/review`, { method: 'POST', body: { rating, agentRating: agentRating || null, compliments: agentRating >= 4 ? compliments : [], comment, photos, dishes: Object.entries(dishStars).map(([id, stars]) => ({ id: Number(id), rating: stars })) } });
       await onSaved();
     } catch (err) {
       setError(err.message);
@@ -150,6 +155,12 @@ export function ReviewForm({ order, onSaved }) {
       <h2>How was it?</h2>
       <StarInput legend={`Food from ${order.restaurant_name}`} name="rating" value={rating} onChange={setRating} />
       {order.agent_name && <StarInput legend={`Delivery by ${order.agent_name} (optional)`} name="agent-rating" value={agentRating} onChange={setAgentRating} />}
+      {agentRating >= 4 && (
+        <div className="filters compliments" role="group" aria-label={`What did ${order.agent_name.split(' ')[0]} do well?`}>
+          <p>What did {order.agent_name.split(' ')[0]} do well? (optional)</p>
+          {Object.entries(COMPLIMENTS).map(([c, label]) => <button key={c} type="button" className="chip" aria-pressed={compliments.includes(c)} onClick={() => praise(c)}>{label}</button>)}
+        </div>
+      )}
       {dishes.length > 0 && (
         <details>
           <summary>Rate each dish (optional)</summary>

@@ -1004,3 +1004,7 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .job .regular, .job .first-order { margin: -.2rem 0 .4rem; font-size: .9rem; font-weight: 600; }
 .job .regular { color: var(--star); }
 .job .first-order { color: var(--muted); }
+
+/* Day 121: agent compliments */
+.compliments { flex-wrap: wrap; margin: -.3rem 0 1rem; }
+.compliments p { flex-basis: 100%; margin: 0; font-weight: 600; }
