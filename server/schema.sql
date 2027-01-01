@@ -863,3 +863,6 @@ CREATE TABLE IF NOT EXISTS customer_notes (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS customer_notes_customer_idx ON customer_notes (customer_id, id);
+
+-- Restaurant FAQs: up to 8 questions and answers the owner writes, as [{"q", "a"}, ...], shown on the restaurant page.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS faqs JSONB NOT NULL DEFAULT '[]';
