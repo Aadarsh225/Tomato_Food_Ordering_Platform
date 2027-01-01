@@ -237,6 +237,27 @@ export function SharedTracking() {
   );
 }
 
+const CANCEL_WHY = { changed_mind: 'Changed my mind', mistake: 'Ordered by mistake', too_long: 'It is taking too long', wrong_details: 'Wrong address or dishes' };
+
+/** Cancelling asks why first, though the customer need not say. */
+function CancelOrder({ busy, onCancel }) {
+  const [asking, setAsking] = useState(false);
+  const [why, setWhy] = useState(null);
+  if (!asking) return <p><button className="button secondary" disabled={busy} onClick={() => setAsking(true)}>Cancel order</button></p>;
+  return (
+    <div className="cancel-order" role="group" aria-labelledby="cancel-why">
+      <p id="cancel-why"><strong>Cancel this order?</strong> Tell the restaurant why, if you like.</p>
+      <div className="filters">
+        {Object.entries(CANCEL_WHY).map(([key, label]) => <button key={key} type="button" className="chip" aria-pressed={why === key} onClick={() => setWhy(why === key ? null : key)}>{label}</button>)}
+      </div>
+      <div className="row">
+        <button className="button" disabled={busy} onClick={() => onCancel(why)}>Cancel order</button>
+        <button className="link" disabled={busy} onClick={() => { setAsking(false); setWhy(null); }}>Keep my order</button>
+      </div>
+    </div>
+  );
+}
+
 export function OrderDetails() {
   const { id } = useParams();
   const justOrdered = Boolean(useLocation().state?.ordered);
@@ -252,11 +273,10 @@ export function OrderDetails() {
       : <p className="notice" role="status">Loading order…</p>;
   }
 
-  async function cancel() {
-    if (!confirm('Cancel this order?')) return;
+  async function cancel(why) {
     setCancelling(true);
     setActionError('');
-    try { await api(`/orders/${o.id}/cancel`, { method: 'POST' }); } catch (err) { setActionError(err.message); }
+    try { await api(`/orders/${o.id}/cancel`, { method: 'POST', body: { why } }); } catch (err) { setActionError(err.message); }
     await reload();
     setCancelling(false);
   }
@@ -281,7 +301,7 @@ export function OrderDetails() {
             ? <p>{o.cancel_reason}{/[.!?]$/.test(o.cancel_reason) ? '' : '.'}{o.payment_status === 'refunded' && o.gateway === 'razorpay' && ' Your payment has been refunded. Banks can take 5 to 7 days to show it.'}{o.payment_status === 'refund_due' && ' Your payment is being refunded.'}{toWallet > 0 && <> ₹{toWallet} is back in your <Link to="/wallet">wallet</Link>.</>}</p>
             : !unpaid && <Tracker order={o} />}
           {unpaid && <Pay key={o.id} order={o} startNow={justOrdered} reload={reload} />}
-          {(o.status === 'placed' || unpaid) && <p><button className="button secondary" disabled={cancelling} onClick={cancel}>Cancel order</button></p>}
+          {(o.status === 'placed' || unpaid) && <CancelOrder busy={cancelling} onCancel={cancel} />}
           {active && !o.pickup && <ShareTracking order={o} />}
           {active && o.agent_name && <Chat key={o.agent_name} orderId={o.id} name={o.agent_name} unread={o.unread} />}
           {active && (
