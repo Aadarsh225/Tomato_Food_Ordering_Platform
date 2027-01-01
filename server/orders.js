@@ -187,8 +187,17 @@ orderRoutes.get('/active', async (req, res) => {
   res.json(rows);
 });
 
+/** The latest 100 orders, or with ?q= those whose restaurant, a dish or the order number matches. */
 orderRoutes.get('/', async (req, res) => {
-  const { rows } = await query(`${orderSelect} ORDER BY o.id DESC LIMIT 100`, [req.user.id]);
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase().slice(0, 60) : '';
+  const { rows } = q
+    ? await query(
+      `${orderSelect} AND (strpos(lower(r.name), $2) > 0 OR '#' || o.id = $2 OR o.id::text = $2
+         OR EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND strpos(lower(i.name), $2) > 0))
+       ORDER BY o.id DESC LIMIT 100`,
+      [req.user.id, q],
+    )
+    : await query(`${orderSelect} ORDER BY o.id DESC LIMIT 100`, [req.user.id]);
   res.json(rows);
 });
 
