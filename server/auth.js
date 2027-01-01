@@ -236,6 +236,7 @@ authRoutes.post('/delete-account', async (req, res) => {
     await db.query(`DELETE FROM messages WHERE order_id IN (${mine})`, [req.user.id]);
     await db.query(`DELETE FROM support_messages WHERE NOT from_admin AND request_id IN (SELECT id FROM support_requests WHERE order_id IN (${mine}))`, [req.user.id]);
     await db.query("UPDATE table_bookings SET note = '' WHERE customer_id = $1", [req.user.id]);
+    await db.query('DELETE FROM customer_notes WHERE customer_id = $1', [req.user.id]);
     for (const table of ['addresses', 'favourites', 'favourite_dishes', 'hidden_restaurants', 'notifications', 'login_codes', 'password_resets', 'sessions']) {
       await db.query(`DELETE FROM ${table} WHERE user_id = $1`, [req.user.id]);
     }

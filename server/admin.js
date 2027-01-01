@@ -12,6 +12,7 @@ import { DOCUMENT_SUMMARY, adminDocumentRoutes, requirePapers } from './document
 import { adminLogRoutes, logAdminChanges } from './admin-log.js';
 import { requireRole } from './auth.js';
 import { supportMayUse, teamRoutes } from './team.js';
+import { customerNoteRoutes } from './customer-notes.js';
 import { adminAnnouncementRoutes } from './announcements.js';
 import { adminCityPauseRoutes } from './city-pauses.js';
 import { adminReviewReportRoutes } from './review-reports.js';
@@ -30,6 +31,7 @@ export const adminRoutes = Router();
 adminRoutes.use((req, res, next) => (req.user?.role === 'support' && supportMayUse(req) ? next() : requireRole('admin')(req, res, next)));
 adminRoutes.use(logAdminChanges);
 adminRoutes.use('/activity', adminLogRoutes);
+adminRoutes.use('/customers/:id/notes', customerNoteRoutes);
 adminRoutes.use('/team', teamRoutes);
 adminRoutes.use('/orders', adminOrderRoutes);
 adminRoutes.use('/alerts', adminAlertRoutes);
@@ -97,7 +99,8 @@ adminRoutes.get('/customers', async (req, res) => {
   const { rows } = await query(
     `SELECT * FROM (
        SELECT u.id, u.name, u.email, u.phone, u.status, u.cod_refusals, u.cod_refusals >= ${COD_REFUSAL_LIMIT} AS cash_off, u.created_at, count(o.id)::int AS orders,
-         coalesce(sum(o.total + o.wallet_used) FILTER (WHERE o.status = 'delivered'), 0)::int AS spent, ${customerRisk('u.id')} AS risk
+         coalesce(sum(o.total + o.wallet_used) FILTER (WHERE o.status = 'delivered'), 0)::int AS spent, ${customerRisk('u.id')} AS risk,
+         (SELECT count(*)::int FROM customer_notes n WHERE n.customer_id = u.id) AS notes
        FROM users u LEFT JOIN orders o ON o.customer_id = u.id
        WHERE u.role = 'customer' AND position($1 IN lower(concat_ws(' ', u.name, u.email, u.phone))) > 0
        GROUP BY u.id

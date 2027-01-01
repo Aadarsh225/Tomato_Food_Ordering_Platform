@@ -853,3 +853,13 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_budget INTEGER CHECK (monthly
 
 -- Agent compliments: with a 4 or 5 star delivery rating, the customer can say what went well.
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS agent_compliments TEXT[] NOT NULL DEFAULT '{}';
+
+-- Notes about a customer, for admins and support only. The customer never sees them; they go when the account is deleted.
+CREATE TABLE IF NOT EXISTS customer_notes (
+  id          SERIAL PRIMARY KEY,
+  customer_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  author_id   INTEGER REFERENCES users ON DELETE SET NULL,
+  text        TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS customer_notes_customer_idx ON customer_notes (customer_id, id);
