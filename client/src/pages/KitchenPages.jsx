@@ -21,6 +21,7 @@ export function KitchenMenu() {
       {r && isOwner && <DealForm restaurant={r} reload={reload} />}
       {r && isOwner && <StampForm restaurant={r} reload={reload} />}
       {r && isOwner && <MinOrderForm restaurant={r} reload={reload} />}
+      {r && isOwner && <AutoAcceptForm restaurant={r} reload={reload} />}
       {r && isOwner && <FaqForm restaurant={r} reload={reload} />}
       {r && <MenuEditor restaurant={r} base="/kitchen" addTo="/kitchen/items" comboTo="/kitchen/combos" importTo="/kitchen/menu/import" specialTo="/kitchen/special" reload={reload} canEdit={isOwner} />}
     </>
@@ -128,6 +129,29 @@ function MinOrderForm({ restaurant: r, reload }) {
       <div className="row">
         <button className="button" disabled={busy}>Save minimum order</button>
         {r.min_order && <button type="button" className="link danger" disabled={busy} onClick={() => save(null, 'You now deliver orders of any size.')}>Remove minimum</button>}
+      </div>
+    </form>
+  );
+}
+
+/** Every order is accepted as soon as it can be started, with one cooking time. */
+function AutoAcceptForm({ restaurant: r, reload }) {
+  const { busy, error, run } = useAction();
+  const [saved, setSaved] = useState('');
+  const save = (minutes, message) => run(async () => { await api('/kitchen/auto-accept', { method: 'PUT', body: { minutes } }); await reload(); setSaved(message); });
+  const submit = (event) => { event.preventDefault(); save(Number(new FormData(event.currentTarget).get('minutes')), 'New orders will be accepted for you.'); };
+  return (
+    <form className="edit-form" onSubmit={submit}>
+      <h2>Accept orders automatically</h2>
+      <p>{r.auto_accept_minutes
+        ? <>Every new order is accepted for you within seconds, to be ready in <strong>{r.auto_accept_minutes} minutes</strong>. Booked orders are accepted when it is time to start them.</>
+        : 'You accept or reject each order yourself.'}</p>
+      <Field label="Cooking time (minutes)" name="minutes" type="number" min={5} max={90} defaultValue={r.auto_accept_minutes ?? 20} hint="From 5 to 90. You can still ask for more time on an order." />
+      {error && <p className="error" role="alert">{error}</p>}
+      {saved && <p role="status">{saved}</p>}
+      <div className="row">
+        <button className="button" disabled={busy}>{r.auto_accept_minutes ? 'Save cooking time' : 'Accept orders automatically'}</button>
+        {r.auto_accept_minutes && <button type="button" className="link danger" disabled={busy} onClick={() => save(null, 'You will accept each order yourself again.')}>Turn off</button>}
       </div>
     </form>
   );
