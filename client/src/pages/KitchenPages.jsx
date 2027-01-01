@@ -20,7 +20,7 @@ export function KitchenMenu() {
       {!r && !error && <p role="status">Loading menu…</p>}
       {r && isOwner && <DealForm restaurant={r} reload={reload} />}
       {r && isOwner && <StampForm restaurant={r} reload={reload} />}
-      {r && isOwner && <FaqForm key={JSON.stringify(r.faqs)} restaurant={r} reload={reload} />}
+      {r && isOwner && <FaqForm restaurant={r} reload={reload} />}
       {r && <MenuEditor restaurant={r} base="/kitchen" addTo="/kitchen/items" comboTo="/kitchen/combos" importTo="/kitchen/menu/import" specialTo="/kitchen/special" reload={reload} canEdit={isOwner} />}
     </>
   );
