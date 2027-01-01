@@ -15,6 +15,7 @@ import { Rating, Review } from '../Ratings.jsx';
 import RestaurantCard from '../RestaurantCard.jsx';
 import { VegModeSwitch, passesVegMode, useEggOk, useVegMode } from '../VegMode.jsx';
 import { translate as t } from '../lang.jsx';
+import { rememberViewed } from '../recent.js';
 
 const CityMap = lazy(() => import('../CityMap.jsx'));
 const TABS = { overview: 'Overview', menu: 'Menu', reviews: 'Reviews', photos: 'Photos' };
@@ -218,7 +219,7 @@ export default function Restaurant() {
     setSearch('');
     setError('');
     api(`/restaurants/${encodeURIComponent(id)}`)
-      .then((data) => { if (!stale) setRestaurant(data); })
+      .then((data) => { if (!stale) { setRestaurant(data); rememberViewed(data.id); } })
       .catch((err) => { if (!stale) setError(err.message); });
     return () => { stale = true; };
   }, [id]);
