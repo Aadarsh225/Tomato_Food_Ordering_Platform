@@ -149,6 +149,12 @@ function Overview({ r, place, favourites }) {
         </dl>
         {popular.length > 0 && <><h2>{t('Popular dishes')}</h2><p>{popular.map((m) => m.name).join(', ')}</p></>}
       </section>
+      {r.faqs?.length > 0 && (
+        <section className="faqs">
+          <h2>{t('Good to know')}</h2>
+          {r.faqs.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
+        </section>
+      )}
       {hasPin(r) && (
         <section>
           <h2>{t('Location')}</h2>

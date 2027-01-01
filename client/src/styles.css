@@ -1024,3 +1024,6 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .faq-form legend { padding: 0 .3rem; font-weight: 600; }
 .faq-form fieldset .link { justify-self: start; }
 .faq-form > .link { justify-self: start; align-self: flex-start; }
+.faqs details { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.faqs summary { cursor: pointer; font-weight: 600; }
+.faqs details p { margin: .4rem 0 0; color: var(--muted); }
