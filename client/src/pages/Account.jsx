@@ -5,6 +5,7 @@ import ChangePassword from '../ChangePassword.jsx';
 import Heading from '../Heading.jsx';
 import YourData from '../YourData.jsx';
 import Allergies from '../Allergies.jsx';
+import Budget from '../Budget.jsx';
 import LunchPlans from '../LunchPlans.jsx';
 import YourYear from '../YourYear.jsx';
 import { HiddenRestaurants } from '../Favourites.jsx';
@@ -21,6 +22,7 @@ export default function Account() {
       </dl>
       <p className="account-links"><Link to="/wallet">Wallet and invites</Link> <Link to="/gold">Tomato Gold</Link> <Link to="/gift-cards">Gift cards</Link> <Link to="/dining">Table bookings</Link> <Link to={`/foodies/${user.id}`}>Your foodie profile</Link></p>
       {user.role === 'customer' && <YourYear />}
+      {user.role === 'customer' && <Budget />}
       <section className="saved">
         <h2>Saved addresses</h2>
         <Addresses />

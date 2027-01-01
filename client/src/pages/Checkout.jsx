@@ -8,6 +8,7 @@ import { useAuth } from '../auth.jsx';
 import { choicesText, lineKey, toOrder, useBill, useCart } from '../cart.jsx';
 import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
+import { useLoad } from '../hooks.js';
 import { translate as t } from '../lang.jsx';
 
 export const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -44,6 +45,18 @@ function DeliveryTime({ slots, value, onChange, mustBook, why = 'The restaurant 
         </div>
       )}
     </>
+  );
+}
+
+/** A heads-up, not a block, when this order takes the customer past their monthly budget. */
+function OverBudget({ spend }) {
+  const { data } = useLoad('/account/budget');
+  if (!data?.budget || data.spent + spend <= data.budget) return null;
+  const over = data.spent + spend - data.budget;
+  return (
+    <p className="budget-warning" role="status">
+      {data.spent >= data.budget ? `You are already over your ₹${data.budget.toLocaleString('en-IN')} budget for ${data.month}.` : `This order takes you ₹${over.toLocaleString('en-IN')} over your ₹${data.budget.toLocaleString('en-IN')} budget for ${data.month}.`} <Link to="/account">Change budget</Link>
+    </p>
   );
 }
 
@@ -185,6 +198,7 @@ export default function Checkout() {
               <Checkbox label={t('I know, and want to order it anyway')} checked={allergyOk} onChange={(e) => setAllergyOk(e.target.checked)} />
             </div>
           )}
+          {bill && <OverBudget spend={bill.total + bill.wallet_used} />}
           {!addressId && !pickup && <p>Save a delivery address to continue.</p>}
           <button className="button wide" disabled={busy || !bill || (!addressId && !pickup) || Boolean(needsCart) || (risky.length > 0 && !allergyOk)} onClick={placeOrder}>
             {busy ? 'Placing order…' : `${t('Place order')}${bill ? ` · ₹${bill.total}` : ''}`}

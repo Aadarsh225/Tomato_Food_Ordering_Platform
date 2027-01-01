@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { query } from './db.js';
 import { HttpError } from './errors.js';
+import { readInt } from './input.js';
 import { ITEMS } from './order-actions.js';
 
 export const myDataRoutes = Router();
 
 // Everything Tomato keeps about a customer, as one file they can download.
 const PARTS = {
-  profile: 'SELECT id, name, email, phone, city, created_at, gold_until, invite_code, profile_public, allergies FROM users WHERE id = $1',
+  profile: 'SELECT id, name, email, phone, city, created_at, gold_until, invite_code, profile_public, allergies, monthly_budget FROM users WHERE id = $1',
   addresses: 'SELECT label, line, area, directions, lat, lng FROM addresses WHERE user_id = $1 ORDER BY id',
   open_alerts: 'SELECT r.name AS restaurant, a.created_at FROM open_alerts a JOIN restaurants r ON r.id = a.restaurant_id WHERE a.user_id = $1 ORDER BY a.created_at',
   favourites: 'SELECT r.name AS restaurant FROM favourites f JOIN restaurants r ON r.id = f.restaurant_id WHERE f.user_id = $1 ORDER BY r.name',
@@ -40,6 +41,28 @@ myDataRoutes.get('/data', async (req, res) => {
 });
 
 // A customer's year on Tomato: delivered orders only, counted by India time.
+/** What the customer spent this month in India time, counted like the year: food paid by card, cash or wallet. */
+async function budgetOf(userId) {
+  const { rows: [row] } = await query(
+    `SELECT u.monthly_budget AS budget, to_char(now() AT TIME ZONE 'Asia/Kolkata', 'FMMonth') AS month,
+            (SELECT coalesce(sum(o.total + o.wallet_used), 0)::int FROM orders o WHERE o.customer_id = u.id AND o.status NOT IN ('cancelled', 'awaiting_payment')
+               AND date_trunc('month', o.created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata')) AS spent
+       FROM users u WHERE u.id = $1`, [userId]);
+  return row;
+}
+
+myDataRoutes.get('/budget', async (req, res) => {
+  if (req.user?.role !== 'customer') throw new HttpError(403, 'Only customers have a food budget.');
+  res.json(await budgetOf(req.user.id));
+});
+
+myDataRoutes.put('/budget', async (req, res) => {
+  if (req.user?.role !== 'customer') throw new HttpError(403, 'Only customers have a food budget.');
+  const budget = req.body?.budget === null ? null : readInt(req.body?.budget, 'Your monthly budget', 500, 100_000);
+  await query('UPDATE users SET monthly_budget = $1 WHERE id = $2', [budget, req.user.id]);
+  res.json(await budgetOf(req.user.id));
+});
+
 myDataRoutes.get('/year', async (req, res) => {
   if (req.user?.role !== 'customer') throw new HttpError(403, 'Only customers have a year on Tomato.');
   const now = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 4);

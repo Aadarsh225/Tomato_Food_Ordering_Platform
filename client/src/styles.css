@@ -990,3 +990,12 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 
 /* Day 116: wrong map pin */
 .options li .pin-warning { color: var(--danger); font-weight: 600; }
+
+/* Day 117: monthly food budget */
+.budget { margin-top: 2rem; }
+.budget-meter { height: .6rem; margin: .4rem 0 .2rem; overflow: hidden; border-radius: 99px; background: var(--line); }
+.budget-meter span { display: block; height: 100%; border-radius: 99px; background: var(--leaf); }
+.budget-meter.high span { background: var(--danger); }
+.budget-form { align-items: flex-end; flex-wrap: wrap; }
+.budget-form .field { flex: 1 1 12rem; margin: 0; }
+.budget-warning { margin: 0 0 .8rem; padding: .7rem .9rem; border: 2px solid var(--warn); border-radius: 12px; color: var(--warn); font-weight: 600; }

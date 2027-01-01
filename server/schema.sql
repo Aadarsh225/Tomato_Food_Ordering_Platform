@@ -847,3 +847,6 @@ ALTER TABLE order_items ADD COLUMN IF NOT EXISTS spice TEXT CHECK (spice IN ('Mi
 -- Wrong map pin: the agent says the customer's pin is in the wrong place. The saved address keeps the warning until its pin moves.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS pin_reported_at TIMESTAMPTZ;
 ALTER TABLE addresses ADD COLUMN IF NOT EXISTS pin_reported_at TIMESTAMPTZ;
+
+-- Monthly food budget: what the customer means to spend on Tomato each month, in India time. Null means none.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_budget INTEGER CHECK (monthly_budget BETWEEN 500 AND 100000);
