@@ -40,3 +40,18 @@ test('the agent rates the pickup once, with problems only for low ratings', asyn
 
   assert.equal((await rate(await order('delivered'), { rating: 5 })).status, 204, 'after delivery too');
 });
+
+test('the restaurant sees how agents rated its pickups', async () => {
+  const admin = browser(), kitchen = browser();
+  const owner = { name: 'Rosa Kitchen', email: 'rosa@example.com', phone: '9876543211', password: 'password1' };
+  await admin('POST', '/auth/login', { email: 'admin@example.com', password: 'admin-test-password' });
+  await admin('POST', `/admin/restaurants/${restaurantId}/login`, owner);
+  await kitchen('POST', '/auth/login', owner);
+  await pool.query("UPDATE orders SET created_at = now() - interval '20 days' WHERE id = $1", [await order('delivered')]);
+  const old = (await pool.query('SELECT max(id) AS id FROM orders')).rows[0].id;
+  assert.equal((await rate(old, { rating: 1, problems: ['poor_packing'] })).status, 204);
+
+  const week = (await kitchen('GET', '/kitchen/insights?days=7')).data.pickup;
+  assert.deepEqual(week, { rating: 3.5, count: 2, kept_waiting: 1, poor_packing: 1 }, 'the 2 and 5 from the first test');
+  assert.deepEqual((await kitchen('GET', '/kitchen/insights?days=30')).data.pickup, { rating: 2.7, count: 3, kept_waiting: 1, poor_packing: 2 });
+});

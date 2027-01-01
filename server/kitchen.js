@@ -117,7 +117,7 @@ kitchenRoutes.get('/insights', async (req, res) => {
   if (![7, 30].includes(days)) throw new HttpError(400, 'Choose 7 or 30 days.');
   const id = req.restaurant.id;
   const DELIVERED = `o.restaurant_id = $1 AND o.status = 'delivered' AND ${SINCE('o.delivered_at')}`;
-  const [daily, dishes, hours, ratings, customers, dishRatings] = await Promise.all([
+  const [daily, dishes, hours, ratings, customers, dishRatings, pickup] = await Promise.all([
     query(
       `SELECT to_char(d.day, 'YYYY-MM-DD') AS day, ${SALES} AS sales, count(o.id)::int AS orders
        FROM generate_series(${INDIA('now()')}::date - ($2::int - 1), ${INDIA('now()')}::date, interval '1 day') AS d(day)
@@ -158,8 +158,15 @@ kitchenRoutes.get('/insights', async (req, res) => {
        GROUP BY m.id ORDER BY rating, count DESC, m.name LIMIT 10`,
       [id, days],
     ),
+    // How delivery agents found the counter, counted by when the order was placed.
+    query(
+      `SELECT round(avg(pickup_rating), 1)::float AS rating, count(*)::int AS count,
+         count(*) FILTER (WHERE 'kept_waiting' = ANY(pickup_problems))::int AS kept_waiting, count(*) FILTER (WHERE 'poor_packing' = ANY(pickup_problems))::int AS poor_packing
+       FROM orders WHERE restaurant_id = $1 AND pickup_rating IS NOT NULL AND ${SINCE('created_at')}`,
+      [id, days],
+    ),
   ]);
-  res.json({ daily: daily.rows, dishes: dishes.rows, hours: hours.rows, ratings: ratings.rows[0], customers: customers.rows[0], dish_ratings: dishRatings.rows });
+  res.json({ daily: daily.rows, dishes: dishes.rows, hours: hours.rows, ratings: ratings.rows[0], customers: customers.rows[0], dish_ratings: dishRatings.rows, pickup: pickup.rows[0] });
 });
 
 kitchenRoutes.get('/bookings', kitchenBookings);
