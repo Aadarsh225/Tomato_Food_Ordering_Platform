@@ -117,7 +117,7 @@ kitchenRoutes.get('/insights', async (req, res) => {
   if (![7, 30].includes(days)) throw new HttpError(400, 'Choose 7 or 30 days.');
   const id = req.restaurant.id;
   const DELIVERED = `o.restaurant_id = $1 AND o.status = 'delivered' AND ${SINCE('o.delivered_at')}`;
-  const [daily, dishes, hours, ratings, customers, dishRatings, pickup] = await Promise.all([
+  const [daily, dishes, hours, ratings, customers, dishRatings, pickup, cancelled] = await Promise.all([
     query(
       `SELECT to_char(d.day, 'YYYY-MM-DD') AS day, ${SALES} AS sales, count(o.id)::int AS orders
        FROM generate_series(${INDIA('now()')}::date - ($2::int - 1), ${INDIA('now()')}::date, interval '1 day') AS d(day)
@@ -165,8 +165,15 @@ kitchenRoutes.get('/insights', async (req, res) => {
        FROM orders WHERE restaurant_id = $1 AND pickup_rating IS NOT NULL AND ${SINCE('created_at')}`,
       [id, days],
     ),
+    // Orders customers cancelled before the kitchen accepted them, and why, if they said.
+    query(
+      `SELECT count(*)::int AS count, count(*) FILTER (WHERE cancel_why = 'changed_mind')::int AS changed_mind, count(*) FILTER (WHERE cancel_why = 'mistake')::int AS mistake,
+         count(*) FILTER (WHERE cancel_why = 'too_long')::int AS too_long, count(*) FILTER (WHERE cancel_why = 'wrong_details')::int AS wrong_details
+       FROM orders WHERE restaurant_id = $1 AND status = 'cancelled' AND cancel_reason = 'Cancelled by the customer' AND ${SINCE('created_at')}`,
+      [id, days],
+    ),
   ]);
-  res.json({ daily: daily.rows, dishes: dishes.rows, hours: hours.rows, ratings: ratings.rows[0], customers: customers.rows[0], dish_ratings: dishRatings.rows, pickup: pickup.rows[0] });
+  res.json({ daily: daily.rows, dishes: dishes.rows, hours: hours.rows, ratings: ratings.rows[0], customers: customers.rows[0], dish_ratings: dishRatings.rows, pickup: pickup.rows[0], cancelled: cancelled.rows[0] });
 });
 
 kitchenRoutes.get('/bookings', kitchenBookings);
