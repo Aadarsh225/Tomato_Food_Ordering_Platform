@@ -15,6 +15,7 @@ import { useLoad } from '../hooks.js';
 import { QuickRate } from '../Ratings.jsx';
 import { VegModeSwitch, useVegQuery } from '../VegMode.jsx';
 import { translate as t } from '../lang.jsx';
+import { recentlyViewed } from '../recent.js';
 
 const CityMap = lazy(() => import('../CityMap.jsx'));
 
@@ -234,6 +235,7 @@ function PickShelves({ restaurants, favourites, near }) {
   const cards = (list) => list.slice(0, SHELF_SIZE).map((r) => <RestaurantCard key={r.id} r={r} favourites={favourites} />);
   return (
     <>
+      <Shelf title="Recently viewed" className="picks">{cards(pick(recentlyViewed()))}</Shelf>
       {data.because && <Shelf title={`Because you ordered ${data.because.food}`} className="picks">{cards(pick(data.because.ids).sort((a, b) => b.is_open - a.is_open))}</Shelf>}
       <Shelf title={near ? 'Trending near you this week' : 'Trending this week'} className="picks">{cards(pick(data.trending).filter((r) => !near || r.km <= NEAR_KM))}</Shelf>
       <Shelf title="New on Tomato" className="picks">{cards(pick(data.new))}</Shelf>

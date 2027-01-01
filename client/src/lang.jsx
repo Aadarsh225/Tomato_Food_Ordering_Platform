@@ -11,7 +11,7 @@ const HINDI = {
   'All cuisines': 'सभी व्यंजन', 'Sort by': 'क्रम', Recommended: 'सुझाए गए', 'Nearest first': 'सबसे पास पहले', 'Highest rated': 'सबसे अच्छी रेटिंग',
   'Fastest delivery': 'सबसे जल्दी डिलीवरी', 'Lowest cost': 'सबसे कम दाम', 'Pure veg': 'शुद्ध शाकाहारी', 'Open now': 'अभी खुले', Favourites: 'पसंदीदा',
   'Clear all': 'सब हटाएँ', 'Offers for you': 'आपके लिए ऑफ़र', 'What’s on your mind?': 'आज क्या खाएँगे?', 'Order again': 'फिर से ऑर्डर करें',
-  'Top rated': 'टॉप रेटेड', 'Trending this week': 'इस हफ़्ते लोकप्रिय', 'Trending near you this week': 'इस हफ़्ते आपके पास लोकप्रिय', 'New on Tomato': 'Tomato पर नए',
+  'Top rated': 'टॉप रेटेड', 'Recently viewed': 'हाल ही में देखे', 'Trending this week': 'इस हफ़्ते लोकप्रिय', 'Trending near you this week': 'इस हफ़्ते आपके पास लोकप्रिय', 'New on Tomato': 'Tomato पर नए',
   Restaurants: 'रेस्टोरेंट', Dishes: 'व्यंजन', 'Show map': 'मैप देखें', 'Show list': 'सूची देखें', 'No restaurants found': 'कोई रेस्टोरेंट नहीं मिला',
   '{n} restaurant in {city}': '{city} में {n} रेस्टोरेंट', '{n} restaurants in {city}': '{city} में {n} रेस्टोरेंट', 'Loading restaurants…': 'रेस्टोरेंट लोड हो रहे हैं…',
   '{n} min': '{n} मिनट', '₹{n} for two': 'दो लोगों के लिए ₹{n}', 'Too far to deliver': 'डिलीवरी के लिए बहुत दूर', New: 'नया',
