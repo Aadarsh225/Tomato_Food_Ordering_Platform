@@ -348,10 +348,10 @@ kitchenRoutes.put('/reviews/:id/reply', async (req, res) => {
 kitchenRoutes.get('/menu', async (req, res) => {
   const [menu, deal] = await Promise.all([
     query(`SELECT ${MENU_COLUMNS} FROM menu_items WHERE restaurant_id = $1 ORDER BY id`, [req.restaurant.id]),
-    query(`SELECT ${DEAL}, ${SPECIAL_ID} AS special_id, r.stamp_every, r.stamp_reward, r.faqs FROM restaurants r WHERE r.id = $1`, [req.restaurant.id]),
+    query(`SELECT ${DEAL}, ${SPECIAL_ID} AS special_id, r.stamp_every, r.stamp_reward, r.faqs, r.min_order FROM restaurants r WHERE r.id = $1`, [req.restaurant.id]),
   ]);
-  const { deal: offer, special_id, stamp_every, stamp_reward, faqs } = deal.rows[0];
-  res.json({ ...req.restaurant, menu: menu.rows, deal: offer, special_id, stamp_every, stamp_reward, faqs });
+  const { deal: offer, special_id, stamp_every, stamp_reward, faqs, min_order } = deal.rows[0];
+  res.json({ ...req.restaurant, menu: menu.rows, deal: offer, special_id, stamp_every, stamp_reward, faqs, min_order });
 });
 
 /** Makes one dish today's special, shown first on the menu until midnight, or clears it with { id: null }. Owners only. */
@@ -388,6 +388,13 @@ function readFaqs(body) {
     return { q, a };
   });
 }
+
+kitchenRoutes.put('/min-order', async (req, res) => {
+  const amount = req.body?.amount === null ? null : readInt(req.body?.amount, 'The minimum order', 50, 1000);
+  await query('UPDATE restaurants SET min_order = $1 WHERE id = $2', [amount, req.restaurant.id]);
+  notifyChange();
+  res.status(204).end();
+});
 
 kitchenRoutes.put('/faqs', async (req, res) => {
   await query('UPDATE restaurants SET faqs = $1 WHERE id = $2', [JSON.stringify(readFaqs(req.body)), req.restaurant.id]);

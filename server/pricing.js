@@ -113,7 +113,7 @@ export async function priceCart(db, body, address, customerId = null) {
   const tip = pickup ? 0 : readInt(body.tip ?? 0, 'The tip', 0, MAX_TIP);
   if (!isId(body.restaurantId)) throw new HttpError(404, 'Restaurant not found.');
   const { rows: [found] } = await db.query(
-    `SELECT r.id, r.name, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders, ${ETA}, ${PAUSED_UNTIL}, ${HOURS}, r.packaging_fee, r.delivery_km, r.lat, r.lng, ${DEAL}
+    `SELECT r.id, r.name, ${OPEN_NOW} AS is_open, r.is_open AS taking_orders, ${ETA}, ${PAUSED_UNTIL}, ${HOURS}, r.packaging_fee, r.delivery_km, r.lat, r.lng, r.min_order, ${DEAL}
      FROM restaurants r WHERE r.id = $1`,
     [body.restaurantId],
   );
@@ -187,6 +187,8 @@ export async function priceCart(db, body, address, customerId = null) {
   const wallet_balance = customerId ? await walletBalance(db, customerId) : 0;
   const wallet_used = body.useWallet === true ? Math.min(wallet_balance, full) : 0;
   return {
+    // How much more food a delivery order needs to reach the restaurant's minimum; 0 when it does.
+    min_order_short: !pickup && restaurant.min_order ? Math.max(0, restaurant.min_order - subtotal) : 0,
     pickup, large_order: large ? LARGE_ORDER_TEXT : null, restaurant, lines, unavailable, only_left, subtotal, deal, deal_discount, deal_text: [deal_off && deal.text, stamp_discount && STAMP_TEXT].filter(Boolean).join(' + ') || null, stamps, stamp_discount, ...coupon, gold_discount, distance_km, delivery_fee, tax, tip, fees, agent_bonus: sum(forAgent),
     gold_saved: member ? goldSaving : 0, gold_could_save: member ? 0 : goldSaving, wallet_balance, wallet_used, total: full - wallet_used,
   };

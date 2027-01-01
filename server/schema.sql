@@ -866,3 +866,6 @@ CREATE INDEX IF NOT EXISTS customer_notes_customer_idx ON customer_notes (custom
 
 -- Restaurant FAQs: up to 8 questions and answers the owner writes, as [{"q", "a"}, ...], shown on the restaurant page.
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS faqs JSONB NOT NULL DEFAULT '[]';
+
+-- Minimum order: the smallest food total a restaurant delivers, set by its owner. Takeaway has none. Null means none.
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS min_order INTEGER CHECK (min_order BETWEEN 50 AND 1000);

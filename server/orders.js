@@ -126,6 +126,7 @@ export async function placeOrder(customerId, body = {}, now = Date.now()) {
     if (!bill.restaurant.taking_orders) throw new HttpError(409, `${bill.restaurant.name} is closed right now.`);
     if (!bill.restaurant.is_open && !req.body.scheduledFor) throw new HttpError(409, `${bill.restaurant.name} is ${bill.restaurant.paused_until ? 'too busy for new orders' : 'closed'} now. Book a delivery for later.`);
     if (bill.unavailable.length) throw new HttpError(409, 'Some dishes are no longer available. Remove them from your cart to continue.');
+    if (bill.min_order_short) throw new HttpError(409, `${bill.restaurant.name} delivers orders from ₹${bill.restaurant.min_order}. Add ₹${bill.min_order_short} more, or choose takeaway.`);
     if (bill.coupon_error) throw new HttpError(409, bill.coupon_error);
     if (bill.total !== total) throw new HttpError(409, `The total has changed to ₹${bill.total}. Check the bill and order again.`);
 
