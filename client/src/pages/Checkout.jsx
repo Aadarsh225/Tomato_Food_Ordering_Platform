@@ -191,6 +191,7 @@ export default function Checkout() {
           {lastBill ? <Bill bill={lastBill} /> : !billError && <p role="status">Working out your bill…</p>}
           {(error || billError) && <p className="error" role="alert">{error || billError}</p>}
           {needsCart && <p>Something in your cart needs attention. <Link to="/cart">Review cart</Link></p>}
+          {bill?.min_order_short > 0 && <p className="error" role="alert">{bill.restaurant.name} delivers orders from ₹{bill.restaurant.min_order}. <Link to="/cart">Add ₹{bill.min_order_short} more</Link>, or pick it up yourself.</p>}
           {risky.length > 0 && (
             <div className="allergy-warning box" role="alert">
               <p><strong>{t('Check before ordering')}</strong></p>
@@ -200,7 +201,7 @@ export default function Checkout() {
           )}
           {bill && <OverBudget spend={bill.total + bill.wallet_used} />}
           {!addressId && !pickup && <p>Save a delivery address to continue.</p>}
-          <button className="button wide" disabled={busy || !bill || (!addressId && !pickup) || Boolean(needsCart) || (risky.length > 0 && !allergyOk)} onClick={placeOrder}>
+          <button className="button wide" disabled={busy || !bill || (!addressId && !pickup) || Boolean(needsCart) || bill.min_order_short > 0 || (risky.length > 0 && !allergyOk)} onClick={placeOrder}>
             {busy ? 'Placing order…' : `${t('Place order')}${bill ? ` · ₹${bill.total}` : ''}`}
           </button>
         </aside>

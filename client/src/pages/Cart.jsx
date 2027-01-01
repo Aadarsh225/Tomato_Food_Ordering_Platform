@@ -141,6 +141,7 @@ export default function Cart() {
           {lastBill && (lastBill.distance_km == null
             ? lastBill.delivery_fee > 0 && <p>Delivery costs more for longer trips. You will see the exact fee when you choose an address.</p>
             : <p>Delivering to {address?.label}, {address?.line}.</p>)}
+          {lastBill?.min_order_short > 0 && <p className="deal-hint">{lastBill.restaurant.name} delivers orders from ₹{lastBill.restaurant.min_order}. Add ₹{lastBill.min_order_short} more, or pick it up yourself.</p>}
           {ready
             ? <Link className="button wide" to="/checkout">{t('Continue to checkout')}</Link>
             : <button className="button wide" disabled>{t('Continue to checkout')}</button>}

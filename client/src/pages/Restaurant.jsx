@@ -142,6 +142,7 @@ function Overview({ r, place, favourites }) {
         <dl className="details">
           <dt>{t('Cuisines')}</dt><dd>{r.cuisines}</dd>
           <dt>{t('Average cost')}</dt><dd>₹{r.cost_for_two} for two people</dd>
+          {r.min_order && <><dt>Minimum order</dt><dd>₹{r.min_order} for delivery, none if you pick it up</dd></>}
           <dt>{t('Hours')}</dt><dd>{hoursText(r)}</dd>
           <dt>{t('Food')}</dt><dd>{r.pure_veg ? 'Pure veg' : 'Veg and non-veg'}</dd>
           {r.hygiene_rating && <><dt>Hygiene</dt><dd>{HYGIENE_LABELS[r.hygiene_rating]}, inspected on {new Date(r.hygiene_checked_on).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</dd></>}
