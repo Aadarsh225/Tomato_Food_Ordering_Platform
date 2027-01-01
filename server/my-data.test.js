@@ -37,14 +37,15 @@ test('a customer deletes their account: personal details go, orders stay without
   assert.deepEqual([busy.status, busy.data.error], [409, 'You have an order on the way. You can delete your account once it is delivered or cancelled.']);
   await customer('POST', `/orders/${orderId}/cancel`);
 
+  assert.equal((await customer('PUT', '/account/budget', { budget: 3000 })).status, 200);
   const done = await customer('POST', '/auth/delete-account', { password: me.password });
   assert.equal(done.status, 204);
   assert.equal(await customer('GET', '/auth/me').then((r) => r.data), null, 'logged out');
   assert.equal((await browser()('POST', '/auth/login', { email: me.email, password: me.password })).status, 401);
   assert.equal((await browser()('POST', '/auth/signup', { ...me, role: 'customer' })).status, 201, 'the email can be used again');
 
-  const { rows: [user] } = await pool.query("SELECT name, email, phone, status, deleted_at IS NOT NULL AS deleted FROM users WHERE email LIKE 'deleted-%'");
-  assert.deepEqual([user.name, user.phone, user.status, user.deleted], ['Deleted user', '', 'blocked', true]);
+  const { rows: [user] } = await pool.query("SELECT name, email, phone, status, monthly_budget, deleted_at IS NOT NULL AS deleted FROM users WHERE email LIKE 'deleted-%'");
+  assert.deepEqual([user.name, user.phone, user.status, user.monthly_budget, user.deleted], ['Deleted user', '', 'blocked', null, true]);
   assert.match(user.email, /^deleted-\d+@deleted\.invalid$/);
   const { rows: [order] } = await pool.query('SELECT address, note, instructions, lat, total FROM orders WHERE id = $1', [orderId]);
   assert.deepEqual([order.address, order.note, order.instructions, order.lat], ['Removed', '', [], null]);

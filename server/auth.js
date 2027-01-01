@@ -241,7 +241,7 @@ authRoutes.post('/delete-account', async (req, res) => {
     }
     await db.query(
       `UPDATE users SET name = 'Deleted user', email = 'deleted-' || id || '@deleted.invalid', phone = '', password_hash = $2, status = 'blocked',
-         lat = NULL, lng = NULL, city = NULL, gold_until = NULL, invite_code = NULL, profile_public = false, allergies = '{}', deleted_at = now() WHERE id = $1`,
+         lat = NULL, lng = NULL, city = NULL, gold_until = NULL, invite_code = NULL, profile_public = false, allergies = '{}', monthly_budget = NULL, deleted_at = now() WHERE id = $1`,
       [req.user.id, await hashPassword(randomBytes(32).toString('hex'))],
     );
   });
