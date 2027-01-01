@@ -12,7 +12,8 @@ import Heading from '../Heading.jsx';
 import { DocumentList } from './AgentDocuments.jsx';
 import PinPicker from '../PinPicker.jsx';
 import { useLiveReload } from '../live.jsx';
-import { Rating } from '../Ratings.jsx';
+import { COMPLIMENTS, Rating } from '../Ratings.jsx';
+import { useLoad } from '../hooks.js';
 
 function Pending() {
   const { user, refresh } = useAuth();
@@ -163,6 +164,7 @@ function Dashboard() {
         <span>All time <strong>₹{earnings.total}</strong> from {earnings.deliveries}</span>
         {rating !== null && <span>Your rating <Rating value={rating} /></span>}
       </p>
+      <Compliments />
       <HelpButton help={data.help} busy={busy} act={act} />
       <Incentives incentives={incentives} />
       <p className="shift-note">{shift ? <>You are on the <strong>{shift.label.toLowerCase()} shift</strong> until {hourText(shift.to)}, so you are offered orders first. <Link to="/agent/shifts">Your shifts</Link></> : <><Link to="/agent/shifts">Book a shift</Link> to be offered orders first.</>} <Link to="/agent/documents">Your documents</Link></p>
@@ -302,6 +304,15 @@ function HelpButton({ help, busy, act }) {
     setSending(false);
   };
   return <p className="help-row"><button className="button" disabled={busy || sending} onClick={ask}>{sending ? 'Alerting…' : 'I need help'}</button></p>;
+}
+
+/** What customers praised the agent for in the last 90 days. Left out until there is something. */
+function Compliments() {
+  const { data } = useLoad('/agent/compliments');
+  if (!data?.length) return null;
+  return (
+    <p className="agent-compliments"><strong>Customers said, in the last 90 days:</strong> {data.map((c) => `${COMPLIMENTS[c.kind] ?? c.kind} ×${c.count}`).join(' · ')}</p>
+  );
 }
 
 export default function AgentHome() {
