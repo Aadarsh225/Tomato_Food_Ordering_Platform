@@ -325,7 +325,7 @@ table.compact td, table.compact th { padding: .4rem 2rem .4rem 0; }
 .admin-list .button { padding: .4rem .9rem; }
 .admin-list a { font-weight: 600; }
 .item-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 0 1rem; }
-.customer-search { max-width: 420px; margin-bottom: 1.5rem; }
+.customer-search, .order-search { max-width: 420px; margin-bottom: 1.5rem; }
 @media (max-width: 560px) {
   .admin-list li { flex-wrap: wrap; }
   .item-actions { width: 100%; justify-content: start; }

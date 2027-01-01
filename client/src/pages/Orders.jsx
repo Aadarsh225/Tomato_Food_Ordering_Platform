@@ -36,13 +36,28 @@ export function OrderAgain({ order }) {
 }
 
 export function OrderList() {
-  const { data: orders, error } = useLoad('/orders');
+  const [text, setText] = useState('');
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(text.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const { data: orders, error } = useLoad(q ? `/orders?q=${encodeURIComponent(q)}` : '/orders');
+  const [hasOrders, setHasOrders] = useState(false);
+  useEffect(() => { if (orders?.length) setHasOrders(true); }, [orders]);
   return (
     <>
       <Heading>{t('Your orders')}</Heading>
+      {(hasOrders || q) && (
+        <label className="field order-search"><span>Find an order by restaurant, dish or number</span>
+          <input type="search" maxLength={60} value={text} placeholder="For example, biryani or #12" onChange={(e) => setText(e.target.value)} />
+        </label>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       {!orders && !error && <p role="status">Loading orders…</p>}
-      {orders?.length === 0 && <><p>You have not ordered anything yet.</p><Link className="button" to="/">Browse restaurants</Link></>}
+      {orders?.length === 0 && (q
+        ? <p>No orders match “{q}”.</p>
+        : <><p>You have not ordered anything yet.</p><Link className="button" to="/">Browse restaurants</Link></>)}
       <ul className="orders">
         {orders?.map((o) => (
           <li key={o.id}>
