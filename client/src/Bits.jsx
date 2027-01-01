@@ -106,7 +106,7 @@ export function DishNote({ tags = [], calories }) {
 }
 
 /** 3rd to 10th, for stamp cards, which run from every 3rd to every 10th order. */
-export const nth = (n) => `${n}${n === 3 ? 'rd' : 'th'}`;
+export const nth = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 
 /** A customer's stamp card at a restaurant: dots for orders done, and when the reward comes. */
 export function StampCard({ stamps: s }) {
