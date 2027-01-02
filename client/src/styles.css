@@ -1041,3 +1041,4 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .cancel-order { margin: .8rem 0; } .cancel-order .filters { margin: .5rem 0 .8rem; }
 .meta .closing-soon { color: var(--danger); }
 .admin-list .send-lapsed { flex-basis: 100%; margin-top: .6rem; }
+.prep-list { margin: .8rem 0; } .prep-list summary { cursor: pointer; font-weight: 600; }

@@ -156,6 +156,22 @@ const columns = [
   ['Booked for later', (o) => !o.is_due],
 ];
 
+const indiaDay = (time) => new Date(new Date(time).getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
+/** Everything today's booked orders need, added up, so the kitchen can prepare ahead. */
+function PrepList({ orders }) {
+  const booked = orders.filter((o) => !o.is_due && o.scheduled_for && indiaDay(o.scheduled_for) === todayInIndia());
+  if (!booked.length) return null;
+  const totals = new Map();
+  for (const item of booked.flatMap((o) => o.items).filter((i) => i.ran_out !== 'removed')) totals.set(item.name, (totals.get(item.name) ?? 0) + item.quantity);
+  return (
+    <details className="prep-list">
+      <summary>Prep list for today's {booked.length} booked {booked.length === 1 ? 'order' : 'orders'}</summary>
+      <ul className="lines">{[...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, quantity]) => <li key={name}><span className="grow">{name}</span><strong>{quantity}</strong></li>)}</ul>
+    </details>
+  );
+}
+
 /** For a rush: more time on each delivery for an hour, or no new orders for half an hour. */
 function BusyControls({ restaurant: r, reload }) {
   const { busy, error, run } = useAction();
@@ -220,6 +236,7 @@ export default function KitchenOrders() {
       {r.is_open && <BusyControls restaurant={r} reload={reload} />}
       <label className="checkbox auto-print"><input type="checkbox" checked={autoPrint} onChange={(e) => switchAutoPrint(e.target.checked)} /> Print a ticket when I accept an order (on this device)</label>
       {(opening.error || error) && <p className="error" role="alert">{opening.error || error}</p>}
+      <PrepList orders={orders} />
       <div className="board">
         {columns.map(([title, belongs, empty]) => {
           const list = orders.filter(belongs);
