@@ -2,7 +2,8 @@ import { CASH_LIMIT, cashInHand } from './cash.js';
 import { query, transaction } from './db.js';
 import { citySql, distanceKm } from './geo.js';
 import { notifyChange } from './live.js';
-import { sendNotifications, tellOrdersDue } from './notify.js';
+import { sendNotifications, tellBackInStock, tellOrdersDue } from './notify.js';
+import { backInStock, returnDishes } from './menu.js';
 import { KITCHEN_MESSAGES, OFFERABLE, addEvent, lockOrder } from './order-actions.js';
 import { remindToRate } from './reviews.js';
 import { tellOpenAlerts } from './open-alerts.js';
@@ -38,6 +39,14 @@ export async function autoAcceptOrders() {
     if (customerId) notifyChange(customerId);
   }
   return rows.length;
+}
+
+/** Dishes sold out for a while come back when their time is up, and customers who asked are told. */
+export async function bringBackDishes() {
+  const ids = await returnDishes();
+  for (const id of ids) tellBackInStock(await backInStock(id));
+  if (ids.length) notifyChange();
+  return ids.length;
 }
 
 export const OFFER_SECONDS = 45;
@@ -119,6 +128,7 @@ export function startDispatch() {
     try { await passOnExpiredOffers(); } catch (err) { console.error('Could not pass on expired offers:', err.message); }
     try { await announceDueOrders(); } catch (err) { console.error('Could not check booked orders:', err.message); }
     try { await autoAcceptOrders(); } catch (err) { console.error('Could not accept orders automatically:', err.message); }
+    try { await bringBackDishes(); } catch (err) { console.error('Could not bring back sold-out dishes:', err.message); }
     // Loaded here, not imported at the top: lunch plans need orders.js, which needs auth.js, which needs this file.
     try { await (await import('./lunch-plans.js')).placeLunches(); } catch (err) { console.error('Could not place lunch orders:', err.message); }
     try { await learnNow(); } catch (err) { console.error('Could not work out delivery times:', err.message); }

@@ -93,7 +93,7 @@ export const MENU_COLUMNS = `id, category, name, description, price, image, ${CO
   (SELECT string_agg(p.name, ' + ' ORDER BY array_position(menu_items.combo_of, p.id)) ${PARTS}) AS combo_parts,
   (SELECT sum(p.price)::int ${PARTS}) AS combo_worth, ${PARTS_READY} AS parts_ready,
   to_char(served_from, 'HH24:MI') AS served_from, to_char(served_until, 'HH24:MI') AS served_until, ${SERVED_NOW} AS served_now,
-  daily_stock, ${STOCK_LEFT} AS stock_left, spice_levels`;
+  daily_stock, ${STOCK_LEFT} AS stock_left, spice_levels, back_at`;
 
 /** Tags a restaurant can give a dish. The last three say what it contains. Jain (no onion, garlic or root vegetables) is for veg dishes only. */
 export const DISH_TAGS = ['spicy', 'healthy', 'jain', 'nuts', 'dairy', 'gluten'];
@@ -196,7 +196,7 @@ export const saveDish = (id, body, onlyIn) => transaction(async (db) => {
   const { rows: [{ price: oldPrice }] } = await db.query('SELECT price FROM menu_items WHERE id = $1 FOR UPDATE', [id]);
   await db.query(
     `UPDATE menu_items SET category = $1, name = $2, description = $3, price = $4, image = $5,
-       is_veg = $6, is_bestseller = $7, is_available = $8, sizes = $9, addons = $10, tags = $11, calories = $12, served_from = $13, served_until = $14, daily_stock = $15, is_egg = $16 WHERE id = $17`,
+       is_veg = $6, is_bestseller = $7, is_available = $8, back_at = CASE WHEN $8 THEN NULL ELSE back_at END, sizes = $9, addons = $10, tags = $11, calories = $12, served_from = $13, served_until = $14, daily_stock = $15, is_egg = $16 WHERE id = $17`,
     [...values, id],
   );
   await saveSpice(db, id, body);
@@ -225,12 +225,22 @@ export async function priceChanges(restaurantId) {
 
 const IN_RESTAURANT = '($2::int IS NULL OR restaurant_id = $2)';
 
-export async function setDishAvailable(id, isAvailable, onlyIn = null) {
+export const SOLD_OUT_HOURS = [1, 2, 4];
+
+/** Sold out or available. A dish can be sold out for a few hours, after which it comes back by itself. */
+export async function setDishAvailable(id, isAvailable, onlyIn = null, hours = null) {
   const value = flag(isAvailable, 'available');
+  if (hours !== null && (value || !SOLD_OUT_HOURS.includes(hours))) throw new HttpError(400, 'Choose 1, 2 or 4 hours.');
   const { rowCount } = isId(id)
-    ? await query(`UPDATE menu_items SET is_available = $3 WHERE id = $1 AND ${IN_RESTAURANT}`, [id, onlyIn, value])
+    ? await query(`UPDATE menu_items SET is_available = $3, back_at = now() + make_interval(hours => $4) WHERE id = $1 AND ${IN_RESTAURANT}`, [id, onlyIn, value, hours])
     : { rowCount: 0 };
   if (!rowCount) throw dishNotFound();
+}
+
+/** Brings back dishes whose time sold out is up. Returns their IDs. */
+export async function returnDishes() {
+  const { rows } = await query('UPDATE menu_items SET is_available = TRUE, back_at = NULL WHERE back_at <= now() AND NOT is_available RETURNING id');
+  return rows.map((r) => r.id);
 }
 
 /** If the dish can be ordered again, uses up its back-in-stock alerts and returns them for tellBackInStock, or null. */

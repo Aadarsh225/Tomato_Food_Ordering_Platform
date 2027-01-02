@@ -108,7 +108,7 @@ adminCatalogRoutes.put('/items/:id', async (req, res) => {
 });
 
 adminCatalogRoutes.patch('/items/:id', async (req, res) => {
-  await setDishAvailable(req.params.id, req.body?.is_available);
+  await setDishAvailable(req.params.id, req.body?.is_available, null, req.body?.hours ?? null);
   tellBackInStock(await backInStock(req.params.id));
   res.status(204).end();
 });

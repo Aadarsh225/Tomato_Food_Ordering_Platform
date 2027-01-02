@@ -908,3 +908,6 @@ CREATE TABLE IF NOT EXISTS coupon_sends (
 
 -- A customer can change their food stars and words for a day after rating. This says when they last did.
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ;
+
+-- A dish sold out for a while: it can be ordered again by itself at this time. Null means until someone changes it.
+ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS back_at TIMESTAMPTZ;

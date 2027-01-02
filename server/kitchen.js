@@ -438,7 +438,7 @@ kitchenRoutes.put('/items/:id', async (req, res) => {
 });
 
 kitchenRoutes.patch('/items/:id', async (req, res) => {
-  await setDishAvailable(req.params.id, req.body?.is_available, req.restaurant.id);
+  await setDishAvailable(req.params.id, req.body?.is_available, req.restaurant.id, req.body?.hours ?? null);
   tellBackInStock(await backInStock(req.params.id));
   res.status(204).end();
 });

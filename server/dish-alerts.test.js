@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { browser, pool } from './test-app.js';
 import { notificationsSaved } from './live.js';
+import { bringBackDishes } from './dispatch.js';
 
 const admin = browser(), kitchen = browser(), riya = browser(), asha = browser();
 const owner = { name: 'Rosa Kitchen', email: 'rosa@example.com', phone: '9876543211', password: 'password1' };
@@ -56,4 +57,31 @@ test('an admin bringing a dish back tells them too, and a customer can cancel', 
   assert.equal((await riya('DELETE', `/favourites/alerts/${dish.id}`)).status, 204);
   await admin('PATCH', `/admin/items/${dish.id}`, { is_available: true });
   assert.equal((await told()).length, 1, 'cancelled');
+});
+
+test('a dish sold out for a few hours comes back by itself, and fans are told', async () => {
+  await pool.query('DELETE FROM notifications');
+  const backAt = async () => (await pool.query('SELECT is_available, back_at FROM menu_items WHERE id = $1', [dish.id])).rows[0];
+  for (const body of [{ is_available: false, hours: 3 }, { is_available: false, hours: '2' }, { is_available: true, hours: 2 }]) {
+    assert.equal((await kitchen('PATCH', `/kitchen/items/${dish.id}`, body)).status, 400, JSON.stringify(body));
+  }
+  assert.equal((await kitchen('PATCH', `/kitchen/items/${dish.id}`, { is_available: false, hours: 2 })).status, 204);
+  const soldOut = await backAt();
+  assert.equal(soldOut.is_available, false);
+  assert.ok(Math.abs(soldOut.back_at - Date.now() - 2 * 3600_000) < 60_000, 'back in 2 hours');
+  assert.ok((await riya('GET', `/restaurants/${restaurantId}`)).data.menu.find((d) => d.id === dish.id).back_at, 'customers see when');
+  await riya('PUT', `/favourites/alerts/${dish.id}`);
+
+  assert.equal(await bringBackDishes(), 0, 'not yet');
+  await pool.query("UPDATE menu_items SET back_at = now() - interval '1 second' WHERE id = $1", [dish.id]);
+  assert.equal(await bringBackDishes(), 1);
+  assert.deepEqual(await backAt(), { is_available: true, back_at: null });
+  assert.equal((await told()).length, 1, 'the customer who asked is told');
+
+  await kitchen('PATCH', `/kitchen/items/${dish.id}`, { is_available: false, hours: 1 });
+  await kitchen('PATCH', `/kitchen/items/${dish.id}`, { is_available: true });
+  assert.equal((await backAt()).back_at, null, 'made available by hand');
+  await kitchen('PATCH', `/kitchen/items/${dish.id}`, { is_available: false });
+  assert.equal((await backAt()).back_at, null, 'sold out until someone changes it');
+  await kitchen('PATCH', `/kitchen/items/${dish.id}`, { is_available: true });
 });
