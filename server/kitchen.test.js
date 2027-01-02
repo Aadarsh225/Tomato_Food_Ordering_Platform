@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { before, beforeEach, test } from 'node:test';
 import { browser, pool } from './test-app.js';
+import { notificationsSaved } from './live.js';
 
 const admin = browser(), customer = browser(), agent = browser(), kitchen = browser(), otherKitchen = browser();
 const owner = { name: 'Rosa Kitchen', email: 'rosa@example.com', phone: '9876543211', password: 'password1' };
@@ -65,6 +66,10 @@ test('a restaurant accepts, cooks and finishes its own order', async () => {
   await pool.query("UPDATE orders SET ready_by = now() - interval '8 minutes' WHERE id = $1", [id]);
   await act(id, 'more-time', { minutes: 5 });
   assert.equal((await row(id)).minutes_left, 5, 'counted from now when already late');
+  await notificationsSaved();
+  const { rows: told } = await pool.query("SELECT n.body, n.url FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.email = 'c@example.com' AND n.title = 'Your food needs a little longer' ORDER BY n.id");
+  assert.deepEqual(told.map((n) => n.body), [`Forno Rosso needs 10 more minutes for order #${id}.`, `Forno Rosso needs 5 more minutes for order #${id}.`], 'the customer is told each time');
+  assert.equal(told[0].url, `/orders/${id}`);
   assert.equal(await act(id, 'ready'), 204);
   assert.equal(await act(id, 'more-time', { minutes: 5 }), 409);
   const { rows } = await pool.query('SELECT status FROM order_events WHERE order_id = $1 ORDER BY id', [id]);

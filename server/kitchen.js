@@ -271,8 +271,9 @@ kitchenRoutes.post('/orders/:id/reject', async (req, res) => {
 
 kitchenRoutes.post('/orders/:id/more-time', async (req, res) => {
   const minutes = readInt(req.body?.minutes, 'The extra time', 5, 30);
-  await changeOrder(req, res, ['preparing'], (db, order) =>
+  const customerId = await changeOrder(req, res, ['preparing'], (db, order) =>
     db.query('UPDATE orders SET ready_by = greatest(ready_by, now()) + make_interval(mins => $1) WHERE id = $2', [minutes, order.id]));
+  notifyUser(customerId, { title: 'Your food needs a little longer', body: `${req.restaurant.name} needs ${minutes} more minutes for order #${req.params.id}.`, url: `/orders/${req.params.id}` });
 });
 
 /** Tells the customer a dish has run out, and takes it off the menu. The customer chooses to drop it or cancel. */
