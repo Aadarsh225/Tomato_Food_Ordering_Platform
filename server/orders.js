@@ -12,7 +12,7 @@ import { receiveCustomerPhoto } from './menu.js';
 import { COD_REFUSAL_LIMIT, ITEMS, KITCHEN_NOTES, LATE_CREDIT, addEvent, cancelOrder, lockOrder, removeRanOut } from './order-actions.js';
 import { confirmPayment, openPayment, paymentOptions, razorpayIsSetUp } from './payments.js';
 import { MAX_TIP, availableDishes, priceCart, priceItem, readItems } from './pricing.js';
-import { orderToRate, requireRateable, saveReview } from './reviews.js';
+import { EDIT_HOURS, editReview, orderToRate, requireRateable, saveReview } from './reviews.js';
 import { CLOSED_DATES, ETA, LARGE_NOTICE, OPEN_NOW, openSlots, orderEta, readSlot } from './schedule.js';
 import { planRoute, trackingFor } from './tracking.js';
 import { addEntry, lockCustomer, walletBalance } from './wallet.js';
@@ -177,7 +177,8 @@ const orderSelect = `
     CASE WHEN o.status = 'delivered' THEN o.door_photo END AS door_photo,
     o.status = 'picked_up' AND EXISTS (SELECT 1 FROM orders f WHERE f.id = o.trip_after AND f.status = 'picked_up') AS stop_before, o.trip_extra_km,
     ${ITEMS}, ${unreadBy('customer')}, ${KITCHEN_NOTES},
-    (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment, 'photos', v.photos, 'reply', v.reply)
+    (SELECT json_build_object('rating', v.rating, 'agent_rating', v.agent_rating, 'comment', v.comment, 'photos', v.photos, 'reply', v.reply, 'edited_at', v.edited_at,
+       'editable', v.created_at > now() - make_interval(hours => ${EDIT_HOURS}))
      FROM reviews v WHERE v.order_id = o.id) AS review
   FROM orders o JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users a ON a.id = o.agent_id
   WHERE o.customer_id = $1`;
@@ -331,6 +332,12 @@ orderRoutes.post('/:id/photos', async (req, res, next) => {
 
 orderRoutes.post('/:id/review', async (req, res) => {
   await transaction(async (db) => saveReview(db, await lockMyOrder(db, req), req.body));
+  notifyChange(req.user.id);
+  res.status(204).end();
+});
+
+orderRoutes.put('/:id/review', async (req, res) => {
+  await transaction(async (db) => editReview(db, await lockMyOrder(db, req), req.body));
   notifyChange(req.user.id);
   res.status(204).end();
 });

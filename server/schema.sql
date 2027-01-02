@@ -905,3 +905,6 @@ CREATE TABLE IF NOT EXISTS coupon_sends (
   sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (code, user_id)
 );
+
+-- A customer can change their food stars and words for a day after rating. This says when they last did.
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ;

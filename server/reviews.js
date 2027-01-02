@@ -23,7 +23,7 @@ export const dishRating = `
 /** A restaurant's latest reviews, with only the customer's first name. */
 export async function reviewsOf(restaurantId, { withHidden = false, withStarsOnly = false, limit = 100 }) {
   const { rows } = await query(
-    `SELECT v.order_id AS id, v.rating, v.comment, v.photos, v.reply, v.is_hidden, v.created_at, split_part(u.name, ' ', 1) AS customer,
+    `SELECT v.order_id AS id, v.rating, v.comment, v.photos, v.reply, v.is_hidden, v.created_at, v.edited_at, split_part(u.name, ' ', 1) AS customer,
        CASE WHEN u.profile_public AND u.status <> 'blocked' THEN u.id END AS customer_id
      FROM reviews v JOIN orders o ON o.id = v.order_id JOIN users u ON u.id = o.customer_id
      WHERE v.restaurant_id = $1 AND ($2 OR NOT v.is_hidden) AND ($3 OR v.comment <> '' OR cardinality(v.photos) > 0)
@@ -85,6 +85,20 @@ export async function saveReview(db, order, body) {
 export const dishPhotos = `
   ARRAY(SELECT p.photo FROM dish_photos p JOIN reviews v ON v.order_id = p.order_id
     WHERE p.menu_item_id = menu_items.id AND NOT v.is_hidden ORDER BY v.created_at DESC, p.photo LIMIT 4) AS customer_photos`;
+
+export const EDIT_HOURS = 24;
+
+/** The customer changes their food stars and words, within a day of rating. Photos and other ratings stay. */
+export async function editReview(db, order, body) {
+  const { rating } = body ?? {};
+  const comment = text(body?.comment);
+  if (!isStars(rating)) throw new HttpError(400, 'Rate the food from 1 to 5 stars.');
+  if (comment.length > 500) throw new HttpError(400, 'Keep your review under 500 characters.');
+  const { rows: [review] } = await db.query('SELECT created_at > now() - make_interval(hours => $2) AS editable FROM reviews WHERE order_id = $1 FOR UPDATE', [order.id, EDIT_HOURS]);
+  if (!review) throw new HttpError(404, 'You have not rated this order.');
+  if (!review.editable) throw new HttpError(409, `A review can be changed for ${EDIT_HOURS} hours after you write it.`);
+  await db.query('UPDATE reviews SET rating = $1, comment = $2, edited_at = now() WHERE order_id = $3', [rating, comment, order.id]);
+}
 
 export const REMIND_AFTER_MINUTES = 30;
 /** Orders delivered within this many days and not rated are offered on the home page. */
