@@ -1,6 +1,6 @@
 import { Clock, Leaf, MapPin, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { HYGIENE_LABELS, closedText } from './Bits.jsx';
+import { HYGIENE_LABELS, closedText, closesSoon } from './Bits.jsx';
 import { FavouriteButton } from './Favourites.jsx';
 import { formatKm } from './geo.js';
 import { Rating } from './Ratings.jsx';
@@ -25,6 +25,7 @@ export default function RestaurantCard({ r, favourites, as: Tag = 'li', onOpen }
           {r.pure_veg && <span className="veg"><Leaf size={15} aria-hidden /> {t('Pure veg')}</span>}
           {['excellent', 'very_good'].includes(r.hygiene_rating) && <span><ShieldCheck size={15} aria-hidden /> Hygiene: {HYGIENE_LABELS[r.hygiene_rating]}</span>}
           {tooFar ? <strong>{t('Too far to deliver')}</strong> : !r.is_open && <strong>{closedText(r)}</strong>}
+          {!tooFar && closesSoon(r) && <strong className="closing-soon">{t('Closes in {n} min', { n: closesSoon(r) })}</strong>}
         </p>
       </Link>
       <FavouriteButton favourites={favourites} restaurant={r} />

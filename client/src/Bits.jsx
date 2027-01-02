@@ -68,6 +68,15 @@ export const closedText = (r) => (r.closed_dates?.includes(todayInIndia()) ? t('
   : r.paused_until ? `Busy right now, taking orders again at ${clock(r.paused_until)}`
   : r.taking_orders ? `Opens at ${formatHour(r.opens_at)}` : 'Closed now');
 
+/** Minutes until an open restaurant closes, India time, when that is half an hour or less. Otherwise null. */
+export const closesSoon = (r, now = Date.now()) => {
+  if (!r.is_open || r.opens_at === r.closes_at) return null;
+  const [hour, minute] = r.closes_at.split(':').map(Number);
+  const india = new Date(now + 5.5 * 3_600_000);
+  const left = (hour * 60 + minute - (india.getUTCHours() * 60 + india.getUTCMinutes()) + 1440) % 1440;
+  return left > 0 && left <= 30 ? left : null;
+};
+
 /** Opens the phone's dialler. The number is shown too, because most computers cannot call. */
 export function CallLink({ who, phone }) {
   return <a className="button secondary call" href={`tel:+91${phone}`}><Phone size={17} aria-hidden /> Call {who.split(' ')[0]}, {phone}</a>;
