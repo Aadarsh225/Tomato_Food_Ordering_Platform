@@ -1042,3 +1042,4 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .meta .closing-soon { color: var(--danger); }
 .admin-list .send-lapsed { flex-basis: 100%; margin-top: .6rem; }
 .prep-list { margin: .8rem 0; } .prep-list summary { cursor: pointer; font-weight: 600; }
+.admin-list .sold-out-for, .lines .sold-out-for { flex-basis: 100%; margin: .4rem 0 0; }

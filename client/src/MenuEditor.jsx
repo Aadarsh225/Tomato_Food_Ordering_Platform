@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from './api.js';
 import { Field } from './AuthForm.jsx';
-import { Checkbox, TAG_LABELS, VegMark, servedText } from './Bits.jsx';
+import { Checkbox, TAG_LABELS, VegMark, clock, servedText } from './Bits.jsx';
 import { useAction } from './hooks.js';
 import PhotoInput from './PhotoInput.jsx';
 
@@ -89,13 +89,15 @@ function DishForm({ item, pureVeg, categories, uploadTo, onSave, onClose }) {
 export default function MenuEditor({ restaurant: r, base, addTo, comboTo, importTo, specialTo, reload, canEdit = true }) {
   // What is being edited: 'new' for a new dish, or a dish ID.
   const [editing, setEditing] = useState(null);
+  // The dish whose sold-out choices are open.
+  const [soldOut, setSoldOut] = useState(null);
   const action = useAction();
 
   const send = async (path, method, body) => { await api(path, { method, body }); await reload(); };
   const close = () => setEditing(null);
   const save = (path, method) => async (body) => { await send(path, method, body); close(); };
   const remove = (item) => confirm(`Delete ${item.name} from the menu? Past orders keep it.`) && action.run(() => send(`${base}/items/${item.id}`, 'DELETE'));
-  const setAvailable = (item) => action.run(() => send(`${base}/items/${item.id}`, 'PATCH', { is_available: !item.is_available }));
+  const setAvailable = (item, hours = null) => { setSoldOut(null); action.run(() => send(`${base}/items/${item.id}`, 'PATCH', item.is_available ? { is_available: false, hours } : { is_available: true })); };
   const setSpecial = (id) => action.run(() => send(specialTo, 'PUT', { id }));
   const categories = [...new Set(r.menu.map((item) => item.category))];
   const form = { pureVeg: r.pure_veg, categories, uploadTo: `${base}/photos`, onClose: close };
@@ -123,15 +125,23 @@ export default function MenuEditor({ restaurant: r, base, addTo, comboTo, import
               : (
                 <li key={item.id}>
                   {item.image ? <img src={item.image} alt="" width="640" height="480" loading="lazy" /> : <span className="no-photo">No photo</span>}
-                  <span className="grow">{item.id === r.special_id && <><strong className="special-tag">Today's special</strong><br /></>}<VegMark isVeg={item.is_veg} isEgg={item.is_egg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.combo_parts, item.combo_of && `worth ₹${item.combo_worth}`, item.combo_of && !item.parts_ready && 'hidden from customers while a dish in it is sold out, not served now, or has a daily stock', item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', item.spice_levels && 'Mild / Medium / Hot', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && 'Sold out'].filter(Boolean).join(', ')}</small></span>
+                  <span className="grow">{item.id === r.special_id && <><strong className="special-tag">Today's special</strong><br /></>}<VegMark isVeg={item.is_veg} isEgg={item.is_egg} /> {item.name}, {item.sizes.length > 0 && 'from '}₹{item.price}<br /><small>{[item.combo_parts, item.combo_of && `worth ₹${item.combo_worth}`, item.combo_of && !item.parts_ready && 'hidden from customers while a dish in it is sold out, not served now, or has a daily stock', item.sizes.map((s) => s.name).join(' / '), item.addons.length > 0 && `${item.addons.length} add-on${item.addons.length > 1 ? 's' : ''}`, item.is_bestseller && 'Bestseller', item.spice_levels && 'Mild / Medium / Hot', ...(item.tags ?? []).map((t) => TAG_LABELS[t]), item.calories && `${item.calories} kcal`, item.served_from !== item.served_until && servedText(item), item.daily_stock && `${Math.max(item.stock_left, 0)} of ${item.daily_stock} left today`, !item.is_available && (item.back_at ? `Sold out, back at ${clock(item.back_at)}` : 'Sold out')].filter(Boolean).join(', ')}</small></span>
                   <span className="item-actions">
                     {canEdit && !item.combo_of && <button className="link" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item.id)}>Edit</button>}
                     {canEdit && specialTo && (item.id === r.special_id
                       ? <button className="link" disabled={action.busy} onClick={() => setSpecial(null)}>No special today</button>
                       : <button className="link" disabled={action.busy} aria-label={`Make ${item.name} today's special`} onClick={() => setSpecial(item.id)}>Make today's special</button>)}
-                    <button className="link" disabled={action.busy} onClick={() => setAvailable(item)}>{item.is_available ? 'Mark sold out' : 'Mark available'}</button>
+                    {item.is_available
+                      ? <button className="link" disabled={action.busy} aria-expanded={soldOut === item.id} onClick={() => setSoldOut(soldOut === item.id ? null : item.id)}>Mark sold out</button>
+                      : <button className="link" disabled={action.busy} onClick={() => setAvailable(item)}>Mark available</button>}
                     {canEdit && <button className="link danger" disabled={action.busy} aria-label={`Delete ${item.name}`} onClick={() => remove(item)}>Delete</button>}
                   </span>
+                  {soldOut === item.id && (
+                    <div className="filters sold-out-for" role="group" aria-label={`How long is ${item.name} sold out?`}>
+                      <button className="chip" disabled={action.busy} onClick={() => setAvailable(item)}>Until I change it</button>
+                      {[1, 2, 4].map((h) => <button key={h} className="chip" disabled={action.busy} onClick={() => setAvailable(item, h)}>For {h} {h === 1 ? 'hour' : 'hours'}</button>)}
+                    </div>
+                  )}
                 </li>
               )))}
           </ul>

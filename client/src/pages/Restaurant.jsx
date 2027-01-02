@@ -2,7 +2,7 @@ import { ArrowLeft, BadgePercent, Bell, BellOff, Clock, Leaf, MapPin, Search, Sh
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { DishBadges, DishNote, HYGIENE_LABELS, allergensIn, QuantityControl, StampCard, VegMark, closedText, hoursText, servedText } from '../Bits.jsx';
+import { DishBadges, DishNote, HYGIENE_LABELS, allergensIn, QuantityControl, StampCard, VegMark, clock, closedText, hoursText, servedText } from '../Bits.jsx';
 import { lineKey, useCart } from '../cart.jsx';
 import { BookTable } from './Dining.jsx';
 import { GroupNote, StartGroup } from './Group.jsx';
@@ -103,7 +103,7 @@ export function MenuItem({ item, restaurant, from, favouriteDishes, alerts }) {
           </details>
         )}
         {avoid.length > 0 && <p className="allergy-warning"><TriangleAlert size={16} aria-hidden /> {t('Contains {list}, which you are allergic to', { list: avoid.map((a) => t(a)).join(', ') })}</p>}
-        {!item.is_available && <strong>Sold out</strong>}
+        {!item.is_available && <strong>{item.back_at ? t('Sold out, back at {time}', { time: clock(item.back_at) }) : 'Sold out'}</strong>}
         {!item.is_available && alerts?.ids && (
           <p><button className="link dish-alert" aria-pressed={alerts.ids.has(item.id)} onClick={() => alerts.toggle(item.id)}>
             {alerts.ids.has(item.id) ? t('We will tell you when it is back. Cancel') : t('Tell me when it is back')}
