@@ -167,7 +167,7 @@ function RestaurantMap({ restaurants, home, favourites }) {
   );
 }
 
-const DISH_FILTERS = [['tags', 'healthy', 'Healthy'], ['tags', 'spicy', 'Spicy'], ['without', 'nuts', 'No nuts'], ['without', 'dairy', 'No dairy'], ['without', 'gluten', 'No gluten']];
+const DISH_FILTERS = [['tags', 'healthy', 'Healthy'], ['tags', 'spicy', 'Spicy'], ['tags', 'jain', 'Jain'], ['without', 'nuts', 'No nuts'], ['without', 'dairy', 'No dairy'], ['without', 'gluten', 'No gluten']];
 
 /** Dishes the customer saved with the heart, to add to the cart again in one tap. */
 function FavouriteDishes() {
