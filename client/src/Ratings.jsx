@@ -50,7 +50,7 @@ export function ReviewBody({ review: v, from }) {
 export function Review({ review: v, from, children }) {
   return (
     <li className="review">
-      <p><Stars value={v.rating} /> <strong>{v.customer_id ? <Link to={`/foodies/${v.customer_id}`}>{v.customer}</Link> : v.customer}</strong>, {new Date(v.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p>
+      <p><Stars value={v.rating} /> <strong>{v.customer_id ? <Link to={`/foodies/${v.customer_id}`}>{v.customer}</Link> : v.customer}</strong>, {new Date(v.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}{v.edited_at && ' (edited)'}</p>
       <ReviewBody review={v} from={from} />
       {children}
     </li>

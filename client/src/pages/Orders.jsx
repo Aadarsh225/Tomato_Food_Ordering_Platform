@@ -12,7 +12,7 @@ import Heading from '../Heading.jsx';
 import { useAction, useLoad, useNow } from '../hooks.js';
 import Pay from '../Pay.jsx';
 import { useAgentPosition } from '../live.jsx';
-import { ReviewBody, ReviewForm, Stars } from '../Ratings.jsx';
+import { ReviewBody, ReviewForm, StarInput, Stars } from '../Ratings.jsx';
 import { translate as t } from '../lang.jsx';
 
 /** Puts a past order's dishes back in the cart at today's prices. */
@@ -237,6 +237,40 @@ export function SharedTracking() {
   );
 }
 
+/** The customer's rating, which they can change for a day after writing it. */
+function YourReview({ order: o, onSaved }) {
+  const v = o.review;
+  const [editing, setEditing] = useState(false);
+  const [rating, setRating] = useState(v.rating);
+  const [comment, setComment] = useState(v.comment);
+  const { busy, error, run } = useAction();
+  const save = (event) => {
+    event.preventDefault();
+    run(async () => { await api(`/orders/${o.id}/review`, { method: 'PUT', body: { rating, comment } }); await onSaved(); setEditing(false); });
+  };
+  if (editing) {
+    return (
+      <form className="review-form" onSubmit={save}>
+        <StarInput legend={`Food from ${o.restaurant_name}`} name="edit-rating" value={rating} onChange={setRating} />
+        <label className="field"><span>Review (optional)</span><textarea rows="3" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} /></label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="row">
+          <button className="button" disabled={busy}>Save changes</button>
+          <button type="button" className="link" onClick={() => { setEditing(false); setRating(v.rating); setComment(v.comment); }}>Cancel</button>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <>
+      <p><Stars value={v.rating} /> Food{v.edited_at && <small> (edited)</small>}</p>
+      {v.agent_rating && <p><Stars value={v.agent_rating} /> Delivery</p>}
+      <ReviewBody review={v} from={o.restaurant_name} />
+      {v.editable && <p><button className="link" onClick={() => setEditing(true)}>Edit your review</button> <small>You can change it for a day after rating.</small></p>}
+    </>
+  );
+}
+
 const CANCEL_WHY = { changed_mind: 'Changed my mind', mistake: 'Ordered by mistake', too_long: 'It is taking too long', wrong_details: 'Wrong address or dishes' };
 
 /** Cancelling asks why first, though the customer need not say. */
@@ -320,9 +354,7 @@ export function OrderDetails() {
           {o.review && (
             <div className="your-review">
               <h2>Your rating</h2>
-              <p><Stars value={o.review.rating} /> Food</p>
-              {o.review.agent_rating && <p><Stars value={o.review.agent_rating} /> Delivery</p>}
-              <ReviewBody review={o.review} from={o.restaurant_name} />
+              <YourReview order={o} onSaved={reload} />
             </div>
           )}
           {o.kitchen_notes.length > 0 && (
