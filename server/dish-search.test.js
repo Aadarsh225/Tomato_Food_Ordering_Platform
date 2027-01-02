@@ -43,6 +43,10 @@ test('restaurants and admins tag dishes and give calories', async () => {
   assert.equal((await admin('PUT', `/admin/items/${dish.id}`, { ...base, tags: ['nuts', 'healthy'], calories: 140 })).status, 204);
   const saved = (await guest('GET', `/restaurants/${dish.restaurant_id}`)).data.menu.find((d) => d.id === dish.id);
   assert.deepEqual([saved.tags, saved.calories], [['healthy', 'nuts'], 140], 'tags are kept in a set order');
+  assert.equal((await admin('PUT', `/admin/items/${dish.id}`, { ...base, is_veg: false, tags: ['jain'] })).status, 400, 'only veg dishes are Jain');
+  assert.equal((await admin('PUT', `/admin/items/${dish.id}`, { ...base, tags: ['nuts', 'jain'] })).status, 204);
+  assert.deepEqual((await guest('GET', `/restaurants/${dish.restaurant_id}`)).data.menu.find((d) => d.id === dish.id).tags, ['jain', 'nuts']);
+  assert.deepEqual(await names('q=lemonade&tags=jain'), ['Mint Lemonade'], 'customers can look for Jain dishes');
   assert.equal((await admin('PUT', `/admin/items/${dish.id}`, base)).status, 204, 'tags and calories are optional');
   const cleared = (await guest('GET', `/restaurants/${dish.restaurant_id}`)).data.menu.find((d) => d.id === dish.id);
   assert.deepEqual([cleared.tags, cleared.calories], [[], null]);

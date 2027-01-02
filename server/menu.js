@@ -80,9 +80,9 @@ export const PARTS_READY = `(menu_items.combo_of IS NULL OR (SELECT count(*) ${P
 const COMBO_IS_VEG = `CASE WHEN combo_of IS NULL THEN is_veg ELSE NOT EXISTS (SELECT 1 ${PARTS} AND NOT p.is_veg) END`;
 // A combo is an egg one when it has an egg dish and no meat or fish.
 const COMBO_IS_EGG = `CASE WHEN combo_of IS NULL THEN is_egg ELSE EXISTS (SELECT 1 ${PARTS} AND p.is_egg) AND NOT EXISTS (SELECT 1 ${PARTS} AND NOT p.is_veg AND NOT p.is_egg) END`;
-// A combo carries what any of its dishes contains, and spicy, so allergy warnings still work; it is healthy only if all of them are.
+// A combo carries what any of its dishes contains, and spicy, so allergy warnings still work; it is healthy or Jain only if all of them are.
 const COMBO_TAGS = `CASE WHEN combo_of IS NULL THEN tags ELSE array(SELECT DISTINCT t FROM menu_items p, unnest(p.tags) t WHERE p.id = ANY(menu_items.combo_of)
-  AND (t <> 'healthy' OR NOT EXISTS (SELECT 1 ${PARTS} AND NOT 'healthy' = ANY(p.tags))) ORDER BY t) END`;
+  AND (t NOT IN ('healthy', 'jain') OR NOT EXISTS (SELECT 1 ${PARTS} AND NOT t = ANY(p.tags))) ORDER BY t) END`;
 
 /** The columns of a dish that its restaurant's menu shows. */
 /** SQL: the dish restaurant `r` chose as today's special, in India time, or null. */
@@ -95,8 +95,8 @@ export const MENU_COLUMNS = `id, category, name, description, price, image, ${CO
   to_char(served_from, 'HH24:MI') AS served_from, to_char(served_until, 'HH24:MI') AS served_until, ${SERVED_NOW} AS served_now,
   daily_stock, ${STOCK_LEFT} AS stock_left, spice_levels`;
 
-/** Tags a restaurant can give a dish. The last three say what it contains. */
-export const DISH_TAGS = ['spicy', 'healthy', 'nuts', 'dairy', 'gluten'];
+/** Tags a restaurant can give a dish. The last three say what it contains. Jain (no onion, garlic or root vegetables) is for veg dishes only. */
+export const DISH_TAGS = ['spicy', 'healthy', 'jain', 'nuts', 'dairy', 'gluten'];
 
 function readTags(tags = []) {
   if (!Array.isArray(tags) || !tags.every((t) => DISH_TAGS.includes(t)) || new Set(tags).size !== tags.length) throw new HttpError(400, 'Choose the dish tags again.');
@@ -128,6 +128,7 @@ export function readItem(body, restaurant) {
   if (restaurant.pure_veg && body.is_veg === false) throw new HttpError(400, 'This is a pure veg restaurant, so every dish must be veg.');
   const isEgg = body.is_egg === undefined ? false : flag(body.is_egg, 'egg');
   if (isEgg && body.is_veg) throw new HttpError(400, 'A dish with egg is not veg. Choose egg as its type.');
+  if (Array.isArray(body.tags) && body.tags.includes('jain') && body.is_veg !== true) throw new HttpError(400, 'Only a veg dish can be Jain.');
   return [
     readText(body?.category, 'a category', 2, 40),
     readText(body.name, 'the dish name', 2, 80),
