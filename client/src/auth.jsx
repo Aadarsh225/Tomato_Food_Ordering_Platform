@@ -1,7 +1,7 @@
 import { createContext, use, useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { SESSION_ENDED, api } from './api.js';
-import { forgetViewed } from './recent.js';
+import { forgetTip, forgetViewed } from './recent.js';
 
 const AuthContext = createContext(null);
 export const useAuth = () => use(AuthContext);
@@ -25,6 +25,7 @@ export function AuthProvider({ children }) {
   async function logout() {
     await api('/auth/logout', { method: 'POST' });
     forgetViewed();
+    forgetTip();
     setUser(null);
   }
 

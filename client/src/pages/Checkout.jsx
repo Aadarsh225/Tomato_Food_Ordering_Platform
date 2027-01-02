@@ -10,6 +10,7 @@ import Heading from '../Heading.jsx';
 import { usePlace } from '../place.jsx';
 import { useLoad } from '../hooks.js';
 import { translate as t } from '../lang.jsx';
+import { rememberTip, usualTip } from '../recent.js';
 
 export const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -66,7 +67,8 @@ export default function Checkout() {
   const [addressId, setAddressId] = useState(null);
   // The home page and cart then use the same address.
   const select = (id) => { setAddressId(id); if (id) choose({ addressId: id }); };
-  const [tip, setTip] = useState(0);
+  const [usual] = useState(() => usualTip(TIPS));
+  const [tip, setTip] = useState(usual);
   const [scheduledFor, setScheduledFor] = useState(null);
   const [useWallet, setUseWallet] = useState(false);
   // Takeaway: the customer collects the food, so there is no address, tip or delivery instructions.
@@ -107,6 +109,7 @@ export default function Checkout() {
         method: 'POST',
         body: { ...toOrder(cart), ...(pickup ? { pickup: true } : { addressId, tip, instructions, recipient: recipient ?? undefined }), paymentMethod, note, noCutlery, scheduledFor, useWallet, requestId, total: bill.total },
       });
+      if (!pickup) rememberTip(tip);
       // Together, so the empty cart is never shown before the order page.
       startTransition(() => {
         navigate(`/orders/${id}`, { replace: true, state: { ordered: true } });
@@ -166,6 +169,7 @@ export default function Checkout() {
               <div className="filters" role="group" aria-labelledby="tip">
                 {TIPS.map((amount) => <button key={amount} className="chip" aria-pressed={tip === amount} onClick={() => setTip(amount)}>{amount ? `₹${amount}` : t('No tip')}</button>)}
               </div>
+              {usual > 0 && tip === usual && <p><small>{t('The same as your last tip. Change it any time.')}</small></p>}
             </section>
           )}
           <section className="step">
