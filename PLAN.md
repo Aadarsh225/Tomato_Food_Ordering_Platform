@@ -2,7 +2,7 @@
 
 Tomato is an online food ordering system with four logins: customer, restaurant, delivery agent and admin.
 
-All 131 days are complete. See the [README](README.md) to run the app.
+All 132 days are complete. See the [README](README.md) to run the app.
 
 **Stack:** React (Vite), Node.js with Express, PostgreSQL, Socket.IO for live updates.
 
@@ -159,6 +159,7 @@ All 131 days are complete. See the [README](README.md) to run the app.
 | 129 | Back-in-stock alerts | Customers ask to hear when a sold-out dish is back, and are told once when it is |
 | 130 | Auto-accept | An owner lets every order be accepted at once with a set cooking time |
 | 131 | Cancellation reasons | Customers may say why they cancel; the restaurant sees the reasons in Insights |
+| 132 | Closing soon | Restaurant cards say "Closes in N min" in the last half hour before closing |
 | Extra | A demo payment page for when there are no Razorpay keys | An order is placed only after the demo payment succeeds |
 
 ## Not included
