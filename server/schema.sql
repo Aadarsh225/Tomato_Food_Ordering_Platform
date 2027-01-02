@@ -897,3 +897,11 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS auto_accept_minutes INTEGER CHE
 
 -- Why a customer cancelled, if they said: changed_mind, mistake, too_long or wrong_details.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_why TEXT CHECK (cancel_why IN ('changed_mind', 'mistake', 'too_long', 'wrong_details'));
+
+-- "We miss you" coupons: who an admin sent each coupon to, so nobody gets the same one twice.
+CREATE TABLE IF NOT EXISTS coupon_sends (
+  code    TEXT NOT NULL REFERENCES coupons ON DELETE CASCADE ON UPDATE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (code, user_id)
+);

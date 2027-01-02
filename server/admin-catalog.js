@@ -5,6 +5,7 @@ import { readPin } from './geo.js';
 import { isId, readInt, readText } from './input.js';
 import { readHours } from './schedule.js';
 import { importMenu } from './menu-import.js';
+import { notifyUser } from './live.js';
 import { tellBackInStock, tellPriceDrop } from './notify.js';
 import { addDish, backInStock, flag, isPhoto, lockRestaurant, priceChanges, receivePhoto, removeDish, saveDish, setDishAvailable } from './menu.js';
 import { reviewsOf } from './reviews.js';
@@ -131,7 +132,8 @@ adminCatalogRoutes.patch('/reviews/:id', async (req, res) => {
 
 adminCatalogRoutes.get('/coupons', async (req, res) => {
   const { rows } = await query(
-    `SELECT c.*, (SELECT name FROM restaurants r WHERE r.id = c.restaurant_id) AS restaurant_name, (SELECT count(*)::int FROM orders o WHERE o.coupon_code = c.code AND o.status <> 'cancelled') AS uses
+    `SELECT c.*, (SELECT name FROM restaurants r WHERE r.id = c.restaurant_id) AS restaurant_name, (SELECT count(*)::int FROM orders o WHERE o.coupon_code = c.code AND o.status <> 'cancelled') AS uses,
+       (SELECT count(*)::int FROM coupon_sends s WHERE s.code = c.code) AS sent
      FROM coupons c ORDER BY c.is_active DESC, c.code`,
   );
   res.json(rows);
@@ -170,6 +172,37 @@ adminCatalogRoutes.put('/coupons/:code', async (req, res) => {
   );
   if (!rowCount) throw new HttpError(404, 'Coupon not found.');
   res.status(204).end();
+});
+
+export const LAPSED_DAYS = [30, 60, 90];
+
+/**
+ * Sends an active coupon to customers whose last delivered order was more than the given days ago,
+ * from the coupon's restaurant when it has one. Each customer gets a coupon once.
+ */
+adminCatalogRoutes.post('/coupons/:code/send-lapsed', async (req, res) => {
+  const days = req.body?.days;
+  if (!LAPSED_DAYS.includes(days)) throw new HttpError(400, 'Choose 30, 60 or 90 days.');
+  const { rows: [coupon] } = await query('SELECT code, description, restaurant_id, is_active, (SELECT name FROM restaurants r WHERE r.id = c.restaurant_id) AS restaurant FROM coupons c WHERE code = $1', [req.params.code]);
+  if (!coupon) throw new HttpError(404, 'Coupon not found.');
+  if (!coupon.is_active) throw new HttpError(409, 'Turn the coupon on first.');
+  const { rows } = await query(
+    `INSERT INTO coupon_sends (code, user_id)
+     SELECT $1, u.id FROM users u
+     WHERE u.role = 'customer' AND u.status = 'active' AND u.deleted_at IS NULL
+       AND (SELECT max(o.delivered_at) FROM orders o WHERE o.customer_id = u.id AND o.status = 'delivered' AND ($2::int IS NULL OR o.restaurant_id = $2))
+         < now() - make_interval(days => $3)
+     ON CONFLICT DO NOTHING RETURNING user_id`,
+    [coupon.code, coupon.restaurant_id, days],
+  );
+  for (const { user_id: id } of rows) {
+    notifyUser(id, {
+      title: `We miss you! Here is ${coupon.code}`,
+      body: `${coupon.description}${coupon.restaurant ? ` at ${coupon.restaurant}` : ''}. Enter ${coupon.code} at checkout.`,
+      url: coupon.restaurant_id ? `/restaurants/${coupon.restaurant_id}` : '/',
+    });
+  }
+  res.json({ sent: rows.length });
 });
 
 adminCatalogRoutes.patch('/coupons/:code', async (req, res) => {
