@@ -1040,3 +1040,4 @@ fieldset.options label { display: flex; gap: .5rem; align-items: center; }
 .dish .dish-alert { text-align: left; padding-left: 0; padding-right: 0; }
 .cancel-order { margin: .8rem 0; } .cancel-order .filters { margin: .5rem 0 .8rem; }
 .meta .closing-soon { color: var(--danger); }
+.admin-list .send-lapsed { flex-basis: 100%; margin-top: .6rem; }

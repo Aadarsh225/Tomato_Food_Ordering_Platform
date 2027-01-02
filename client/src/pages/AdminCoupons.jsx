@@ -41,10 +41,36 @@ function CouponForm({ coupon, onSave, onClose }) {
   );
 }
 
+/** Sends the coupon to customers who have not had a delivery for a while. */
+function SendLapsed({ coupon, onSent, onClose }) {
+  const { busy, error, run } = useAction();
+  const send = (event) => {
+    event.preventDefault();
+    const days = Number(new FormData(event.currentTarget).get('days'));
+    run(async () => { const { sent } = await api(`/admin/coupons/${coupon.code}/send-lapsed`, { method: 'POST', body: { days } }); await onSent(sent); });
+  };
+  return (
+    <form className="send-lapsed" onSubmit={send}>
+      <label className="field">
+        <span>Send {coupon.code} to customers whose last order was more than</span>
+        <select name="days" defaultValue="30">{[30, 60, 90].map((d) => <option key={d} value={d}>{d} days ago</option>)}</select>
+      </label>
+      <p><small>Each customer gets this coupon once, as a notification.</small></p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="row">
+        <button className="button" disabled={busy}>Send</button>
+        <button type="button" className="link" onClick={onClose}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 export default function AdminCoupons() {
   const { data: coupons, error, reload } = useLoad('/admin/coupons');
   // 'new' or the code being edited
   const [editing, setEditing] = useState(null);
+  const [sending, setSending] = useState(null);
+  const [sentText, setSentText] = useState('');
   const action = useAction();
   const close = () => setEditing(null);
   const save = (path, method) => async (body) => { await api(path, { method, body }); await reload(); close(); };
@@ -58,6 +84,7 @@ export default function AdminCoupons() {
       <div className="title-row"><Heading>Coupons</Heading>{editing !== 'new' && <button className="button" onClick={() => setEditing('new')}>Add coupon</button>}</div>
       {editing === 'new' && <CouponForm onSave={save('/admin/coupons', 'POST')} onClose={close} />}
       {(error || action.error) && <p className="error" role="alert">{error || action.error}</p>}
+      {sentText && <p role="status">{sentText}</p>}
       {!coupons && !error && <p role="status">Loading coupons…</p>}
       {coupons?.length === 0 && <p>No coupons yet.</p>}
       <ul className="lines admin-list">
@@ -65,12 +92,14 @@ export default function AdminCoupons() {
           ? <li key={c.code}><CouponForm coupon={c} onSave={save(`/admin/coupons/${c.code}`, 'PUT')} onClose={close} /></li>
           : (
             <li key={c.code}>
-              <span className="grow"><strong>{c.code}</strong><br /><small>{c.description}{c.restaurant_name && ` at ${c.restaurant_name}`}. Used {c.uses} {c.uses === 1 ? 'time' : 'times'}.</small></span>
+              <span className="grow"><strong>{c.code}</strong><br /><small>{c.description}{c.restaurant_name && ` at ${c.restaurant_name}`}. Used {c.uses} {c.uses === 1 ? 'time' : 'times'}.{c.sent > 0 && ` Sent to ${c.sent} ${c.sent === 1 ? 'customer' : 'customers'}.`}</small></span>
               <span className={c.is_active ? 'status active' : 'status blocked'}>{c.is_active ? 'On' : 'Off'}</span>
               <span className="item-actions">
                 <button className="link" aria-label={`Edit ${c.code}`} onClick={() => setEditing(c.code)}>Edit</button>
                 <button className="link" disabled={action.busy} aria-label={`Turn ${c.code} ${c.is_active ? 'off' : 'on'}`} onClick={() => setActive(c)}>{c.is_active ? 'Turn off' : 'Turn on'}</button>
+                {c.is_active && <button className="link" aria-label={`Send ${c.code} to lapsed customers`} onClick={() => { setSentText(''); setSending(c.code); }}>Send to lapsed customers</button>}
               </span>
+              {sending === c.code && <SendLapsed coupon={c} onClose={() => setSending(null)} onSent={async (n) => { setSending(null); setSentText(`${c.code} was sent to ${n} ${n === 1 ? 'customer' : 'customers'}.`); await reload(); }} />}
             </li>
           )))}
       </ul>
